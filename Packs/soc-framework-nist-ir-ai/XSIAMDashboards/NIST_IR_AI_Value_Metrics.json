@@ -225,20 +225,13 @@
                                 "type": "Custom XQL",
                                 "width": 33.333333333333336,
                                 "height": 352,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter vendor != null and vendor != \"\" and action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes by vendor\n| sort desc total_soc_minutes\n| view graph type = funnel header = \"Most Used Vendors\" show_callouts = `true` show_callouts_names = `true` xaxis = vendor yaxis = total_soc_minutes ",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter vendor != null and vendor != \"\" and action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes by vendor\n| sort desc total_soc_minutes\n| view graph type = funnel show_callouts = `true` show_callouts_names = `true` xaxis = vendor yaxis = total_soc_minutes ",
                                 "time_frame": {
                                     "relativeTime": 86400000
                                 },
                                 "viewOptions": {
                                     "type": "funnel",
                                     "commands": [
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"Most Used Vendors\""
-                                            }
-                                        },
                                         {
                                             "command": {
                                                 "op": "=",
@@ -277,7 +270,7 @@
                                 "type": "Custom XQL",
                                 "width": 33.333333333333336,
                                 "height": 352,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter universal_command != null and universal_command != \"\" and action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes by universal_command\n| sort desc total_soc_minutes\n| view graph type = pie subtype = full header = \"Tool Usage in Minutes\" xaxis = universal_command yaxis = total_soc_minutes ",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter universal_command != null and universal_command != \"\" and action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes by universal_command\n| sort desc total_soc_minutes\n| view graph type = pie subtype = full xaxis = universal_command yaxis = total_soc_minutes ",
                                 "time_frame": {
                                     "relativeTime": 604800000
                                 },
@@ -289,13 +282,6 @@
                                                 "op": "=",
                                                 "name": "subtype",
                                                 "value": "full"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"Tool Usage in Minutes\""
                                             }
                                         },
                                         {
@@ -327,7 +313,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter event_type = \"auto_triage\"\n| comp count_distinct(incident_id) as total_cases\n| view graph type = single subtype = standard header = \"Cases Auto-Triaged\" yaxis = total_cases ",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter event_type = \"auto_triage\"\n| comp count_distinct(incident_id) as total_cases\n| view graph type = single subtype = standard yaxis = total_cases ",
                                 "time_frame": {
                                     "relativeTime": 86400000
                                 },
@@ -339,13 +325,6 @@
                                                 "op": "=",
                                                 "name": "subtype",
                                                 "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"Cases Auto-Triaged\""
                                             }
                                         },
                                         {
@@ -365,7 +344,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes\n| alter total_soc_hours = round(divide(total_soc_minutes,60))\n| view graph type = single subtype = standard header = \"Hours Saved by XSIAM\" yaxis = total_soc_hours dataunit = \"Hours\" headcolor = \"#f1f7f0\" font = \"Arial\" headerfontsize = 6",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes\n| alter total_soc_hours = round(divide(total_soc_minutes,60))\n| view graph type = single subtype = standard yaxis = total_soc_hours dataunit = \"Hours\" font = \"Arial\"",
                                 "time_frame": {
                                     "relativeTime": 86400000
                                 },
@@ -377,13 +356,6 @@
                                                 "op": "=",
                                                 "name": "subtype",
                                                 "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"Hours Saved by XSIAM\""
                                             }
                                         },
                                         {
@@ -403,22 +375,8 @@
                                         {
                                             "command": {
                                                 "op": "=",
-                                                "name": "headcolor",
-                                                "value": "\"#f1f7f0\""
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
                                                 "name": "font",
                                                 "value": "\"Arial\""
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "headerfontsize",
-                                                "value": "6"
                                             }
                                         }
                                     ]
@@ -498,7 +456,7 @@
                                 "type": "Custom XQL",
                                 "width": 50,
                                 "height": 400,
-                                "phrase": "dataset = alerts \n| arrayexpand original_tags\n| filter original_tags contains \"DS:\"\n// Total Alerts\n| comp count_distinct(alert_id) as total_alerts by original_tags \n| sort desc total_alerts\n\n\n\n\n| view graph type = column subtype = grouped layout = horizontal header = \"Total Alerts\" xaxis = original_tags yaxis = total_alerts xaxistitle = \"Alerts\" yaxistitle = \"Data Sources\" seriestitle(\"total_alerts\",\"Alerts by Data Source\") ",
+                                "phrase": "dataset = alerts \n| arrayexpand original_tags\n| filter original_tags contains \"DS:\"\n// Total Alerts\n| comp count_distinct(alert_id) as total_alerts by original_tags \n| sort desc total_alerts\n\n\n\n\n| view graph type = column subtype = grouped layout = horizontal xaxis = original_tags yaxis = total_alerts xaxistitle = \"Alerts\" yaxistitle = \"Data Sources\" seriestitle(\"total_alerts\",\"Alerts by Data Source\") ",
                                 "time_frame": {
                                     "relativeTime": 86400000
                                 },
@@ -517,13 +475,6 @@
                                                 "op": "=",
                                                 "name": "layout",
                                                 "value": "horizontal"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"Total Alerts\""
                                             }
                                         },
                                         {
@@ -618,7 +569,7 @@
                                 "type": "Custom XQL",
                                 "width": 50,
                                 "height": 400,
-                                "phrase": "dataset = alerts\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter anchor_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, anchor_ms)\n| filter lag_ms > 0 and lag_ms < 86400000\n| alter lag_minutes = divide(lag_ms, 60000)\n| comp avg(lag_minutes) as avg_lag_raw, max(lag_minutes) as max_lag_raw, count() as alert_count by alert_source\n| alter avg_lag_min = round(avg_lag_raw)\n| alter max_lag_min = round(max_lag_raw)\n| sort desc avg_lag_min\n| view graph type = column subtype = grouped layout = horizontal header = \"Alert Ingestion Lag by Source (Avg Minutes)\" xaxis = alert_source yaxis = avg_lag_min,max_lag_min xaxistitle = \"Alert Source\" yaxistitle = \"Minutes\" seriestitle(\"avg_lag_min\",\"Avg Lag (min)\") seriestitle(\"max_lag_min\",\"Max Lag (min)\") ",
+                                "phrase": "dataset = alerts\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter anchor_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, anchor_ms)\n| filter lag_ms > 0 and lag_ms < 86400000\n| alter lag_minutes = divide(lag_ms, 60000)\n| comp avg(lag_minutes) as avg_lag_raw, max(lag_minutes) as max_lag_raw, count() as alert_count by alert_source\n| alter avg_lag_min = round(avg_lag_raw)\n| alter max_lag_min = round(max_lag_raw)\n| sort desc avg_lag_min\n| view graph type = column subtype = grouped layout = horizontal xaxis = alert_source yaxis = avg_lag_min,max_lag_min xaxistitle = \"Alert Source\" yaxistitle = \"Minutes\" seriestitle(\"avg_lag_min\",\"Avg Lag (min)\") seriestitle(\"max_lag_min\",\"Max Lag (min)\") ",
                                 "time_frame": {
                                     "relativeTime": 86400000
                                 },
@@ -637,13 +588,6 @@
                                                 "op": "=",
                                                 "name": "layout",
                                                 "value": "horizontal"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"Alert Ingestion Lag by Source (Avg Minutes)\""
                                             }
                                         },
                                         {
@@ -836,7 +780,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_verdict = if(event_type = \"analysis_complete\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_verdict) as verdict_ms by incident_id\n| filter verdict_ms != null\n| alter d_ms = subtract(verdict_ms, first_ms)\n| filter d_ms >= 0\n| alter mttd_seconds = divide(d_ms, 1000)\n| comp avg(mttd_seconds) as avg_mttd_sec\n| view graph type = single subtype = standard header = \"MTTD (sec)\" yaxis = avg_mttd_sec",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_verdict = if(event_type = \"analysis_complete\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_verdict) as verdict_ms by incident_id\n| filter verdict_ms != null\n| alter d_ms = subtract(verdict_ms, first_ms)\n| filter d_ms >= 0\n| alter mttd_seconds = divide(d_ms, 1000)\n| comp avg(mttd_seconds) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -848,13 +792,6 @@
                                                 "op": "=",
                                                 "name": "subtype",
                                                 "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"MTTD (sec)\""
                                             }
                                         },
                                         {
@@ -874,7 +811,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"CONTAINMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter secs = divide(d_ms, 1000)\n| comp avg(secs) as avg_mttc_sec\n| view graph type = single subtype = standard header = \"MTTC (sec)\" yaxis = avg_mttc_sec",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"CONTAINMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter secs = divide(d_ms, 1000)\n| comp avg(secs) as avg_mttc_sec\n| view graph type = single subtype = standard yaxis = avg_mttc_sec",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -886,13 +823,6 @@
                                                 "op": "=",
                                                 "name": "subtype",
                                                 "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"MTTC (sec)\""
                                             }
                                         },
                                         {
@@ -912,7 +842,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"ERADICATION\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter secs = divide(d_ms, 1000)\n| comp avg(secs) as avg_mtte_sec\n| view graph type = single subtype = standard header = \"MTTE (sec)\" yaxis = avg_mtte_sec",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"ERADICATION\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter secs = divide(d_ms, 1000)\n| comp avg(secs) as avg_mtte_sec\n| view graph type = single subtype = standard yaxis = avg_mtte_sec",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -924,13 +854,6 @@
                                                 "op": "=",
                                                 "name": "subtype",
                                                 "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"MTTE (sec)\""
                                             }
                                         },
                                         {
@@ -950,7 +873,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"RECOVERY\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter secs = divide(d_ms, 1000)\n| comp avg(secs) as avg_mttr_sec\n| view graph type = single subtype = standard header = \"MTTR (sec)\" yaxis = avg_mttr_sec",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"RECOVERY\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter secs = divide(d_ms, 1000)\n| comp avg(secs) as avg_mttr_sec\n| view graph type = single subtype = standard yaxis = avg_mttr_sec",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -962,13 +885,6 @@
                                                 "op": "=",
                                                 "name": "subtype",
                                                 "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "header",
-                                                "value": "\"MTTR (sec)\""
                                             }
                                         },
                                         {
@@ -1040,7 +956,7 @@
             "creation_time": 1770245291127,
             "description": "SOC minutes returned by Universal Command executions, grouped by product.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter has_error = false\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter vendor != null and vendor != \"\" and action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| alter product = if(vendor = \"CrowdStrike Falcon\", \"Falcon\", vendor = \"Microsoft Defender Advanced Threat Protection\", \"Defender Endpoint\", vendor = \"Proofpoint TAP v2\", \"TAP\", vendor = \"Microsoft Graph User\", \"Entra ID\", vendor = \"Azure Active Directory Identity And Access\", \"Entra ID\", vendor = \"Cortex Core - IR\", \"Cortex XSIAM\", vendor = \"Active Directory Query v2\", \"Active Directory\", vendor = \"Okta v2\", \"Okta\", vendor = \"Abnormal Security\", \"Abnormal\", vendor = \"DarktraceEmail\", \"Darktrace Email\", vendor = \"Trend Micro Vision One V3\", \"Vision One\", vendor = \"SentinelOne V2\", \"SentinelOne\", vendor = \"Cisco Umbrella\", \"Umbrella\", vendor = \"Google Workspace\", \"Google Workspace\", vendor = \"AWS - IAM\", \"AWS IAM\", vendor)\n| comp sum(soc_event_minutes) as total_soc_minutes by product\n| sort desc total_soc_minutes\n| view graph type = pie subtype = full header = \"SOC Minutes Returned by Product\" xaxis = product yaxis = total_soc_minutes",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter has_error = false\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter vendor != null and vendor != \"\" and action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| alter product = if(vendor = \"CrowdStrike Falcon\", \"Falcon\", vendor = \"Microsoft Defender Advanced Threat Protection\", \"Defender Endpoint\", vendor = \"Proofpoint TAP v2\", \"TAP\", vendor = \"Microsoft Graph User\", \"Entra ID\", vendor = \"Azure Active Directory Identity And Access\", \"Entra ID\", vendor = \"Cortex Core - IR\", \"Cortex XSIAM\", vendor = \"Active Directory Query v2\", \"Active Directory\", vendor = \"Okta v2\", \"Okta\", vendor = \"Abnormal Security\", \"Abnormal\", vendor = \"DarktraceEmail\", \"Darktrace Email\", vendor = \"Trend Micro Vision One V3\", \"Vision One\", vendor = \"SentinelOne V2\", \"SentinelOne\", vendor = \"Cisco Umbrella\", \"Umbrella\", vendor = \"Google Workspace\", \"Google Workspace\", vendor = \"AWS - IAM\", \"AWS IAM\", vendor)\n| comp sum(soc_event_minutes) as total_soc_minutes by product\n| sort desc total_soc_minutes\n| view graph type = pie subtype = full xaxis = product yaxis = total_soc_minutes",
                 "time_frame": {
                     "relativeTime": 604800000
                 },
@@ -1052,13 +968,6 @@
                                 "op": "=",
                                 "name": "subtype",
                                 "value": "full"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"SOC Minutes Returned by Product\""
                             }
                         },
                         {
@@ -1136,7 +1045,7 @@
             "creation_time": 1770245292203,
             "description": "Cases XSIAM auto-triaged (closed) in production, counted from the execution dataset (event_type = auto_triage).",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter event_type = \"auto_triage\"\n| comp count_distinct(incident_id) as total_cases\n| view graph type = single subtype = standard header = \"Cases Auto-Triaged\" yaxis = total_cases ",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter event_type = \"auto_triage\"\n| comp count_distinct(incident_id) as total_cases\n| view graph type = single subtype = standard yaxis = total_cases ",
                 "time_frame": {
                     "relativeTime": 86400000
                 },
@@ -1148,13 +1057,6 @@
                                 "op": "=",
                                 "name": "subtype",
                                 "value": "standard"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"Cases Auto-Triaged\""
                             }
                         },
                         {
@@ -1184,7 +1086,7 @@
             "creation_time": 1770245291870,
             "description": "All alerts firing by data source",
             "data": {
-                "phrase": "dataset = alerts \n| arrayexpand original_tags\n| filter original_tags contains \"DS:\"\n// Total Alerts\n| comp count_distinct(alert_id) as total_alerts by original_tags \n| sort desc total_alerts\n\n\n\n\n| view graph type = column subtype = grouped layout = horizontal header = \"Total Alerts\" xaxis = original_tags yaxis = total_alerts xaxistitle = \"Alerts\" yaxistitle = \"Data Sources\" seriestitle(\"total_alerts\",\"Alerts by Data Source\") ",
+                "phrase": "dataset = alerts \n| arrayexpand original_tags\n| filter original_tags contains \"DS:\"\n// Total Alerts\n| comp count_distinct(alert_id) as total_alerts by original_tags \n| sort desc total_alerts\n\n\n\n\n| view graph type = column subtype = grouped layout = horizontal xaxis = original_tags yaxis = total_alerts xaxistitle = \"Alerts\" yaxistitle = \"Data Sources\" seriestitle(\"total_alerts\",\"Alerts by Data Source\") ",
                 "time_frame": {
                     "relativeTime": 86400000
                 },
@@ -1203,13 +1105,6 @@
                                 "op": "=",
                                 "name": "layout",
                                 "value": "horizontal"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"Total Alerts\""
                             }
                         },
                         {
@@ -1310,7 +1205,7 @@
             "creation_time": 1770245292431,
             "description": "Cases the AI close decision judged closeable. Shadow-safe: counts would_close, not did_close.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| filter would_close = true\n| comp count_distinct(incident_id) as cases\n| view graph type = single subtype = standard header = \"Cases AI Would Auto-Close\" yaxis = cases",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| filter would_close = true\n| comp count_distinct(incident_id) as cases\n| view graph type = single subtype = standard yaxis = cases",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -1447,7 +1342,7 @@
             "creation_time": 1770245291342,
             "description": "The number of hours worked by XSIAM automations",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter has_error = false\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes\n| alter total_soc_hours = round(divide(total_soc_minutes,60))\n| view graph type = single subtype = standard header = \"Hours Saved by XSIAM\" yaxis = total_soc_hours dataunit = \"Hours\" headcolor = \"#f1f7f0\" font = \"Arial\" headerfontsize = 6",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter has_error = false\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes\n| alter total_soc_hours = round(divide(total_soc_minutes,60))\n| view graph type = single subtype = standard yaxis = total_soc_hours dataunit = \"Hours\" font = \"Arial\"",
                 "time_frame": {
                     "relativeTime": 86400000
                 },
@@ -1459,13 +1354,6 @@
                                 "op": "=",
                                 "name": "subtype",
                                 "value": "standard"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"Hours Saved by XSIAM\""
                             }
                         },
                         {
@@ -1485,22 +1373,8 @@
                         {
                             "command": {
                                 "op": "=",
-                                "name": "headcolor",
-                                "value": "\"#f1f7f0\""
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
                                 "name": "font",
                                 "value": "\"Arial\""
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "headerfontsize",
-                                "value": "6"
                             }
                         }
                     ]
@@ -1676,20 +1550,13 @@
             "creation_time": 1770245291562,
             "description": "Which Vendors are being most often automated by XSIAM.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter has_error = false\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter vendor != null and vendor != \"\" and action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes by vendor\n| sort desc total_soc_minutes\n| view graph type = funnel header = \"Most Used Vendors\" show_callouts = `true` show_callouts_names = `true` xaxis = vendor yaxis = total_soc_minutes ",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| filter has_error = false\n| alter dedupkey = concat(incident_id, run_id, vendor_command)\n| dedup dedupkey\n| filter vendor != null and vendor != \"\" and action_time_minutes != null\n| alter soc_event_minutes = to_integer(action_time_minutes)\n| comp sum(soc_event_minutes) as total_soc_minutes by vendor\n| sort desc total_soc_minutes\n| view graph type = funnel show_callouts = `true` show_callouts_names = `true` xaxis = vendor yaxis = total_soc_minutes ",
                 "time_frame": {
                     "relativeTime": 86400000
                 },
                 "viewOptions": {
                     "type": "funnel",
                     "commands": [
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"Most Used Vendors\""
-                            }
-                        },
                         {
                             "command": {
                                 "op": "=",
@@ -1850,7 +1717,7 @@
             "creation_time": 1773887140953,
             "description": "Time from alert anchor timestamp to arrival in XSIAM, by source (ingestion lag).",
             "data": {
-                "phrase": "dataset = alerts\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter anchor_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, anchor_ms)\n| filter lag_ms > 0 and lag_ms < 86400000\n| alter lag_minutes = divide(lag_ms, 60000)\n| comp avg(lag_minutes) as avg_lag_raw, max(lag_minutes) as max_lag_raw, count() as alert_count by alert_source\n| alter avg_lag_min = round(avg_lag_raw)\n| alter max_lag_min = round(max_lag_raw)\n| sort desc avg_lag_min\n| view graph type = column subtype = grouped layout = horizontal header = \"Ingestion Time by Source (Avg Minutes)\" xaxis = alert_source yaxis = avg_lag_min,max_lag_min xaxistitle = \"Alert Source\" yaxistitle = \"Minutes\" seriestitle(\"avg_lag_min\",\"Avg Lag (min)\") seriestitle(\"max_lag_min\",\"Max Lag (min)\") ",
+                "phrase": "dataset = alerts\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter anchor_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, anchor_ms)\n| filter lag_ms > 0 and lag_ms < 86400000\n| alter lag_minutes = divide(lag_ms, 60000)\n| comp avg(lag_minutes) as avg_lag_raw, max(lag_minutes) as max_lag_raw, count() as alert_count by alert_source\n| alter avg_lag_min = round(avg_lag_raw)\n| alter max_lag_min = round(max_lag_raw)\n| sort desc avg_lag_min\n| view graph type = column subtype = grouped layout = horizontal xaxis = alert_source yaxis = avg_lag_min,max_lag_min xaxistitle = \"Alert Source\" yaxistitle = \"Minutes\" seriestitle(\"avg_lag_min\",\"Avg Lag (min)\") seriestitle(\"max_lag_min\",\"Max Lag (min)\") ",
                 "time_frame": {
                     "relativeTime": 86400000
                 },
@@ -1869,13 +1736,6 @@
                                 "op": "=",
                                 "name": "layout",
                                 "value": "horizontal"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"Ingestion Time by Source (Avg Minutes)\""
                             }
                         },
                         {
@@ -1944,7 +1804,7 @@
             "creation_time": 1785684000000,
             "description": "Ingest to assessment verdict. Producer-agnostic: any Assess output, AI or rule-based.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_verdict = if(uppercase(phase) = \"ASSESSMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_verdict) as verdict_ms by incident_id\n| filter verdict_ms != null\n| alter d_ms = subtract(verdict_ms, first_ms)\n| filter d_ms >= 0\n| alter mttd_seconds = divide(d_ms, 1000)\n| comp avg(mttd_seconds) as avg_mttd_sec\n| view graph type = single subtype = standard header = \"MTTD (sec)\" yaxis = avg_mttd_sec",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_verdict = if(uppercase(phase) = \"ASSESSMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_verdict) as verdict_ms by incident_id\n| filter verdict_ms != null\n| alter d_ms = subtract(verdict_ms, first_ms)\n| filter d_ms >= 0\n| alter mttd_seconds = divide(d_ms, 1000)\n| comp avg(mttd_seconds) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -1956,13 +1816,6 @@
                                 "op": "=",
                                 "name": "subtype",
                                 "value": "standard"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"MTTD (sec)\""
                             }
                         },
                         {
@@ -1992,7 +1845,7 @@
             "creation_time": 1785684000000,
             "description": "Ingest to containment, in minutes. Counts planned and shadowed containment, not only executed.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"CONTAINMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter avg_mttc_min_val = divide(d_ms, 60000)\n| comp avg(avg_mttc_min_val) as avg_mttc_min\n| view graph type = single subtype = standard header = \"MTTC (min)\" yaxis = avg_mttc_min",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"CONTAINMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter avg_mttc_min_val = divide(d_ms, 60000)\n| comp avg(avg_mttc_min_val) as avg_mttc_min\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -2004,13 +1857,6 @@
                                 "op": "=",
                                 "name": "subtype",
                                 "value": "standard"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"MTTC (min)\""
                             }
                         },
                         {
@@ -2040,7 +1886,7 @@
             "creation_time": 1785684000000,
             "description": "Cases that reached the eradication phase. Returns as MTTE (min) once the case job runs that phase.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(uppercase(phase) = \"ERADICATION\", incident_id, null)\n| comp count_distinct(hit) as cases_eradicated\n| view graph type = single subtype = standard header = \"Cases Eradicated\" yaxis = cases_eradicated",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(uppercase(phase) = \"ERADICATION\", incident_id, null)\n| comp count_distinct(hit) as cases_eradicated\n| view graph type = single subtype = standard yaxis = cases_eradicated",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -2052,13 +1898,6 @@
                                 "op": "=",
                                 "name": "subtype",
                                 "value": "standard"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"Cases Eradicated\""
                             }
                         },
                         {
@@ -2088,7 +1927,7 @@
             "creation_time": 1785684000000,
             "description": "Cases that reached the recovery phase. Returns as MTTR (min) once the case job runs that phase.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(uppercase(phase) = \"RECOVERY\", incident_id, null)\n| comp count_distinct(hit) as cases_recovered\n| view graph type = single subtype = standard header = \"Cases Recovered\" yaxis = cases_recovered",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(uppercase(phase) = \"RECOVERY\", incident_id, null)\n| comp count_distinct(hit) as cases_recovered\n| view graph type = single subtype = standard yaxis = cases_recovered",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -2100,13 +1939,6 @@
                                 "op": "=",
                                 "name": "subtype",
                                 "value": "standard"
-                            }
-                        },
-                        {
-                            "command": {
-                                "op": "=",
-                                "name": "header",
-                                "value": "\"Cases Recovered\""
                             }
                         },
                         {
