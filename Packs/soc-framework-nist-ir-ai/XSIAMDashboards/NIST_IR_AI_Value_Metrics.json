@@ -780,7 +780,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_verdict = if(event_type = \"analysis_complete\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_verdict) as verdict_ms by incident_id\n| filter verdict_ms != null\n| alter d_ms = subtract(verdict_ms, first_ms)\n| filter d_ms >= 0\n| alter mttd_seconds = divide(d_ms, 1000)\n| comp avg(mttd_seconds) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -811,7 +811,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"production\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"CONTAINMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter secs = divide(d_ms, 1000)\n| comp avg(secs) as avg_mttc_sec\n| view graph type = single subtype = standard yaxis = avg_mttc_sec",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -829,7 +829,7 @@
                                             "command": {
                                                 "op": "=",
                                                 "name": "yaxis",
-                                                "value": "avg_mttc_sec"
+                                                "value": "avg_mttc_min"
                                             }
                                         }
                                     ]
@@ -1802,9 +1802,9 @@
             "widget_key": "xql_1785684000001_ai",
             "title": "MTTD (sec)",
             "creation_time": 1785684000000,
-            "description": "Ingest to assessment verdict. Producer-agnostic: any Assess output, AI or rule-based.",
+            "description": "Attacker activity to detection: the issue's observation time to the issue being created, in seconds, averaged over the issues the SOC Framework gave a verdict.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_verdict = if(uppercase(phase) = \"ASSESSMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_verdict) as verdict_ms by incident_id\n| filter verdict_ms != null\n| alter d_ms = subtract(verdict_ms, first_ms)\n| filter d_ms >= 0\n| alter mttd_seconds = divide(d_ms, 1000)\n| comp avg(mttd_seconds) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -1843,9 +1843,9 @@
             "widget_key": "xql_1785684000002_ai",
             "title": "MTTC (min)",
             "creation_time": 1785684000000,
-            "description": "Ingest to containment, in minutes. Counts planned and shadowed containment, not only executed.",
+            "description": "Issue created to the first containment action recorded in production, in minutes, averaged over the issues contained. Plan rows do not count. Same definition as the readout's containment time.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_stage = if(uppercase(phase) = \"CONTAINMENT\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_stage) as stage_ms by incident_id\n| filter stage_ms != null\n| alter d_ms = subtract(stage_ms, first_ms)\n| filter d_ms >= 0\n| alter avg_mttc_min_val = divide(d_ms, 60000)\n| comp avg(avg_mttc_min_val) as avg_mttc_min\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
