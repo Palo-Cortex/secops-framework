@@ -811,7 +811,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"shadow\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"shadow\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -1843,9 +1843,9 @@
             "widget_key": "xql_1785684000002_shd_ai",
             "title": "MTTC (min)",
             "creation_time": 1785683000000,
-            "description": "Issue created to the first containment action recorded in Shadow Mode, in minutes, averaged over the issues contained. Plan rows do not count. Same definition as the readout's containment time.",
+            "description": "Issue created to the first containment action recorded in Shadow Mode, in minutes, averaged over the issues contained. Plan rows do not count. Same definition as the readout's containment time. An issue first reached a day or more after it was created (a playbook rerun) is left out.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"shadow\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"shadow\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
