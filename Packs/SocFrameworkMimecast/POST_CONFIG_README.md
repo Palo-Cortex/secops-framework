@@ -62,10 +62,11 @@ playground war room:
 
 ```
 !core-api-post uri="/lists/v2/get_indicator_by_value"
-body={"list_name": "SOCProductCategoryMap_V3", "value": "ds_mimecastv2_generic_alert"}
+body={"list_name": "SOCProductCategoryMap_V3", "value": "ds_mimecast_email_security"}
 ```
 
-If the entry is missing, add it with `"Email"` so issues land under the Email product
+The key comes from the issue's DS tag (`DS:Mimecast/Email Security`). If the entry is missing, add it
+with `"category": "Email"` so issues land under the Email product
 category and the NIST IR lifecycle.
 
 ---
