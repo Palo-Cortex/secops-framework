@@ -348,6 +348,18 @@
         }
       ]
     },
+    "soc-assign-case | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Core REST API",
+          "command": "core-api-post",
+          "args": {
+            "uri": "/public_api/v1/incidents/update_incident",
+            "body": ""
+          }
+        }
+      ]
+    },
     "soc-assign-case | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -952,6 +964,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-audit-inbox-rules.responses; available: ['Microsoft Graph']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-audit-inbox-rules | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-audit-inbox-rules.responses; available: ['Microsoft Graph']"
         }
       ]
     },
@@ -2002,6 +2025,33 @@
         }
       ]
     },
+    "soc-block-domain | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "ThreatStopv2",
+          "command": "threatstopv2-update-domain-list",
+          "args": {
+            "action": "add",
+            "ioc_domain": "v:SOCFramework.Artifacts.Network.DNS.Query",
+            "list_id": "",
+            "comments": "Blocked by SOC Framework containment"
+          },
+          "skipped": true,
+          "skip_reason": "not configured: set list_id for ThreatStopv2 in SOCFWTenantConfig"
+        },
+        {
+          "vendor": "Zscaler",
+          "command": "zscaler-category-add-url",
+          "args": {
+            "url": "v:SOCFramework.Artifacts.Network.DNS.Query",
+            "category-id": "",
+            "using": ""
+          },
+          "skipped": true,
+          "skip_reason": "not configured: set category-id for Zscaler in SOCFWTenantConfig"
+        }
+      ]
+    },
     "soc-block-domain | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -2978,6 +3028,17 @@
           },
           "command": "microsoft-atp-sc-indicator-create",
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-block-indicators | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Cortex Core - IR",
+          "command": "core-blocklist-files",
+          "args": {
+            "hash_list": "v:SOCFramework.Artifacts.Hash"
+          }
         }
       ]
     },
@@ -4582,6 +4643,52 @@
         }
       ]
     },
+    "soc-block-network-indicator | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Cortex Core - IOC",
+          "command": "core-add-indicator-rule",
+          "args": {
+            "indicator": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "type": "IP",
+            "severity": "HIGH",
+            "comment": "SOCFramework containment block"
+          }
+        },
+        {
+          "vendor": "Microsoft Defender Advanced Threat Protection",
+          "command": "microsoft-atp-sc-indicator-create",
+          "args": {
+            "indicator_value": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "indicator_type": "IpAddress",
+            "action": "Block",
+            "severity": "High",
+            "indicator_title": "SOCFramework C2 block",
+            "indicator_description": "Blocked by SOC Framework containment"
+          }
+        },
+        {
+          "vendor": "Panorama",
+          "command": "pan-os-create-address",
+          "args": {
+            "name": "socfw-block-v:SOCFramework.Artifacts.Network.Destination.IP",
+            "ip_netmask": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "description": "SOCFramework containment block"
+          }
+        },
+        {
+          "vendor": "Zscaler",
+          "command": "zscaler-category-add-ip",
+          "args": {
+            "ip": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "category-id": "",
+            "using": ""
+          },
+          "skipped": true,
+          "skip_reason": "not configured: set category-id for Zscaler in SOCFWTenantConfig"
+        }
+      ]
+    },
     "soc-block-network-indicator | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -6005,6 +6112,21 @@
         }
       ]
     },
+    "soc-block-sender | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": "mimecast-create-block-sender-policy",
+          "args": {
+            "description": "SOCFramework block sender v:SOCFramework.Artifacts.Email.From",
+            "option": "block_sender",
+            "fromType": "individual_email_address",
+            "fromValue": "v:SOCFramework.Artifacts.Email.From",
+            "toType": "everyone"
+          }
+        }
+      ]
+    },
     "soc-block-sender | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -6585,6 +6707,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-clear-sessions.responses; available: ['Okta v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-clear-sessions | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-clear-sessions.responses; available: ['Okta v2']"
         }
       ]
     },
@@ -7228,6 +7361,19 @@
           },
           "command": "closeInvestigation",
           "vendor": "Builtin"
+        }
+      ]
+    },
+    "soc-close-issue | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Builtin",
+          "command": "closeInvestigation",
+          "args": {
+            "id": "v:incident.id",
+            "closeReason": "v:Assessment.closure_reason",
+            "closeNotes": "Closed by SOC Framework assessment: v:Assessment.verdict, v:Assessment.closure_confidence closure confidence. v:Assessment.closure_reason"
+          }
         }
       ]
     },
@@ -7920,6 +8066,19 @@
         }
       ]
     },
+    "soc-close-issue-contained | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Builtin",
+          "command": "closeInvestigation",
+          "args": {
+            "id": "v:incident.id",
+            "closeReason": "Resolved - True Positive",
+            "closeNotes": "v:SOCFramework.Emergency.close_notes"
+          }
+        }
+      ]
+    },
     "soc-close-issue-contained | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -8609,6 +8768,19 @@
         }
       ]
     },
+    "soc-close-issue-unassessed | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Builtin",
+          "command": "closeInvestigation",
+          "args": {
+            "id": "v:incident.id",
+            "closeReason": "Resolved - Other",
+            "closeNotes": "v:SOCFramework.CloseWithoutAssessment.note"
+          }
+        }
+      ]
+    },
     "soc-close-issue-unassessed | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -9240,6 +9412,17 @@
         }
       ]
     },
+    "soc-close-ticket | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-close-ticket.responses; available: ['Jira V3', 'ServiceNow v2']"
+        }
+      ]
+    },
     "soc-close-ticket | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -9820,6 +10003,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-create-ticket.responses; available: ['Jira V3', 'ServiceNow v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-create-ticket | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-create-ticket.responses; available: ['Jira V3', 'ServiceNow v2']"
         }
       ]
     },
@@ -10414,6 +10608,18 @@
           },
           "command": "microsoft-atp-unisolate-machine",
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-deisolate-endpoint | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "CrowdStrike Falcon",
+          "command": "cs-falcon-lift-host-containment",
+          "args": {
+            "ids": "v:SOCFramework.Artifacts.Endpoint.AgentID",
+            "using": ""
+          }
         }
       ]
     },
@@ -11025,6 +11231,19 @@
         }
       ]
     },
+    "soc-delete-file | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "CrowdStrike Falcon",
+          "command": "cs-falcon-run-command",
+          "args": {
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
+            "command_type": "runscript",
+            "full_command": "runscript -Raw=```Remove-Item -Path 'v:SOCFramework.Artifacts.FilePath' -Force -ErrorAction SilentlyContinue```"
+          }
+        }
+      ]
+    },
     "soc-delete-file | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -11624,6 +11843,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-detonate-file.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon Sandbox v2', 'VirusTotal (Private API)', 'WildFire v2 (hash)']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-detonate-file | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Cortex Core - IR",
+          "command": "core-get-hash-analytics-prevalence",
+          "args": {
+            "sha256": "v:SOCFramework.Artifacts.Hash"
+          }
         }
       ]
     },
@@ -12246,6 +12476,19 @@
         }
       ]
     },
+    "soc-disable-user | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Active Directory Query v2",
+          "command": "disable-user",
+          "args": {
+            "user_email": "v:SOCFramework.Artifacts.Identity.User.Email",
+            "user_name": "v:SOCFramework.Artifacts.Identity.User.Name",
+            "user_id": "v:SOCFramework.Artifacts.Identity.User.ID"
+          }
+        }
+      ]
+    },
     "soc-disable-user | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -12861,6 +13104,17 @@
         }
       ]
     },
+    "soc-enable-user | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Active Directory Query v2",
+          "command": "ad-enable-account",
+          "args": {
+            "username": "v:SOCFramework.Artifacts.Identity.User.Name"
+          }
+        }
+      ]
+    },
     "soc-enable-user | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -13446,6 +13700,17 @@
         }
       ]
     },
+    "soc-enrich-device-logons | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-enrich-device-logons.responses; available: ['Microsoft Defender Advanced Threat Protection']"
+        }
+      ]
+    },
     "soc-enrich-device-logons | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -14026,6 +14291,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enrich-domain.responses; available: ['Cisco Umbrella', 'Cortex Core - IR', 'Recorded Future', 'Unit 42 Intelligence']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-enrich-domain | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Cortex Core - IR",
+          "command": "core-get-domain-analytics-prevalence",
+          "args": {
+            "domain_name": "v:SOCFramework.Artifacts.Network.Destination.Hostname"
+          }
         }
       ]
     },
@@ -14614,6 +14890,17 @@
         }
       ]
     },
+    "soc-enrich-endpoint | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "CrowdStrike Falcon",
+          "command": "cs-falcon-search-device",
+          "args": {
+            "ids": "v:SOCFramework.Artifacts.Endpoint.AgentID"
+          }
+        }
+      ]
+    },
     "soc-enrich-endpoint | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -15194,6 +15481,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enrich-file.responses; available: ['Cortex Core - IR', 'SentinelOne V2', 'VirusTotal (Private API)', 'WildFire']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-enrich-file | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Cortex Core - IR",
+          "command": "core-get-hash-analytics-prevalence",
+          "args": {
+            "sha256": "v:SOCFramework.Artifacts.Hash"
+          }
         }
       ]
     },
@@ -15780,6 +16078,17 @@
         }
       ]
     },
+    "soc-enrich-ioc | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Cortex Core - IR",
+          "command": "core-get-hash-analytics-prevalence",
+          "args": {
+            "sha256": "v:SOCFramework.Artifacts.Hash"
+          }
+        }
+      ]
+    },
     "soc-enrich-ioc | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -16360,6 +16669,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enrich-ip.responses; available: ['Cortex Core - IR', 'Recorded Future', 'VirusTotal (Private API)']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-enrich-ip | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Cortex Core - IR",
+          "command": "core-get-IP-analytics-prevalence",
+          "args": {
+            "ip_address": "v:SOCFramework.Artifacts.Network.IP"
+          }
         }
       ]
     },
@@ -16951,6 +17271,17 @@
         }
       ]
     },
+    "soc-enrich-user | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Active Directory Query v2",
+          "command": "ad-get-user",
+          "args": {
+            "username": "v:SOCFramework.Artifacts.Identity.User.SAM"
+          }
+        }
+      ]
+    },
     "soc-enrich-user | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -17534,6 +17865,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enrich-user-manager.responses; available: ['Microsoft Graph User']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-enrich-user-manager | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-enrich-user-manager.responses; available: ['Microsoft Graph User']"
         }
       ]
     },
@@ -18139,6 +18481,19 @@
           },
           "command": "microsoft-atp-live-response-get-file",
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-file-exists | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "CrowdStrike Falcon",
+          "command": "cs-falcon-run-command",
+          "args": {
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
+            "command_type": "runscript",
+            "full_command": "runscript -Raw=```Test-Path -Path 'v:SOCFramework.Artifacts.FilePath'```"
+          }
         }
       ]
     },
@@ -18748,6 +19103,17 @@
         }
       ]
     },
+    "soc-get-email-clicks | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-clicks.responses; available: ['Microsoft Graph Security']"
+        }
+      ]
+    },
     "soc-get-email-clicks | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -19328,6 +19694,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-get-email-forensics.responses; available: ['Abnormal Security', 'Proofpoint TAP v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-get-email-forensics | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-forensics.responses; available: ['Abnormal Security', 'Proofpoint TAP v2']"
         }
       ]
     },
@@ -19921,6 +20298,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-get-email-messages.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Microsoft Graph Security']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-get-email-messages | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-messages.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Microsoft Graph Security']"
         }
       ]
     },
@@ -20518,6 +20906,18 @@
           },
           "command": "microsoft-atp-isolate-machine",
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-isolate-endpoint | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "CrowdStrike Falcon",
+          "command": "cs-falcon-contain-host",
+          "args": {
+            "ids": "v:SOCFramework.Artifacts.Endpoint.AgentID",
+            "using": ""
+          }
         }
       ]
     },
@@ -21146,6 +21546,19 @@
         }
       ]
     },
+    "soc-kill-process | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "CrowdStrike Falcon",
+          "command": "cs-falcon-run-command",
+          "args": {
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
+            "command_type": "runscript",
+            "full_command": "runscript -Raw=```Stop-Process -Id v:SOCFramework.Artifacts.Process.PID -Force -ErrorAction SilentlyContinue```"
+          }
+        }
+      ]
+    },
     "soc-kill-process | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -21758,6 +22171,17 @@
         }
       ]
     },
+    "soc-notify-user | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-notify-user.responses; available: ['Mail Sender (New)', 'Send Email v2']"
+        }
+      ]
+    },
     "soc-notify-user | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -22338,6 +22762,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-posture-correct-drift.responses; available: []",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-posture-correct-drift | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-correct-drift.responses; available: []"
         }
       ]
     },
@@ -22924,6 +23359,17 @@
         }
       ]
     },
+    "soc-posture-remediate-compliance | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-remediate-compliance.responses; available: []"
+        }
+      ]
+    },
     "soc-posture-remediate-compliance | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -23504,6 +23950,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-posture-remediate-misconfig.responses; available: []",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-posture-remediate-misconfig | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-remediate-misconfig.responses; available: []"
         }
       ]
     },
@@ -24090,6 +24547,17 @@
         }
       ]
     },
+    "soc-posture-verify-compliance | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-compliance.responses; available: []"
+        }
+      ]
+    },
     "soc-posture-verify-compliance | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -24670,6 +25138,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-posture-verify-drift.responses; available: []",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-posture-verify-drift | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-drift.responses; available: []"
         }
       ]
     },
@@ -25256,6 +25735,17 @@
         }
       ]
     },
+    "soc-posture-verify-misconfig | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-misconfig.responses; available: []"
+        }
+      ]
+    },
     "soc-posture-verify-misconfig | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -25838,6 +26328,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-quarantine-email | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']"
         }
       ]
     },
@@ -26427,6 +26928,17 @@
           },
           "command": "microsoft-atp-stop-and-quarantine-file",
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-quarantine-files | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-quarantine-files.responses; available: ['Cortex Core - IR', 'Microsoft Defender Advanced Threat Protection']"
         }
       ]
     },
@@ -27027,6 +27539,17 @@
         }
       ]
     },
+    "soc-raise-case-severity | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Builtin",
+          "command": "setParentIncidentFields",
+          "args": {
+            "manual_severity": ""
+          }
+        }
+      ]
+    },
     "soc-raise-case-severity | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -27610,6 +28133,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-release-email | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-release-email.responses; available: ['DarktraceEmail']"
         }
       ]
     },
@@ -28215,6 +28749,19 @@
           },
           "command": "microsoft-atp-stop-and-quarantine-file",
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-remove-file | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "CrowdStrike Falcon",
+          "command": "cs-falcon-run-command",
+          "args": {
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
+            "command_type": "runscript",
+            "full_command": "runscript -Raw=```Remove-Item -Path 'v:SOCFramework.Artifacts.FilePath' -Force -ErrorAction SilentlyContinue```"
+          }
         }
       ]
     },
@@ -28824,6 +29371,17 @@
         }
       ]
     },
+    "soc-remove-inbox-rules | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-remove-inbox-rules.responses; available: ['Microsoft Graph Mail']"
+        }
+      ]
+    },
     "soc-remove-inbox-rules | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -29426,6 +29984,19 @@
           },
           "command": "microsoft-atp-stop-and-quarantine-file",
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-remove-persistence | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "CrowdStrike Falcon",
+          "command": "cs-falcon-run-command",
+          "args": {
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
+            "command_type": "runscript",
+            "full_command": "runscript -Raw=```Remove-ItemProperty -Path 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'v:SOCFramework.Artifacts.Process.Name' -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName 'v:SOCFramework.Artifacts.Process.Name' -Confirm:$false -ErrorAction SilentlyContinue```"
+          }
         }
       ]
     },
@@ -30050,6 +30621,17 @@
         }
       ]
     },
+    "soc-reset-password | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Active Directory Query v2",
+          "command": "ad-expire-password",
+          "args": {
+            "username": "v:SOCFramework.Artifacts.Identity.User.Name"
+          }
+        }
+      ]
+    },
     "soc-reset-password | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -30641,6 +31223,17 @@
         }
       ]
     },
+    "soc-retract-email | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']"
+        }
+      ]
+    },
     "soc-retract-email | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -31221,6 +31814,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-revoke-tokens | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']"
         }
       ]
     },
@@ -31821,6 +32425,17 @@
         }
       ]
     },
+    "soc-search-and-delete-email | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-search-and-delete-email.responses; available: ['Abnormal Security']"
+        }
+      ]
+    },
     "soc-search-and-delete-email | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -32401,6 +33016,17 @@
           },
           "command": "setParentIncidentFields",
           "vendor": "Builtin"
+        }
+      ]
+    },
+    "soc-star-case | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Builtin",
+          "command": "setParentIncidentFields",
+          "args": {
+            "starred": "true"
+          }
         }
       ]
     },
@@ -33074,6 +33700,20 @@
         }
       ]
     },
+    "soc-sync-on-duty | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "PagerDuty v2",
+          "command": "PagerDuty-get-users-on-call-now",
+          "args": {
+            "schedule_ids": "",
+            "limit": "100"
+          },
+          "skipped": true,
+          "skip_reason": "not configured: set schedule_ids for PagerDuty v2 in SOCFWTenantConfig"
+        }
+      ]
+    },
     "soc-sync-on-duty | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -33729,6 +34369,18 @@
         }
       ]
     },
+    "soc-unblock-sender | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": "mimecast-update-block-sender-policy",
+          "args": {
+            "policy_id": "v:SOCFramework.Containment.BlockSenderPolicyID",
+            "option": "no_action"
+          }
+        }
+      ]
+    },
     "soc-unblock-sender | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -34309,6 +34961,17 @@
           "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-update-ticket.responses; available: ['Jira V3', 'ServiceNow v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
+        }
+      ]
+    },
+    "soc-update-ticket | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Mimecast v2",
+          "command": null,
+          "args": {},
+          "skipped": true,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-update-ticket.responses; available: ['Jira V3', 'ServiceNow v2']"
         }
       ]
     },
@@ -35242,6 +35905,29 @@
           },
           "command": "zscaler-category-add-url",
           "vendor": "Zscaler"
+        }
+      ]
+    },
+    "soc-block-domain | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "ThreatStopv2",
+          "command": "threatstopv2-update-domain-list",
+          "args": {
+            "action": "add",
+            "ioc_domain": "v:SOCFramework.Artifacts.Network.DNS.Query",
+            "list_id": "cfg:list_id",
+            "comments": "Blocked by SOC Framework containment"
+          }
+        },
+        {
+          "vendor": "Zscaler",
+          "command": "zscaler-category-add-url",
+          "args": {
+            "url": "v:SOCFramework.Artifacts.Network.DNS.Query",
+            "category-id": "cfg:category-id",
+            "using": ""
+          }
         }
       ]
     },
@@ -37073,6 +37759,50 @@
         }
       ]
     },
+    "soc-block-network-indicator | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "Cortex Core - IOC",
+          "command": "core-add-indicator-rule",
+          "args": {
+            "indicator": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "type": "IP",
+            "severity": "HIGH",
+            "comment": "SOCFramework containment block"
+          }
+        },
+        {
+          "vendor": "Microsoft Defender Advanced Threat Protection",
+          "command": "microsoft-atp-sc-indicator-create",
+          "args": {
+            "indicator_value": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "indicator_type": "IpAddress",
+            "action": "Block",
+            "severity": "High",
+            "indicator_title": "SOCFramework C2 block",
+            "indicator_description": "Blocked by SOC Framework containment"
+          }
+        },
+        {
+          "vendor": "Panorama",
+          "command": "pan-os-create-address",
+          "args": {
+            "name": "socfw-block-v:SOCFramework.Artifacts.Network.Destination.IP",
+            "ip_netmask": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "description": "SOCFramework containment block"
+          }
+        },
+        {
+          "vendor": "Zscaler",
+          "command": "zscaler-category-add-ip",
+          "args": {
+            "ip": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "category-id": "cfg:category-id",
+            "using": ""
+          }
+        }
+      ]
+    },
     "soc-block-network-indicator | ds_msft_azure_ad": {
       "dispatches": [
         {
@@ -38609,6 +39339,18 @@
           },
           "command": "PagerDuty-get-users-on-call-now",
           "vendor": "PagerDuty v2"
+        }
+      ]
+    },
+    "soc-sync-on-duty | ds_mimecast_email_security": {
+      "dispatches": [
+        {
+          "vendor": "PagerDuty v2",
+          "command": "PagerDuty-get-users-on-call-now",
+          "args": {
+            "schedule_ids": "cfg:schedule_ids",
+            "limit": "100"
+          }
         }
       ]
     },

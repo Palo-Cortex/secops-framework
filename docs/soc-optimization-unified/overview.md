@@ -281,7 +281,7 @@ Shipped defaults, read from each list's `_data.json`. Change them on the tenant 
     | `Case Analysis JOB` | `false` |  |
     | `Analyst Assignment JOB` | `AssignmentDomains=security, AssignmentWindow=24 hours, AssignmentCases=starred, AssignmentOnlineOnly=true, AssignmentMaxPerAnalyst=20, AssignmentMethod=least_loaded, AssignmentRoles=Instance Admini...` |  |
 
-??? note "`SOCProductCategoryMap_V3` — 53 keys"
+??? note "`SOCProductCategoryMap_V3` — 54 keys"
 
     | Key | Shipped default | Description |
     |---|---|---|
@@ -295,6 +295,7 @@ Shipped defaults, read from each list's `_data.json`. Change them on the tenant 
     | `ds_azure_activity` | `Workload` |  |
     | `ds_check_point_anti_malware` | `Network` |  |
     | `ds_check_point_ndr` | `Network` |  |
+    | `ds_mimecast_email_security` | `Email` | Live DS: Mimecast/Email Security (SocFrameworkMimecast held-message rule) |
     | `ds_nozomi_networks_guardian` | `Network` | Live DS: Nozomi Networks/Guardian |
     | `ds_check_point_new_anti_virus` | `Network` |  |
     | `ds_check_point_smartdefense` | `Network` |  |

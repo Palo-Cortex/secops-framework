@@ -48,7 +48,7 @@ Runtime-tunable on the tenant without editing content. Edit them with `!SOCFWCon
 | `SOCFrameworkActions_V3` | The action registry: vendor command bindings per action, shadow flags per actor, entity scope, sequencing. |
 | `SOCActionClassMap_V3` | Action name to class (`endpoint`, `identity`, `email`, `indicator`, `comms`), so the wrapper knows which vendor responses apply. |
 | `SOCActionTimeMap_V3` | Analyst minutes and category per action, written onto every execution row. |
-| `SOCProductCategoryMap_V3` | Data source to category, type, confidence and responding vendors. |
+| `SOCProductCategoryMap_V3` | Data source to category, type, confidence and responding vendors. Mimecast held messages arrive as `ds_mimecast_email_security` (Email). |
 | `SOCFWConfigModes` | The named bundles of switches that `!SOCFWConfig command=mode` applies. |
 | `SOCFrameworkEnvironment_V3` | Asset and identity tiers with deny and require-approval action lists. |
 | `SOCFrameworkPhasePolicy_V3` | Per-phase authority and mode, elevate rules, emergency policies, ticketing policy. |
