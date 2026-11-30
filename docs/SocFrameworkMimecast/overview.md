@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | ID | `SocFrameworkMimecast` |
-| Version | `1.0.0` |
+| Version | `1.0.1` |
 | Category | Email Security |
 | Pack Path | `Packs/SocFrameworkMimecast` |
 | Manifest | [`Packs/SocFrameworkMimecast/xsoar_config.json`](https://github.com/Palo-Cortex/secops-framework/blob/main/Packs/SocFrameworkMimecast/xsoar_config.json) |
@@ -30,7 +30,7 @@ Additional custom packs the installer pulls in alongside this pack.
 
 | Pack | System | Source |
 |---|---|---|
-| `SocFrameworkMimecast.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/SocFrameworkMimecast-v1.0.0/SocFrameworkMimecast-v1.0.0.zip) |
+| `SocFrameworkMimecast.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/SocFrameworkMimecast-v1.0.1/SocFrameworkMimecast-v1.0.1.zip) |
 
 ## Marketplace Dependencies
 
