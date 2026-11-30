@@ -77,7 +77,7 @@ correlation_rules:
       alert_category: User Defined
       alert_domain: DOMAIN_SECURITY
       action: ALERTS
-      execution_mode: SCHEDULED
+      execution_mode: REAL_TIME
       mapping_strategy: CUSTOM
       user_defined_category: tactic
       user_defined_severity: severity
@@ -85,9 +85,11 @@ correlation_rules:
       drilldown_query_timeframe: ALERT
       severity: User Defined
 
-    crontab: "*/10 * * * *"
-    search_window: 20 minutes
-    simple_schedule: 10 minutes
+    # Ships REAL_TIME. The schedule used when CIE enrichment is switched on
+    # lives in cie_schedule below.
+    crontab: null
+    search_window: null
+    simple_schedule: null
     alert_name: '$alert_name'
     alert_description: '$alert_description'
 
@@ -101,6 +103,8 @@ correlation_rules:
 
     identity: true
     cie_join: upn_email
+    # The join cannot run REAL_TIME. These values fill the enable instructions
+    # in the emitted rule's commented-out CIE block.
     cie_schedule:
       crontab: '*/10 * * * *'
       search_window: 20 minutes
@@ -114,9 +118,6 @@ correlation_rules:
       | filter serviceSource = "dataLossPrevention"
       | filter status != "resolved"
 
-      // Tactic alias — drives user_defined_category
-      | alter tactic = category
-
       // Severity: Graph severities are lowercase
       | alter severity = if(
               lowercase(severity) = "high",   "High",
@@ -128,14 +129,51 @@ correlation_rules:
 
       // MITRE — same derivation as the Defender contracts
       | alter cat_norm = replace(replace(replace(replace(lowercase(category), " ", ""), "-", ""), "_", ""), ".", "")
+
+      // MITRE tactic. Graph sends it on each alert in `category`, in camelCase
+      // ("InitialAccess"). Translate it to the ATT&CK name and ID. Categories
+      // that are not ATT&CK tactics (SuspiciousActivity, Malware, ...) leave
+      // both empty.
       | alter
-          mitre_tactic          = category,
-          mitre_tactic_id       = if(
-              cat_norm contains "exfiltration",        "TA0010",
-              cat_norm contains "collection",          "TA0009",
-              cat_norm contains "initialaccess",       "TA0001",
-              cat_norm contains "impact",              "TA0040",
-              ""),
+          mitre_tactic = if(
+              cat_norm = "reconnaissance",      "Reconnaissance",
+              cat_norm = "resourcedevelopment", "Resource Development",
+              cat_norm = "initialaccess",       "Initial Access",
+              cat_norm = "execution",           "Execution",
+              cat_norm = "persistence",         "Persistence",
+              cat_norm = "privilegeescalation", "Privilege Escalation",
+              cat_norm = "defenseevasion",      "Defense Evasion",
+              cat_norm = "credentialaccess",    "Credential Access",
+              cat_norm = "discovery",           "Discovery",
+              cat_norm = "lateralmovement",     "Lateral Movement",
+              cat_norm = "collection",          "Collection",
+              cat_norm = "commandandcontrol",   "Command and Control",
+              cat_norm = "exfiltration",        "Exfiltration",
+              cat_norm = "impact",              "Impact",
+              null)
+      | alter
+          mitre_tactic_id = if(
+              mitre_tactic = "Reconnaissance",       "TA0043",
+              mitre_tactic = "Resource Development", "TA0042",
+              mitre_tactic = "Initial Access",       "TA0001",
+              mitre_tactic = "Execution",            "TA0002",
+              mitre_tactic = "Persistence",          "TA0003",
+              mitre_tactic = "Privilege Escalation", "TA0004",
+              mitre_tactic = "Defense Evasion",      "TA0005",
+              mitre_tactic = "Credential Access",    "TA0006",
+              mitre_tactic = "Discovery",            "TA0007",
+              mitre_tactic = "Lateral Movement",     "TA0008",
+              mitre_tactic = "Collection",           "TA0009",
+              mitre_tactic = "Command and Control",  "TA0011",
+              mitre_tactic = "Exfiltration",         "TA0010",
+              mitre_tactic = "Impact",               "TA0040",
+              null)
+
+      // Tactic alias — drives user_defined_category. Falls back to the
+      // vendor's own category when it is not an ATT&CK tactic.
+      | alter tactic = coalesce(mitre_tactic, category)
+
+      | alter
           mitre_technique_first = arrayindex(mitreTechniques -> [], 0),
           mitre_technique_str   = arraystring(mitreTechniques -> [], ",")
 
@@ -194,7 +232,7 @@ correlation_rules:
               "[DLP] ",
               coalesce(acting_user, "Unknown User"),
               " - ",
-              coalesce(category, "Policy Match"),
+              coalesce(tactic, "Policy Match"),
               ": ",
               coalesce(title, "Purview DLP alert")
           )
