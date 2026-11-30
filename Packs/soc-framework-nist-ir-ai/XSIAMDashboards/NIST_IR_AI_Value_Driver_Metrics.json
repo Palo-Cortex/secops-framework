@@ -83,7 +83,7 @@
                                 "height": 400,
                                 "phrase": "dataset = alerts\n| filter uppercase(severity) = \"CRITICAL\" or uppercase(severity) = \"HIGH\"\n| comp count_distinct(alert_id) as critical_alerts\n| view graph type = single subtype = standard yaxis = critical_alerts ",
                                 "time_frame": {
-                                    "relativeTime": 604800000
+                                    "relativeTime": 2592000000
                                 },
                                 "viewOptions": {
                                     "type": "single",
@@ -114,7 +114,7 @@
                                 "height": 400,
                                 "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| comp count_distinct(data_source) as security_tools\n| view graph type = single subtype = standard yaxis = security_tools ",
                                 "time_frame": {
-                                    "relativeTime": 604800000
+                                    "relativeTime": 2592000000
                                 },
                                 "viewOptions": {
                                     "type": "single",
@@ -217,7 +217,7 @@
                                 "height": 400,
                                 "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| comp count_distinct(alert_id) as total_alerts by data_source\n| sort desc total_alerts\n| view graph type = pie show_callouts = `true` show_callouts_names = `true` xaxis = data_source yaxis = total_alerts ",
                                 "time_frame": {
-                                    "relativeTime": 86400000
+                                    "relativeTime": 2592000000
                                 },
                                 "viewOptions": {
                                     "type": "pie",
@@ -262,7 +262,7 @@
                                 "height": 400,
                                 "phrase": "dataset = alerts\n| filter uppercase(severity) = \"CRITICAL\" or uppercase(severity) = \"HIGH\"\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| comp count_distinct(alert_id) as critical_alerts by data_source\n| sort desc critical_alerts\n| view graph type = pie show_callouts = `true` show_callouts_names = `true` xaxis = data_source yaxis = critical_alerts ",
                                 "time_frame": {
-                                    "relativeTime": 86400000
+                                    "relativeTime": 2592000000
                                 },
                                 "viewOptions": {
                                     "type": "pie",
@@ -312,7 +312,7 @@
                                 "height": 400,
                                 "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = divide(avg_lag_ms, 1000)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
                                 "time_frame": {
-                                    "relativeTime": 86400000
+                                    "relativeTime": 2592000000
                                 },
                                 "viewOptions": {
                                     "type": "single",
@@ -424,7 +424,7 @@
                                 "type": "Custom XQL",
                                 "width": 20,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"shadow\", \"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -652,7 +652,7 @@
             "data": {
                 "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| comp count_distinct(alert_id) as total_alerts by data_source\n| sort desc total_alerts\n| view graph type = pie show_callouts = `true` show_callouts_names = `true` xaxis = data_source yaxis = total_alerts ",
                 "time_frame": {
-                    "relativeTime": 86400000
+                    "relativeTime": 2592000000
                 },
                 "viewOptions": {
                     "type": "pie",
@@ -748,7 +748,7 @@
             "data": {
                 "phrase": "dataset = alerts\n| filter severity = \"SEV_050_CRITICAL\" or severity = \"SEV_040_HIGH\"\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| comp count_distinct(alert_id) as critical_alerts by data_source\n| sort desc critical_alerts\n| view graph type = pie show_callouts = `true` show_callouts_names = `true` xaxis = data_source yaxis = critical_alerts ",
                 "time_frame": {
-                    "relativeTime": 86400000
+                    "relativeTime": 2592000000
                 },
                 "viewOptions": {
                     "type": "pie",
@@ -803,7 +803,7 @@
             "data": {
                 "phrase": "dataset = alerts\n| filter severity = \"SEV_050_CRITICAL\" or severity = \"SEV_040_HIGH\"\n| comp count_distinct(alert_id) as critical_alerts\n| view graph type = single subtype = standard yaxis = critical_alerts ",
                 "time_frame": {
-                    "relativeTime": 604800000
+                    "relativeTime": 2592000000
                 },
                 "viewOptions": {
                     "type": "single",
@@ -844,7 +844,7 @@
             "data": {
                 "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = divide(avg_lag_ms, 1000)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
                 "time_frame": {
-                    "relativeTime": 86400000
+                    "relativeTime": 2592000000
                 },
                 "viewOptions": {
                     "type": "single",
@@ -885,7 +885,7 @@
             "data": {
                 "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| comp count_distinct(data_source) as security_tools\n| view graph type = single subtype = standard yaxis = security_tools ",
                 "time_frame": {
-                    "relativeTime": 604800000
+                    "relativeTime": 2592000000
                 },
                 "viewOptions": {
                     "type": "single",
@@ -948,7 +948,7 @@
             "widget_key": "xql_1776910000011_ai",
             "title": "MTTD (sec)",
             "creation_time": 1776900000000,
-            "description": "Attacker activity to detection: the issue's observation time to the issue being created, in seconds, averaged over the issues the SOC Framework gave a verdict.",
+            "description": "The point product's detection time (the issue's observation time) to the issue being created, in seconds, averaged over the issues the SOC Framework gave a verdict. Most of it is ingestion and correlation; Time to Ingest shows ingestion on its own. Point-product based, so never the headline number.",
             "data": {
                 "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
                 "time_frame": {
@@ -1030,9 +1030,9 @@
             "widget_key": "xql_1776910000013_ai",
             "title": "MTTC (min)",
             "creation_time": 1776900000002,
-            "description": "Issue created to the first containment action recorded in Shadow Mode or production, in minutes, averaged over the issues contained. Plan rows do not count. Same definition as the readout's containment time. An issue first reached a day or more after it was created (a playbook rerun) is left out.",
+            "description": "Issue created to the first containment action recorded in production (live actions only; a PoV shows MTTC on the Shadow Mode dashboard), in minutes, averaged over the issues contained. Plan rows do not count. Same definition as the readout's containment time. An issue first reached a day or more after it was created (a playbook rerun) is left out.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"shadow\", \"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
