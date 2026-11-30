@@ -142,8 +142,9 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 // Match on reasonCode words, never a full code: some codes carry a
 // tenant policy number (multi_vector_protection_policy_17016).
 | alter reason_code = lowercase(reasonCode)
-| filter arrayindex(regextract(reason_code, "(message_hold_applied)"), 0) != null
-| filter arrayindex(regextract(reason_code, "(spam_signature)"), 0) = null
+| alter is_held = if(arrayindex(regextract(reason_code, "(message_hold_applied)"), 0) != null, "yes", "no"),
+        is_spam = if(arrayindex(regextract(reason_code, "(spam_signature)"), 0) != null, "yes", "no")
+| filter is_held = "yes" and is_spam = "no"
 | alter is_admin_hold = if(arrayindex(regextract(reason_code, "^(admin)_"), 0) != null, "true", "false")
 | alter hold_type = if(
         arrayindex(regextract(reason_code, "(business_email_compromise)"), 0) != null, "bec",
@@ -180,7 +181,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 | alter alert_severity = if(
         is_admin_hold = "true", "SEV_030_MEDIUM",
-        hold_type in ("bec", "url", "attachment"), "SEV_030_MEDIUM",
+        hold_type = "bec" or hold_type = "url" or hold_type = "attachment", "SEV_030_MEDIUM",
         "SEV_020_LOW")
 | alter alert_category = "Email Security"
 | alter alert_name = concat("[Email] ", coalesce(recipient_first, "Unknown"), " - Initial Access: ", reason_short, " Hold")
