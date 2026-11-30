@@ -59,7 +59,7 @@ Creates an XSIAM alert for each Microsoft Defender for Office 365 email threat f
 | alert_category | `User Defined` |
 | alert_domain | `DOMAIN_SECURITY` |
 | action | `ALERTS` |
-| execution_mode | `SCHEDULED` |
+| execution_mode | `REAL_TIME` |
 | mapping_strategy | `CUSTOM` |
 | user_defined_category | `tactic` |
 | user_defined_severity | `severity` |
@@ -172,28 +172,54 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 | filter status in ("new", "inProgress", "queued", "running", "partiallyRemediated")
 | filter category in ("InitialAccess", "LateralMovement")
 
-// Tactic alias — drives user_defined_category
-| alter tactic = category
-
 // MITRE — same derivation as the MDE contract so both rules agree
 | alter
     cat_norm  = replace(replace(replace(replace(lowercase(category), " ", ""), "-", ""), "_", ""), ".", "")
+
+// MITRE tactic. Graph sends it on each alert in `category`, in camelCase
+// ("InitialAccess"). Translate it to the ATT&CK name and ID. Categories
+// that are not ATT&CK tactics (SuspiciousActivity, Malware, ...) leave
+// both empty.
 | alter
-    mitre_tactic          = category,
-    mitre_tactic_id       = if(
-        cat_norm contains "initialaccess",       "TA0001",
-        cat_norm contains "execution",           "TA0002",
-        cat_norm contains "persistence",         "TA0003",
-        cat_norm contains "privilegeescalation", "TA0004",
-        cat_norm contains "defenseevasion",      "TA0005",
-        cat_norm contains "credentialaccess",    "TA0006",
-        cat_norm contains "discovery",           "TA0007",
-        cat_norm contains "lateralmovement",     "TA0008",
-        cat_norm contains "collection",          "TA0009",
-        cat_norm contains "commandandcontrol",   "TA0011",
-        cat_norm contains "exfiltration",        "TA0010",
-        cat_norm contains "impact",              "TA0040",
-        ""),
+    mitre_tactic = if(
+        cat_norm = "reconnaissance",      "Reconnaissance",
+        cat_norm = "resourcedevelopment", "Resource Development",
+        cat_norm = "initialaccess",       "Initial Access",
+        cat_norm = "execution",           "Execution",
+        cat_norm = "persistence",         "Persistence",
+        cat_norm = "privilegeescalation", "Privilege Escalation",
+        cat_norm = "defenseevasion",      "Defense Evasion",
+        cat_norm = "credentialaccess",    "Credential Access",
+        cat_norm = "discovery",           "Discovery",
+        cat_norm = "lateralmovement",     "Lateral Movement",
+        cat_norm = "collection",          "Collection",
+        cat_norm = "commandandcontrol",   "Command and Control",
+        cat_norm = "exfiltration",        "Exfiltration",
+        cat_norm = "impact",              "Impact",
+        null)
+| alter
+    mitre_tactic_id = if(
+        mitre_tactic = "Reconnaissance",       "TA0043",
+        mitre_tactic = "Resource Development", "TA0042",
+        mitre_tactic = "Initial Access",       "TA0001",
+        mitre_tactic = "Execution",            "TA0002",
+        mitre_tactic = "Persistence",          "TA0003",
+        mitre_tactic = "Privilege Escalation", "TA0004",
+        mitre_tactic = "Defense Evasion",      "TA0005",
+        mitre_tactic = "Credential Access",    "TA0006",
+        mitre_tactic = "Discovery",            "TA0007",
+        mitre_tactic = "Lateral Movement",     "TA0008",
+        mitre_tactic = "Collection",           "TA0009",
+        mitre_tactic = "Command and Control",  "TA0011",
+        mitre_tactic = "Exfiltration",         "TA0010",
+        mitre_tactic = "Impact",               "TA0040",
+        null)
+
+// Tactic alias — drives user_defined_category. Falls back to the
+// vendor's own category when it is not an ATT&CK tactic.
+| alter tactic = coalesce(mitre_tactic, category)
+
+| alter
     mitre_technique_first = arrayindex(mitreTechniques -> [], 0),
     mitre_technique_str   = arraystring(mitreTechniques -> [], ",")
 
@@ -265,7 +291,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         "[Email] ",
         coalesce(recipient_first, "Unknown Recipient"),
         " - ",
-        coalesce(category, "Detection"),
+        coalesce(tactic, "Detection"),
         ": ",
         coalesce(title, "Defender for Office 365 alert")
     )
