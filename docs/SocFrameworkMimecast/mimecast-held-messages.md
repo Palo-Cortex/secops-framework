@@ -199,7 +199,21 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 | alter actor_effective_username = lowercase(coalesce(idr_email, idr_upn, idr_netbios, recipient_first))
 | alter display_name = coalesce(idr_display_name, recipient_first)
 
-| alter description = concat("Mimecast held message: ", coalesce(reason, reasonCode), " | Hold: ", hold_status, " | Direction: ", coalesce(direction, ""), " | From: ", coalesce(from_email, ""), " | From header: ", coalesce(from_header_email, ""), " | To: ", coalesce(to_email, ""), " | Subject: ", coalesce(subject, "No Subject"), " | Attachments: ", coalesce(to_string(hasAttachments), ""), " | Policy: ", coalesce(policyInfo, ""), " | User: ", coalesce(actor_effective_username, ""), " -- Hold id: ", id)
+// One fact per line, the summary first, so the analyst can read it at
+// a glance in the issue.
+| alter from_name   = json_extract_scalar(to_json_string(`from`), "$.displayableName"),
+        release_by  = if(is_admin_hold = "true", "an admin must release it", "the recipient can release it"),
+        attachments = if(to_string(hasAttachments) = "true", "yes", "no")
+| alter description = concat(
+        "Mimecast held a ", coalesce(direction, ""), " message for ", coalesce(recipient_first, "an unknown user"),
+        ": ", reason_short, " (", release_by, ").",
+        "\nFrom: ", coalesce(from_name, ""), " <", coalesce(from_email, ""), ">",
+        "\nFrom header: ", coalesce(from_header_email, ""),
+        "\nTo: ", coalesce(to_email, ""),
+        "\nSubject: ", coalesce(subject, "(no subject)"),
+        "\nAttachments: ", attachments,
+        "\nPolicy: ", coalesce(policyInfo, ""),
+        "\nHold id: ", id)
 
 // The canonical core columns. Email-only: host/process null. The held
 // feed carries no attachment hash, so action_file_sha256 is null.
