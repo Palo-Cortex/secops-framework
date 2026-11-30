@@ -43,15 +43,15 @@ XSIAM imports pack correlation rules **disabled**.
 3. Right-click **`SOC Mimecast - Message Held All Alerts`** → **Enable**
 
 > **What this rule does:** fires on every Message Hold Applied event except Spam Signature
-> holds, naming issues `[Email] {mailbox user} - Initial Access: {reason} Hold`. It is
-> `SCHEDULED` (`*/10 * * * *`, 20-minute search window). Admin holds, BEC, URL Protect and
+> holds, naming issues `[Email] {mailbox user} - Initial Access: {reason} Hold`. It runs
+> in real time. Admin holds, BEC, URL Protect and
 > attachment holds are Medium; other holds are Low and stay out of cases. The mailbox user
 > is the recipient on inbound and internal mail and the sender on outbound mail, lowercase,
 > so it groups with endpoint and identity issues for the same person. Suppression is per
 > hold `id` for 24 hours.
 
 To leave impersonation holds out entirely, or to alert spam holds, edit the two `filter`
-lines at the top of the rule.
+lines near the top of the rule.
 
 ---
 
@@ -78,7 +78,7 @@ By default the rule resolves identity inline (email-first). To resolve from
 
 1. Confirm the CIE chain is live: Cloud Identity Engine → `pan_dss_raw` → `SOC IdentityResolve`
    → `socfw_identity_map`.
-2. Set the rule's search window to **25 hours** (it already runs every 10 minutes).
+2. Set the rule to **SCHEDULED**: every 10 minutes (`*/10 * * * *`), search window **25 hours**.
 3. Edit the rule's XQL and **delete the `/*` and `*/` lines** wrapping the CIE overlay block.
 
 ---

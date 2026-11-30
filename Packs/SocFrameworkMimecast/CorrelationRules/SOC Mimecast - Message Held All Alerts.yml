@@ -64,7 +64,7 @@ alert_fields:
   emailsubject: subject
 alert_name: $alert_name
 alert_type: null
-crontab: '*/10 * * * *'
+crontab: null
 dataset: alerts
 name: SOC Mimecast - Message Held All Alerts
 description: >-
@@ -78,7 +78,7 @@ description: >-
   outbound) and user_principal (parallel). Lowercase is mandatory --
   exact-equality grouping makes casing a silent pivot-killer.
 drilldown_query_timeframe: ALERT
-execution_mode: SCHEDULED
+execution_mode: REAL_TIME
 global_rule_id: SOC Mimecast - Message Held All Alerts
 investigation_query_link: |-
   dataset = mimecastv2_generic_alert_raw
@@ -88,9 +88,9 @@ is_enabled: true
 lookup_mapping: []
 mapping_strategy: CUSTOM
 mitre_defs: {}
-search_window: 20 minutes
+search_window: null
 severity: User Defined
-simple_schedule: 10 minutes
+simple_schedule: null
 suppression_duration: 24 hours
 suppression_enabled: true
 suppression_fields:
@@ -102,10 +102,9 @@ xql_query: |
   dataset = mimecastv2_generic_alert_raw
   | alter vendor_name = "Mimecast", product_name = "Email Security"
 
-  | filter reasonCode contains "message_hold_applied"
-  | filter reasonCode not contains "spam_signature"
-
   | alter reason_code = lowercase(reasonCode)
+  | filter arrayindex(regextract(reason_code, "(message_hold_applied)"), 0) != null
+  | filter arrayindex(regextract(reason_code, "(spam_signature)"), 0) = null
   | alter is_admin_hold = if(arrayindex(regextract(reason_code, "^(admin)_"), 0) != null, "true", "false")
   | alter hold_type = if(
           arrayindex(regextract(reason_code, "(business_email_compromise)"), 0) != null, "bec",

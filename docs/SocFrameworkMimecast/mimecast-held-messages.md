@@ -55,7 +55,7 @@ Mimecast held-message rule. Fires on every Message Hold Applied event except Spa
 | alert_category | `User Defined` |
 | alert_domain | `DOMAIN_SECURITY` |
 | action | `ALERTS` |
-| execution_mode | `SCHEDULED` |
+| execution_mode | `REAL_TIME` |
 | mapping_strategy | `CUSTOM` |
 | user_defined_category | `alert_category` |
 | user_defined_severity | `alert_severity` |
@@ -141,10 +141,9 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 // Held messages only, and not Spam Signature holds (95% of volume).
 // Match on reasonCode words, never a full code: some codes carry a
 // tenant policy number (multi_vector_protection_policy_17016).
-| filter reasonCode contains "message_hold_applied"
-| filter reasonCode not contains "spam_signature"
-
 | alter reason_code = lowercase(reasonCode)
+| filter arrayindex(regextract(reason_code, "(message_hold_applied)"), 0) != null
+| filter arrayindex(regextract(reason_code, "(spam_signature)"), 0) = null
 | alter is_admin_hold = if(arrayindex(regextract(reason_code, "^(admin)_"), 0) != null, "true", "false")
 | alter hold_type = if(
         arrayindex(regextract(reason_code, "(business_email_compromise)"), 0) != null, "bec",

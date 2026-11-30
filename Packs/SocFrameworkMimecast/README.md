@@ -21,7 +21,7 @@ Low issues don't join a case and don't start the automation.
 
 ## Pack Contents
 
-- Correlation rule `SOC Mimecast - Message Held All Alerts` (SCHEDULED, every 10 minutes)
+- Correlation rule `SOC Mimecast - Message Held All Alerts` (real time)
 
 ## Grouping
 

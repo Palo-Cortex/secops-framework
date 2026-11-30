@@ -64,7 +64,7 @@ correlation_rules:
       alert_category: User Defined
       alert_domain: DOMAIN_SECURITY
       action: ALERTS
-      execution_mode: SCHEDULED
+      execution_mode: REAL_TIME
       mapping_strategy: CUSTOM
       user_defined_category: alert_category
       user_defined_severity: alert_severity
@@ -72,9 +72,11 @@ correlation_rules:
       drilldown_query_timeframe: ALERT
       severity: User Defined
 
-    crontab: "*/10 * * * *"
-    search_window: 20 minutes
-    simple_schedule: 10 minutes
+    # Ships REAL_TIME. The schedule used when CIE enrichment is switched on
+    # lives in cie_schedule below.
+    crontab: null
+    search_window: null
+    simple_schedule: null
     alert_name: '$alert_name'
     alert_description: '$alert_description'
 
@@ -141,10 +143,9 @@ correlation_rules:
       // Held messages only, and not Spam Signature holds (95% of volume).
       // Match on reasonCode words, never a full code: some codes carry a
       // tenant policy number (multi_vector_protection_policy_17016).
-      | filter reasonCode contains "message_hold_applied"
-      | filter reasonCode not contains "spam_signature"
-
       | alter reason_code = lowercase(reasonCode)
+      | filter arrayindex(regextract(reason_code, "(message_hold_applied)"), 0) != null
+      | filter arrayindex(regextract(reason_code, "(spam_signature)"), 0) = null
       | alter is_admin_hold = if(arrayindex(regextract(reason_code, "^(admin)_"), 0) != null, "true", "false")
       | alter hold_type = if(
               arrayindex(regextract(reason_code, "(business_email_compromise)"), 0) != null, "bec",
