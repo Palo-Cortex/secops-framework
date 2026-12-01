@@ -104,3 +104,21 @@ def test_the_issue_product_is_the_graph_product_name() -> None:
     """SOCProductCategoryMap_V3's product_map routes on the issue's product."""
     assert rule()["alert_fields"]["product"] == "product"
     assert re.search(r"\bproduct\s*= product_name,", live_xql())
+
+
+def test_evidence_is_picked_only_by_type() -> None:
+    """Evidence is picked by its @odata.type, the form proven in real time.
+
+    Picking by a field ("@element" -> sessionId != null) runs in XQL Search
+    but kept these rules from alerting in real time.
+    """
+    xql = live_xql()
+    picks = re.findall(r"arrayfilter\(evidence -> \[\], (.*?)\), 0\)", xql)
+    assert picks, "no evidence picks found"
+    for p in picks:
+        assert re.fullmatch(r'"@element" -> \["@odata\.type"\] contains "\w+"', p), p
+
+
+def test_the_technique_has_no_json_quotes() -> None:
+    """The first technique is a plain string in the issue name."""
+    assert re.search(r'mitre_technique_first = replace\(arrayindex\(mitreTechniques -> \[\], 0\), "\\"", ""\)', live_xql())
