@@ -176,15 +176,15 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 | alter tactic = coalesce(mitre_tactic, category)
 
 | alter
-    mitre_technique_first = arrayindex(mitreTechniques -> [], 0),
+    mitre_technique_first = replace(arrayindex(mitreTechniques -> [], 0), "\"", ""),
     mitre_technique_str   = arraystring(mitreTechniques -> [], ",")
 
 // ---- Evidence: first element of each type
 | alter
     userEvidence    = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "userEvidence"), 0),
     ipEvidence      = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "ipEvidence"), 0),
-    sessionEvidence = arrayindex(arrayfilter(evidence -> [], "@element" -> sessionId != null), 0),
-    appEvidence     = arrayindex(arrayfilter(evidence -> [], "@element" -> appId != null), 0),
+    sessionEvidence = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "cloudLogonSessionEvidence"), 0),
+    appEvidence     = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "servicePrincipalEvidence"), 0),
     deviceEvidence  = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "deviceEvidence"), 0)
 
 | alter
