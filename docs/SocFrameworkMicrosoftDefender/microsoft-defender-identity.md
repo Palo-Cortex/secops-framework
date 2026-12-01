@@ -32,7 +32,6 @@ Fields available in the raw ingest dataset.
 | `alertWebUrl` | `string` |  | declared |  |
 | `incidentId` | `string` |  | declared |  |
 | `tenantId` | `string` |  | declared |  |
-| `recommendedActions` | `string` |  | declared |  |
 | `mitreTechniques` | `json` | ✓ | declared |  |
 | `evidence` | `json` | ✓ | declared | @odata.type, userAccount, ipAddress, sessionId, userAgent, browser, appId, di... |
 
@@ -232,8 +231,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         "\nSource IP: ",  coalesce(identity_source_ip, "-"),
         "\nApp: ",        coalesce(identity_app_name, identity_app_id, "-"),
         "\nDevice: ",     coalesce(identity_device, "-"),
-        "\nUser agent: ", coalesce(identity_user_agent, "-"),
-        "\nRecommended: ", coalesce(recommendedActions, "-")
+        "\nUser agent: ", coalesce(identity_user_agent, "-")
     )
 
 // ============================================================
