@@ -21,9 +21,11 @@
 1. Navigate to **Detection & Threat Intel → Correlations**
 2. Locate **SOC MDO365 - Email Threat Detected** and right-click → **Enable**
 
-> Fires on high/medium MDO365 alerts in InitialAccess and LateralMovement categories.
-> Suppression per `emailmessageid` / 24hr to prevent duplicate alerts from Microsoft
-> auto-remediation sequences.
+> **What this rule does:** fires in real time on high and medium MDO365 alerts in the Initial
+> Access and Lateral Movement tactics that aren't resolved. The MITRE tactic name and ID come from
+> each alert's `category`; techniques come from `mitreTechniques`. Suppression is per
+> `emailmessageid` for 24 hours, to prevent duplicate alerts from Microsoft auto-remediation
+> sequences.
 
 ---
 
@@ -52,3 +54,16 @@ datamodel dataset in("msft_graph_security_alerts_raw")
          xdm.event.original_event_type, xdm.observer.product
 | limit 5
 ```
+
+---
+
+## Step 5 — *(Optional)* Enable CIE identity enrichment
+
+By default the rule resolves identity inline from the recipient address (email-first). To
+resolve from `socfw_identity_map` instead:
+
+1. Confirm the CIE chain is live: Cloud Identity Engine → `pan_dss_raw` → `SOC IdentityResolve`
+   → `socfw_identity_map`.
+2. Set the rule to **SCHEDULED**: every 10 minutes (`*/10 * * * *`), search window **20 minutes**.
+   The join can't run in real time.
+3. Edit the rule's XQL and **delete the `/*` and `*/` lines** wrapping the CIE overlay block.
