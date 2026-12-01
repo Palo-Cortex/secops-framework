@@ -15,6 +15,7 @@
 Reference documentation for the schemas this pack defines.
 
 - [Microsoft Defender for Endpoint (microsoft-defender)](microsoft-defender-alerts.md)
+- [Microsoft Defender for Identity (microsoft-defender)](microsoft-defender-identity.md)
 
 > ⚠️ This pack requires manual post-install steps. See [Manual Steps](#manual-steps) below.
 

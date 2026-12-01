@@ -11,6 +11,7 @@ correlation rule and XDM modeling rule feeding enriched endpoint alerts into the
 | Component | Description |
 |---|---|
 | **Correlation Rule** | `SOC Microsoft Graph Defender EndPoint` — unified rule for MDE alerts from `msft_graph_security_alerts_raw`. Fires on `microsoftDefenderForEndpoint` serviceSource, excludes resolved alerts. Evidence extracted inline via XQL. Suppression per `providerAlertId` / 1hr. |
+| **Correlation Rule** | `SOC Microsoft Graph Defender for Identity` — Defender for Identity alerts from `msft_graph_security_alerts_raw` (`serviceSource = microsoftDefenderForIdentity`) that aren't resolved, as `[Identity] {user} \| {tactic} \| {technique}` issues. Real time. Suppression per `providerAlertId` / 1hr. |
 | **Modeling Rule** | `MSGraphMDE_ModelingRule` — maps raw MDE alert fields to XDM fields including `xdm.event.*`, `xdm.alert.*`, and `xdm.observer.*`. Scoped to `serviceSource = "microsoftDefenderForEndpoint"`. |
 
 ---
@@ -21,7 +22,7 @@ correlation rule and XDM modeling rule feeding enriched endpoint alerts into the
 - Office 365 Data Source configured with **Microsoft Graph Alerts v2** alert fetch enabled
 - Microsoft Defender Advanced Threat Protection marketplace pack installed (for automation commands)
 - SOC Optimization Framework pack (`soc-optimization-unified`) installed
-- `ds_msft_graph_security_alerts` entry in `SOCProductCategoryMap_V3` with `"Microsoft Defender for Endpoint": "Endpoint"` in `product_map`
+- `ds_msft_graph_security_alerts` entry in `SOCProductCategoryMap_V3` with `"Microsoft Defender for Endpoint": "Endpoint"` and `"Microsoft Defender for Identity": "Identity"` in `product_map`
 
 ---
 
