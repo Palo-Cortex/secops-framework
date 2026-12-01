@@ -303,6 +303,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         ioc_source                      = json_extract_scalar(originalrawlog, "$.ioc_source"),
         ioc_value                       = json_extract_scalar(originalrawlog, "$.ioc_value")
 
+| filter severity_name = null or lowercase(severity_name) != "informational"
+
 | alter severity_int_raw = severity
 
 | alter
