@@ -122,3 +122,13 @@ def test_evidence_is_picked_only_by_type() -> None:
 def test_the_technique_has_no_json_quotes() -> None:
     """The first technique is a plain string in the issue name."""
     assert re.search(r'mitre_technique_first = replace\(arrayindex\(mitreTechniques -> \[\], 0\), "\\"", ""\)', live_xql())
+
+
+def test_reads_no_recommended_actions() -> None:
+    """The rule leaves recommendedActions out.
+
+    Reading it kept this rule from alerting in real time on deathstar (30 Nov
+    2026) while the same query ran in XQL Search, and no real-time rule reads
+    it. Microsoft's alert page, linked from the issue, carries it.
+    """
+    assert "recommendedActions" not in live_xql()
