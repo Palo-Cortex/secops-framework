@@ -76,8 +76,9 @@ def test_app_result_and_flags_are_read_from_raw_json() -> None:
 
 def test_the_title_names_the_app() -> None:
     """[SaaS] user - app | tactic: detection, in the query and in the CIE overlay."""
-    title = re.compile(r'"\[SaaS\] ",\s*coalesce\(actor_effective_username, user_name, "Unknown"\),\s*" - ",\s*'
-                       r'coalesce\(saas_name, "SaaS"\),\s*" \| ",\s*coalesce\(mitre_tactic, category, "SaaS Activity"\)')
+    title = re.compile(r'"\[SaaS\] ",\s*coalesce\(actor_effective_username, user_name, "Unknown"\),\s*'
+                       r'" - ",\s*coalesce\(saas_name, "SaaS"\),\s*" \| ",\s*'
+                       r'coalesce\(mitre_tactic, category, "SaaS Activity"\)')
     assert title.search(live_xql())
     with open(CONTRACT) as f:
         overlay = yaml.safe_load(f)["correlation_rules"][0]["cie_overlay"]
