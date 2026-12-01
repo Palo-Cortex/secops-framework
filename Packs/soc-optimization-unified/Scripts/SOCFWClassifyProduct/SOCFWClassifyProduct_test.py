@@ -177,3 +177,15 @@ def test_shipped_map_sends_defender_xdr_alerts_with_no_device_to_identity() -> N
                       Tenant(list_contents=shipped_map()))
     assert product(identity)["category"] == "Identity"
     assert product(endpoint)["category"] == "Endpoint"
+
+
+def test_shipped_map_sends_graph_identity_products_to_identity() -> None:
+    """Entra ID Protection and Defender for Identity alerts route to Identity.
+
+    Both arrive in the Graph Security alerts feed, whose key defaults to
+    Endpoint, so each needs its productName in the key's product_map.
+    """
+    tags = ["DS:msft/graph_security_alerts"]
+    for name in ("AAD Identity Protection", "Microsoft Defender for Identity"):
+        issue, _ = run({"tags": tags, "product": name}, Tenant(list_contents=shipped_map()))
+        assert product(issue)["category"] == "Identity", name
