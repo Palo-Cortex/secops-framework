@@ -96,7 +96,9 @@ def test_is_an_identity_issue_named_by_its_user() -> None:
 def test_groups_with_the_other_graph_alerts_of_its_microsoft_incident() -> None:
     """Alerts of one Microsoft incident share the synthetic causality id."""
     xql = live_xql()
-    assert re.search(r'causality_synth = if\(incidentId != null, concat\("msgraph-incident-", to_string\(incidentId\)\), null\)', xql)
+    synth = (r'causality_synth = if\(incidentId != null, '
+             r'concat\("msgraph-incident-", to_string\(incidentId\)\), null\)')
+    assert re.search(synth, xql)
     assert rule()["alert_fields"]["causality_actor_causality_id"] == "causality_synth"
 
 
@@ -121,7 +123,8 @@ def test_evidence_is_picked_only_by_type() -> None:
 
 def test_the_technique_has_no_json_quotes() -> None:
     """The first technique is a plain string in the issue name."""
-    assert re.search(r'mitre_technique_first = replace\(arrayindex\(mitreTechniques -> \[\], 0\), "\\"", ""\)', live_xql())
+    plain = r'mitre_technique_first = replace\(arrayindex\(mitreTechniques -> \[\], 0\), "\\"", ""\)'
+    assert re.search(plain, live_xql())
 
 
 def test_reads_no_recommended_actions() -> None:
