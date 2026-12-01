@@ -204,6 +204,12 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         mitre_technique        = technique,
         mitre_technique_id     = technique_id
 
+// A Low issue joins no case and starts no playbook. Raise Low to Medium for these tactics.
+| alter socfw_promote = if(severity_name = "Low" and tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery"), "yes", "no")
+| alter socfw_original_severity = severity_name
+| alter severity_name = if(socfw_promote = "yes", "Medium", severity_name)
+| alter severity_note = if(socfw_promote = "yes", concat(" | Original severity: ", socfw_original_severity, " (severity raised by SOCFW)"), "")
+
 | alter mitre_ids_str = if(
     technique_id != null and technique != null,
     concat(technique_id, " - ", technique),
@@ -308,7 +314,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     " | Host: ",  coalesce(hostname, "Unknown"),
     " | User: ",  coalesce(actor_effective_username, "Unknown"),
     " | Severity: ", coalesce(severity_name, "Unknown"),
-    " | ", idp_context
+    " | ", idp_context,
+    coalesce(severity_note, "")
   )
 
 | alter

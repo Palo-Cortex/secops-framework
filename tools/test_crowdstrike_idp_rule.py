@@ -47,3 +47,79 @@ def test_the_contract_carries_the_filter() -> None:
     with open(CONTRACT) as f:
         rules = yaml.safe_load(f)["correlation_rules"]
     assert all(INFORMATIONAL_FILTER.search(r["pre_alter"]) for r in rules)
+
+
+# --- In-scope Low raised to Medium ------------------------------------------------
+#
+# A Low issue joins no case and starts no playbook. A Low IDP detection whose
+# tactic is Execution, Command and Control, Credential Access, Lateral Movement
+# or Discovery (Kerberoasting is Credential Access) is raised to Medium, and its
+# description says so. Informational is still dropped first (volume); Medium and
+# above keep their severity. These tests evaluate the shipped expressions.
+
+def stage(prefix: str) -> str:
+    """Return the one-line stage of the live query that starts with prefix, without it."""
+    lines = [line.strip() for line in live_xql().splitlines() if line.strip().startswith(prefix)]
+    assert len(lines) == 1, (prefix, lines)
+    return lines[0][len(prefix):]
+
+
+def _if(cond: object, then: object, other: object) -> object:
+    """XQL if()."""
+    return then if cond else other
+
+
+def _concat(*parts: object) -> str:
+    """XQL concat()."""
+    return "".join("" if p is None else str(p) for p in parts)
+
+
+def evaluate(expr: str, row: dict) -> object:
+    """Evaluate a simple XQL expression (if, concat, in, and, or, =, !=, null) on row."""
+    py = re.sub(r"(?<![!<>=])=(?!=)", "==", expr)
+    py = re.sub(r"\bnull\b", "None", py)
+    for fn in ("if", "concat"):
+        py = re.sub(r"\b%s\(" % fn, "_%s(" % fn, py)
+    return eval(py, {"_if": _if, "_concat": _concat}, dict(row))  # noqa: S307 - the rule's own text
+
+
+def raise_severity(row: dict) -> dict:
+    """Return the detection after the rule's severity step."""
+    r = dict(row)
+    r["socfw_promote"] = evaluate(stage("| alter socfw_promote = "), r)
+    r["socfw_original_severity"] = evaluate(stage("| alter socfw_original_severity = "), r)
+    r["severity_name"] = evaluate(stage("| alter severity_name = "), r)
+    r["severity_note"] = evaluate(stage("| alter severity_note = "), r)
+    return r
+
+
+def test_in_scope_low_becomes_medium() -> None:
+    """Each in-scope tactic raises Low to Medium and the note names the original severity."""
+    for tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery"):
+        out = raise_severity({"severity_name": "Low", "tactic": tactic})
+        assert out["severity_name"] == "Medium", tactic
+        assert out["severity_note"] == " | Original severity: Low (severity raised by SOCFW)"
+
+
+def test_out_of_scope_low_and_medium_and_above_are_unchanged() -> None:
+    """Low outside the scope stays Low; Medium and above keep their severity."""
+    assert raise_severity({"severity_name": "Low", "tactic": "Initial Access"})["severity_name"] == "Low"
+    assert raise_severity({"severity_name": "Low", "tactic": "Privilege Escalation"})["severity_note"] == ""
+    for severity in ("Medium", "High", "Critical"):
+        out = raise_severity({"severity_name": severity, "tactic": "Credential Access"})
+        assert out["severity_name"] == severity and out["socfw_promote"] == "no"
+
+
+def test_informational_is_dropped_before_anything_is_raised() -> None:
+    """Informational is filtered out first, so it is never raised."""
+    xql = live_xql()
+    assert INFORMATIONAL_FILTER.search(xql).start() < xql.index("| alter socfw_promote")
+    assert raise_severity({"severity_name": "Informational", "tactic": "Discovery"})["severity_name"] == "Informational"
+
+
+def test_the_raise_comes_after_the_tactic_mapping_and_reaches_the_description() -> None:
+    """Malware is mapped to Execution first, and the description carries the note."""
+    xql = live_xql()
+    assert xql.index('tactic                 = if(tactic = "Malware"') < xql.index("| alter socfw_promote")
+    start = xql.index("| alter alert_description = concat(")
+    assert 'coalesce(severity_note, "")' in xql[start:start + 400]
