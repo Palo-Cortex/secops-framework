@@ -179,3 +179,39 @@ def test_the_contract_carries_the_change() -> None:
     with open(CONTRACT) as f:
         rules = yaml.safe_load(f)["correlation_rules"]
     assert all("| alter socfw_promote = " in r["pre_alter"] for r in rules)
+
+
+# --- CrowdStrike's own triage in the description -------------------------------
+#
+# CrowdStrike triages some detections itself: automated_triage was on 20% of
+# endpoint detections over 30 days on a production tenant. Its outcome and
+# recommendation are evidence for the analyst and the AI assessment. The rule
+# runs in real time, so it reads them with functions it already runs there
+# (json_extract_scalar on rawJSON, if, concat, coalesce), and adds nothing when
+# the detection carries no triage.
+
+
+def test_triage_outcome_and_recommendation_are_read_from_raw_json() -> None:
+    """The outcome and recommendation come from rawJSON, like the rule's other optional keys."""
+    xql = live_xql()
+    for key in ("triage_outcome", "triage_recommendation"):
+        assert 'json_extract_scalar(originalrawlog, "$.automated_triage.%s")' % key in xql, key
+
+
+def test_the_description_adds_the_triage_only_when_there_is_one() -> None:
+    """A triaged detection's description ends with CrowdStrike's triage; others are unchanged."""
+    xql = live_xql()
+    assert re.search(r'triage_summary = if\(cs_triage_outcome != null,\s*concat\(" \| CrowdStrike triage: ", '
+                     r'cs_triage_outcome, " \(", coalesce\(cs_triage_recommendation, "no recommendation"\), "\)"\),'
+                     r'\s*""\)', xql)
+    start = xql.index("| alter alert_description = concat(")
+    assert 'coalesce(triage_summary, "")' in xql[start:xql.index(")\n", start + 40) + 200]
+
+
+def test_the_triage_uses_only_functions_the_rule_already_runs() -> None:
+    """No function new to this real-time rule is introduced for the triage."""
+    xql = live_xql()
+    start = xql.index("triage_summary = ")
+    expr = xql[start:xql.index("\n", start)]
+    used = set(re.findall(r"\b([a-z_]+)\(", expr))
+    assert used <= {"if", "concat", "coalesce"}, used
