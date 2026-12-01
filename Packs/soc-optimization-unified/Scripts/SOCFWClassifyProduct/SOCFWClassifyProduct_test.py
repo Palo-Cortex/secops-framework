@@ -154,3 +154,26 @@ def test_the_key_matches_the_old_transform():
     module = sys.modules["SOCFWClassifyProduct"]
     assert module.product_key(["DS:Abc-Def ghi/x"]) == "ds_abc_def_ghi_x"
     assert module.product_key(["x"]) == ""
+
+
+def shipped_map() -> str:
+    """SOCProductCategoryMap_V3 as the pack ships it."""
+    path = os.path.join(HERE, "..", "..", "Lists", "SOCProductCategoryMap_V3",
+                        "SOCProductCategoryMap_V3_data.json")
+    with open(path) as f:
+        return f.read()
+
+
+def test_shipped_map_sends_defender_xdr_alerts_with_no_device_to_identity() -> None:
+    """XDR alerts with no device go to Identity; the rest stay Endpoint.
+
+    The Defender EndPoint rule gives XDR alerts with no device in their
+    evidence the product "Microsoft Defender XDR - Identity".
+    """
+    tags = ["DS:msft/graph_security_alerts"]
+    identity, _ = run({"tags": tags, "product": "Microsoft Defender XDR - Identity"},
+                      Tenant(list_contents=shipped_map()))
+    endpoint, _ = run({"tags": tags, "product": "Microsoft Defender XDR"},
+                      Tenant(list_contents=shipped_map()))
+    assert product(identity)["category"] == "Identity"
+    assert product(endpoint)["category"] == "Endpoint"
