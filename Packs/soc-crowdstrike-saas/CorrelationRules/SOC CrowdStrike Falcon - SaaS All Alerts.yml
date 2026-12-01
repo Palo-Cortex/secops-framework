@@ -57,6 +57,7 @@ user_defined_severity: severity_name
 xql_query: |
   dataset = crowdstrike_falcon_event_raw
   | filter product = "saas-security"
+  | filter severity_name = null or lowercase(severity_name) != "informational"
   | alter vendor_name = "CrowdStrike", product_name = "Falcon SaaS"
 
   | alter
