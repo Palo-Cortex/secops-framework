@@ -2,7 +2,7 @@ rule_id: 0
 fromversion: 6.10.0
 action: ALERTS
 alert_category: User Defined
-alert_description: '$description | User: $actor_effective_username | UPN: $idr_upn | Email: $idr_email | Display Name: $idr_display_name | Domain: $idr_domain_name | SID: $idr_sid | MITRE: $mitre_ids_str | Source IP: $local_ip | ASN: $asn ($asn_name) | Country: $country'
+alert_description: '$description | User: $actor_effective_username | UPN: $idr_upn | Email: $idr_email | Display Name: $idr_display_name | Domain: $idr_domain_name | SID: $idr_sid | MITRE: $mitre_ids_str | Source IP: $local_ip | ASN: $asn ($asn_name) | Country: $country | App: $saas_name ($account_integration_title) | Result: $result | Risk: $risk_flags'
 alert_domain: DOMAIN_SECURITY
 alert_fields:
   vendor: vendor_name
@@ -67,7 +67,17 @@ xql_query: |
           cs_asn                 = json_extract_scalar(to_json_string(rawJSON), "$.asn"),
           cs_asn_name            = json_extract_scalar(to_json_string(rawJSON), "$.asn_name"),
           cs_country             = json_extract_scalar(to_json_string(rawJSON), "$.country"),
-          cs_correlation_rule_id = json_extract_scalar(to_json_string(rawJSON), "$.correlation_rule_id")
+          cs_correlation_rule_id = json_extract_scalar(to_json_string(rawJSON), "$.correlation_rule_id"),
+          cs_saas_name = json_extract_scalar(to_json_string(rawJSON), "$.saas_name"),
+          cs_account_integration_title = json_extract_scalar(to_json_string(rawJSON), "$.account_integration_title"),
+          cs_result = json_extract_scalar(to_json_string(rawJSON), "$.result"),
+          cs_source_ip = json_extract_scalar(to_json_string(rawJSON), "$.source_ip"),
+          cs_is_new_country = json_extract_scalar(to_json_string(rawJSON), "$.is_new_country"),
+          cs_is_new_asn = json_extract_scalar(to_json_string(rawJSON), "$.is_new_asn"),
+          cs_is_new_os = json_extract_scalar(to_json_string(rawJSON), "$.is_new_os"),
+          cs_is_suspicious_asn = json_extract_scalar(to_json_string(rawJSON), "$.is_suspicious_asn"),
+          cs_is_vpn = json_extract_scalar(to_json_string(rawJSON), "$.is_vpn"),
+          cs_is_proxy = json_extract_scalar(to_json_string(rawJSON), "$.is_proxy")
   | alter
           user_names          = cs_user_names,
           event_summary       = cs_event_summary,
@@ -75,8 +85,13 @@ xql_query: |
           asn                 = cs_asn,
           asn_name            = cs_asn_name,
           country             = cs_country,
-          correlation_rule_id = cs_correlation_rule_id
+          correlation_rule_id = cs_correlation_rule_id,
+          saas_name           = cs_saas_name,
+          account_integration_title = cs_account_integration_title,
+          result              = cs_result
 
+  | alter risk_flags_raw = concat(if(cs_is_new_country = "true", "new country, ", ""), if(cs_is_new_asn = "true", "new ASN, ", ""), if(cs_is_new_os = "true", "new OS, ", ""), if(cs_is_suspicious_asn = "true", "suspicious ASN, ", ""), if(cs_is_vpn = "true", "VPN, ", ""), if(cs_is_proxy = "true", "proxy, ", ""))
+  | alter risk_flags = if(risk_flags_raw = "", "none flagged", rtrim(risk_flags_raw, ", "))
   | filter display_name not in ("Anonymized IP")
   | alter alert_name = display_name
 
@@ -104,7 +119,7 @@ xql_query: |
   | alter crowdstrike_original_display_name = display_name
   | alter actor_effective_username = user_name
 
-  | alter local_ip = arrayindex(regextract(coalesce(event_summary, description, ""), "\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"), 0)
+  | alter local_ip = coalesce(cs_source_ip, arrayindex(regextract(coalesce(event_summary, description, ""), "\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"), 0))
 
   | alter idr_email            = if(user_name contains "@", lowercase(user_name), null),
           idr_upn              = if(user_name contains "@", user_name, null),
@@ -125,6 +140,8 @@ xql_query: |
       "[SaaS] ",
       coalesce(actor_effective_username, user_name, "Unknown"),
       " - ",
+      coalesce(saas_name, "SaaS"),
+      " | ",
       coalesce(mitre_tactic, category, "SaaS Activity"),
       ": ",
       coalesce(display_name, name, "Detection")
@@ -179,6 +196,8 @@ xql_query: |
       "[SaaS] ",
       coalesce(actor_effective_username, user_name, "Unknown"),
       " - ",
+      coalesce(saas_name, "SaaS"),
+      " | ",
       coalesce(mitre_tactic, category, "SaaS Activity"),
       ": ",
       coalesce(display_name, name, "Detection")
@@ -186,4 +205,4 @@ xql_query: |
   */
   // ===================== END CIE ENRICHMENT =============================
   | fields
-      rawJSON, description, local_ip, user_name, actor_effective_username, user_principal, falcon_host_link, mitre_tactic_id, mitre_tactic, mitre_ids_str, mitre_tech_name_str, composite_id, severity, severity_name, asn, asn_name, country, cid, category, email, alert_name, idr_sid, idr_upn, idr_email, idr_display_name, idr_domain_name, idr_sam_account_name, idr_on_prem_sid, idr_netbios, crowdstrike_original_user_name, crowdstrike_original_display_name, mirror_instance, correlation_rule_id, *
+      rawJSON, description, local_ip, user_name, actor_effective_username, user_principal, falcon_host_link, mitre_tactic_id, mitre_tactic, mitre_ids_str, mitre_tech_name_str, composite_id, severity, severity_name, asn, asn_name, country, saas_name, account_integration_title, result, risk_flags, cid, category, email, alert_name, idr_sid, idr_upn, idr_email, idr_display_name, idr_domain_name, idr_sam_account_name, idr_on_prem_sid, idr_netbios, crowdstrike_original_user_name, crowdstrike_original_display_name, mirror_instance, correlation_rule_id, *

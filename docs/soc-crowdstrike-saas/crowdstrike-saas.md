@@ -138,7 +138,17 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         cs_asn                 = json_extract_scalar(to_json_string(rawJSON), "$.asn"),
         cs_asn_name            = json_extract_scalar(to_json_string(rawJSON), "$.asn_name"),
         cs_country             = json_extract_scalar(to_json_string(rawJSON), "$.country"),
-        cs_correlation_rule_id = json_extract_scalar(to_json_string(rawJSON), "$.correlation_rule_id")
+        cs_correlation_rule_id = json_extract_scalar(to_json_string(rawJSON), "$.correlation_rule_id"),
+        cs_saas_name = json_extract_scalar(to_json_string(rawJSON), "$.saas_name"),
+        cs_account_integration_title = json_extract_scalar(to_json_string(rawJSON), "$.account_integration_title"),
+        cs_result = json_extract_scalar(to_json_string(rawJSON), "$.result"),
+        cs_source_ip = json_extract_scalar(to_json_string(rawJSON), "$.source_ip"),
+        cs_is_new_country = json_extract_scalar(to_json_string(rawJSON), "$.is_new_country"),
+        cs_is_new_asn = json_extract_scalar(to_json_string(rawJSON), "$.is_new_asn"),
+        cs_is_new_os = json_extract_scalar(to_json_string(rawJSON), "$.is_new_os"),
+        cs_is_suspicious_asn = json_extract_scalar(to_json_string(rawJSON), "$.is_suspicious_asn"),
+        cs_is_vpn = json_extract_scalar(to_json_string(rawJSON), "$.is_vpn"),
+        cs_is_proxy = json_extract_scalar(to_json_string(rawJSON), "$.is_proxy")
 | alter
         user_names          = cs_user_names,
         event_summary       = cs_event_summary,
@@ -146,8 +156,14 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         asn                 = cs_asn,
         asn_name            = cs_asn_name,
         country             = cs_country,
-        correlation_rule_id = cs_correlation_rule_id
+        correlation_rule_id = cs_correlation_rule_id,
+        saas_name           = cs_saas_name,
+        account_integration_title = cs_account_integration_title,
+        result              = cs_result
 // --- end compatibility shim ---
+// Why the login looked risky: each flag the detection sets, or none flagged.
+| alter risk_flags_raw = concat(if(cs_is_new_country = "true", "new country, ", ""), if(cs_is_new_asn = "true", "new ASN, ", ""), if(cs_is_new_os = "true", "new OS, ", ""), if(cs_is_suspicious_asn = "true", "suspicious ASN, ", ""), if(cs_is_vpn = "true", "VPN, ", ""), if(cs_is_proxy = "true", "proxy, ", ""))
+| alter risk_flags = if(risk_flags_raw = "", "none flagged", rtrim(risk_flags_raw, ", "))
 | filter display_name not in ("Anonymized IP")
 | alter alert_name = display_name
 
@@ -175,7 +191,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 | alter crowdstrike_original_display_name = display_name
 | alter actor_effective_username = user_name
 
-| alter local_ip = arrayindex(regextract(coalesce(event_summary, description, ""), "\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"), 0)
+| alter local_ip = coalesce(cs_source_ip, arrayindex(regextract(coalesce(event_summary, description, ""), "\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"), 0))
 
 | alter idr_email            = if(user_name contains "@", lowercase(user_name), null),
         idr_upn              = if(user_name contains "@", user_name, null),
@@ -196,6 +212,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     "[SaaS] ",
     coalesce(actor_effective_username, user_name, "Unknown"),
     " - ",
+    coalesce(saas_name, "SaaS"),
+    " | ",
     coalesce(mitre_tactic, category, "SaaS Activity"),
     ": ",
     coalesce(display_name, name, "Detection")

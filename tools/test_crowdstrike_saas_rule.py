@@ -47,3 +47,65 @@ def test_the_contract_carries_the_filter() -> None:
     with open(CONTRACT) as f:
         rules = yaml.safe_load(f)["correlation_rules"]
     assert all(INFORMATIONAL_FILTER.search(r["pre_alter"]) for r in rules)
+
+
+# --- Which SaaS app, and why the login looked risky ---------------------------
+#
+# On a production tenant every SaaS detection names its app (saas_name, 100%)
+# and carries the risk flags behind it (is_new_country, is_new_asn, ...), and
+# the login IP is source_ip (99.97%). These may be missing on a tenant that has
+# never ingested them, so the rule reads them from rawJSON: a column the tenant
+# lacks fails the pack install.
+
+RAW = 'json_extract_scalar(to_json_string(rawJSON), "$.%s")'
+
+
+def rule_yaml() -> dict:
+    """Return the shipped correlation rule."""
+    with open(RULE) as f:
+        return yaml.safe_load(f)
+
+
+def test_app_result_and_flags_are_read_from_raw_json() -> None:
+    """saas_name, the integration, result, source_ip and each risk flag come from rawJSON."""
+    xql = live_xql()
+    for key in ("saas_name", "account_integration_title", "result", "source_ip", "is_new_country",
+                "is_new_asn", "is_new_os", "is_suspicious_asn", "is_vpn", "is_proxy"):
+        assert RAW % key in xql, key + " is not read from rawJSON"
+
+
+def test_the_title_names_the_app() -> None:
+    """[SaaS] user - app | tactic: detection, in the query and in the CIE overlay."""
+    title = re.compile(r'"\[SaaS\] ",\s*coalesce\(actor_effective_username, user_name, "Unknown"\),\s*" - ",\s*'
+                       r'coalesce\(saas_name, "SaaS"\),\s*" \| ",\s*coalesce\(mitre_tactic, category, "SaaS Activity"\)')
+    assert title.search(live_xql())
+    with open(CONTRACT) as f:
+        overlay = yaml.safe_load(f)["correlation_rules"][0]["cie_overlay"]
+    assert title.search(overlay), "the CIE overlay keeps the old title"
+
+
+def test_the_description_says_app_result_and_risk() -> None:
+    """The description names the app and integration, the result and the risk flags."""
+    d = rule_yaml()["alert_description"]
+    for part in ("App: $saas_name ($account_integration_title)", "Result: $result", "Risk: $risk_flags"):
+        assert part in d, part
+
+
+def test_risk_flags_say_none_when_nothing_is_flagged() -> None:
+    """Each flag set to true adds its name; none set reads 'none flagged', never empty."""
+    xql = live_xql()
+    assert re.search(r'if\(cs_is_new_country = "true", "new country, ", ""\)', xql)
+    assert re.search(r'risk_flags = if\(risk_flags_raw = "", "none flagged", rtrim\(risk_flags_raw, ", "\)\)', xql)
+
+
+def test_the_login_ip_is_source_ip_before_the_summary_text() -> None:
+    """local_ip is the detection's source_ip; the regex on the summary is the fallback."""
+    assert re.search(r"alter local_ip = coalesce\(cs_source_ip, arrayindex\(regextract\(", live_xql())
+
+
+def test_the_new_fields_reach_the_issue() -> None:
+    """The fields the description names are in the rule's output."""
+    with open(CONTRACT) as f:
+        projection = yaml.safe_load(f)["correlation_rules"][0]["final_projection"]
+    for f in ("saas_name", "account_integration_title", "result", "risk_flags"):
+        assert f in projection, f
