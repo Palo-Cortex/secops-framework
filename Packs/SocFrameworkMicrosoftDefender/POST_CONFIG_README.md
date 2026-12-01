@@ -23,9 +23,13 @@
 1. Navigate to **Detection & Threat Intel → Correlations**
 2. Locate **SOC Microsoft Graph Defender EndPoint** and right-click → **Enable**
 
-> Fires on all MDE alerts (`serviceSource = "microsoftDefenderForEndpoint"`), excludes
-> resolved alerts, and names alerts as `[Endpoint] {hostname} | {category} | {technique}`.
-> Suppression per `providerAlertId` / 1hr.
+> **What this rule does:** fires in real time on every Defender for Endpoint and Defender XDR
+> alert that is not resolved. Alerts with a device are named
+> `[Endpoint] {hostname} | {tactic} | {technique}`. Defender XDR alerts with no device are
+> sign-in and session alerts about a user: they are named `[Identity] {user} | {tactic} | {technique}`
+> and carry the product `Microsoft Defender XDR - Identity`, so they route to the Identity
+> category. The MITRE tactic name and ID come from each alert's `category`; techniques come
+> from `mitreTechniques`. Suppression is per `providerAlertId` for 1 hour.
 
 ---
 
@@ -37,7 +41,9 @@ Run in a playground war room:
 body={"list_name": "SOCProductCategoryMap_V3", "value": "ds_msft_graph_security_alerts"}
 ```
 
-Confirm `product_map` includes `"Microsoft Defender for Endpoint": "Endpoint"`.
+Confirm `product_map` includes `"Microsoft Defender for Endpoint": "Endpoint"`,
+`"Microsoft Defender XDR": "Endpoint"` and `"Microsoft Defender XDR - Identity": "Identity"`.
+If the last one is missing, upgrade the SOC Framework core pack (`soc-optimization-unified`).
 
 ---
 
@@ -54,3 +60,16 @@ datamodel dataset in("msft_graph_security_alerts_raw")
          xdm.event.original_event_type, xdm.observer.product
 | limit 5
 ```
+
+---
+
+## Step 6 — *(Optional)* Enable CIE identity enrichment
+
+By default the rule resolves identity inline from the alert's user evidence (email-first). To
+resolve from `socfw_identity_map` instead:
+
+1. Confirm the CIE chain is live: Cloud Identity Engine → `pan_dss_raw` → `SOC IdentityResolve`
+   → `socfw_identity_map`.
+2. Set the rule to **SCHEDULED**: every 10 minutes (`*/10 * * * *`), search window **20 minutes**.
+   The join can't run in real time.
+3. Edit the rule's XQL and **delete the `/*` and `*/` lines** wrapping the CIE overlay block.

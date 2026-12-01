@@ -77,13 +77,13 @@ alert_fields:
   remoteip: action_remote_ip
 alert_name: $alert_name
 alert_type: null
-crontab: '*/10 * * * *'
+crontab: null
 dataset: alerts
 name: SOC Microsoft Graph Defender EndPoint
 description: >-
   Creates an XSIAM alert for each Microsoft Graph Endpoint Detection Event.
 drilldown_query_timeframe: ALERT
-execution_mode: SCHEDULED
+execution_mode: REAL_TIME
 global_rule_id: SOC Microsoft Graph Defender EndPoint
 investigation_query_link: |-
   dataset = xdr_data
@@ -93,9 +93,9 @@ is_enabled: true
 lookup_mapping: []
 mapping_strategy: CUSTOM
 mitre_defs: {}
-search_window: 20 minutes
+search_window: null
 severity: User Defined
-simple_schedule: 10 minutes
+simple_schedule: null
 suppression_duration: 1 hours
 suppression_enabled: true
 suppression_fields:
@@ -111,28 +111,48 @@ xql_query: |
 
   | filter status != "resolved"
 
-  | alter tactic = category
-
   | alter
       cat_norm  = replace(replace(replace(replace(lowercase(category), " ", ""), "-", ""), "_", ""), ".", ""),
       mitre_str = lowercase(coalesce(mitreTechniques, ""))
 
   | alter
-      mitre_tactic       = category,
-      mitre_tactic_id    = if(
-          cat_norm contains "initialaccess",       "TA0001",
-          cat_norm contains "execution",           "TA0002",
-          cat_norm contains "persistence",         "TA0003",
-          cat_norm contains "privilegeescalation", "TA0004",
-          cat_norm contains "defenseevasion",      "TA0005",
-          cat_norm contains "credentialaccess",    "TA0006",
-          cat_norm contains "discovery",           "TA0007",
-          cat_norm contains "lateralmovement",     "TA0008",
-          cat_norm contains "collection",          "TA0009",
-          cat_norm contains "commandandcontrol",   "TA0011",
-          cat_norm contains "exfiltration",        "TA0010",
-          cat_norm contains "impact",              "TA0040",
-          ""),
+      mitre_tactic = if(
+          cat_norm = "reconnaissance",       "Reconnaissance",
+          cat_norm = "resourcedevelopment",  "Resource Development",
+          cat_norm = "initialaccess",        "Initial Access",
+          cat_norm = "execution",            "Execution",
+          cat_norm = "persistence",          "Persistence",
+          cat_norm = "privilegeescalation",  "Privilege Escalation",
+          cat_norm = "defenseevasion",       "Defense Evasion",
+          cat_norm = "credentialaccess",     "Credential Access",
+          cat_norm = "discovery",            "Discovery",
+          cat_norm = "lateralmovement",      "Lateral Movement",
+          cat_norm = "collection",           "Collection",
+          cat_norm = "commandandcontrol",    "Command and Control",
+          cat_norm = "exfiltration",         "Exfiltration",
+          cat_norm = "impact",               "Impact",
+          null)
+  | alter
+      mitre_tactic_id = if(
+          mitre_tactic = "Reconnaissance",       "TA0043",
+          mitre_tactic = "Resource Development", "TA0042",
+          mitre_tactic = "Initial Access",       "TA0001",
+          mitre_tactic = "Execution",            "TA0002",
+          mitre_tactic = "Persistence",          "TA0003",
+          mitre_tactic = "Privilege Escalation", "TA0004",
+          mitre_tactic = "Defense Evasion",      "TA0005",
+          mitre_tactic = "Credential Access",    "TA0006",
+          mitre_tactic = "Discovery",            "TA0007",
+          mitre_tactic = "Lateral Movement",     "TA0008",
+          mitre_tactic = "Collection",           "TA0009",
+          mitre_tactic = "Command and Control",  "TA0011",
+          mitre_tactic = "Exfiltration",         "TA0010",
+          mitre_tactic = "Impact",               "TA0040",
+          null)
+
+  | alter tactic = coalesce(mitre_tactic, category)
+
+  | alter
       mitre_technique       = mitreTechniques,
       mitre_technique_id    = mitreTechniques,
       mitre_technique_first = arrayindex(mitreTechniques -> [], 0),
@@ -204,14 +224,21 @@ xql_query: |
   | alter user_name    = source_user
   | alter display_name = null
 
+  | alter is_identity_alert = if(productName = "Microsoft Defender XDR" and deviceEvidence = null, "yes", "no")
+  | alter product_name = if(is_identity_alert = "yes", "Microsoft Defender XDR - Identity", product_name),
+          alert_prefix = if(is_identity_alert = "yes", "[Identity] ", "[Endpoint] "),
+          alert_subject = if(is_identity_alert = "yes",
+                             coalesce(source_user, "Unknown User"),
+                             coalesce(evidence_device_hostname, "Unknown Host"))
+
   | alter
       description = coalesce(description,
                              concat("Microsoft Defender for Endpoint alert: ", title)),
       alert_name  = concat(
-          "[Endpoint] ",
-          coalesce(evidence_device_hostname, "Unknown Host"),
+          alert_prefix,
+          alert_subject,
           " | ",
-          coalesce(category, "Detection"),
+          coalesce(tactic, "Detection"),
           " | ",
           coalesce(arrayindex(mitreTechniques -> [], 0), arraystring(mitreTechniques -> [], ","), title)
       )
