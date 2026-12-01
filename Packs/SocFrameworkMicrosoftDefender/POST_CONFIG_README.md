@@ -31,6 +31,15 @@
 > category. The MITRE tactic name and ID come from each alert's `category`; techniques come
 > from `mitreTechniques`. Suppression is per `providerAlertId` for 1 hour.
 
+To bring in Defender for Identity alerts too, also enable **SOC Microsoft Graph Defender for Identity**.
+
+> **What this rule does:** fires in real time on every Defender for Identity alert that is not
+> resolved (compromised user or service principal sign-ins, suspicious Entra device joins, and
+> similar). Each is named `[Identity] {user} | {tactic} | {technique}`; a service principal alert
+> with no user is named by its app. The user is the lowercase UPN, so it groups with email,
+> endpoint and other identity issues for the same person, and with the other Graph alerts of the
+> same Microsoft incident. Suppression is per `providerAlertId` for 1 hour.
+
 ---
 
 ## Step 4 — Verify SOCProductCategoryMap_V3
@@ -42,7 +51,8 @@ body={"list_name": "SOCProductCategoryMap_V3", "value": "ds_msft_graph_security_
 ```
 
 Confirm `product_map` includes `"Microsoft Defender for Endpoint": "Endpoint"`,
-`"Microsoft Defender XDR": "Endpoint"` and `"Microsoft Defender XDR - Identity": "Identity"`.
+`"Microsoft Defender XDR": "Endpoint"`, `"Microsoft Defender XDR - Identity": "Identity"` and
+`"Microsoft Defender for Identity": "Identity"`.
 If the last one is missing, upgrade the SOC Framework core pack (`soc-optimization-unified`).
 
 ---

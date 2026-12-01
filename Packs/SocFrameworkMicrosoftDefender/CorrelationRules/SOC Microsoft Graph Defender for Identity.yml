@@ -1,0 +1,288 @@
+rule_id: 0
+fromversion: 6.10.0
+tags:
+  - SOCFramework
+  - Passthrough
+  - Identity
+  - MicrosoftDefenderForIdentity
+action: ALERTS
+alert_category: User Defined
+alert_description: $alert_description
+alert_domain: DOMAIN_SECURITY
+alert_fields:
+  vendor: vendor
+  product: product
+  originalalertid: originalalertid
+  originalalertname: originalalertname
+  originalalertsource: originalalertsource
+  externallink: externallink
+  alert_description: alert_description
+  severity: severity
+  mitretacticid: mitretacticid
+  mitretacticname: mitretacticname
+  mitretechniqueid: mitretechniqueid
+  mitretechniquename: mitretechniquename
+  agent_hostname: agent_hostname
+  agent_device_domain: agent_device_domain
+  actor_effective_username: actor_effective_username
+  action_remote_ip: action_remote_ip
+  user_principal: user_principal
+  userid: user_principal
+  usersid: evidence_user_sid
+  samaccountname: evidence_user_sam
+  username: actor_effective_username
+  causality_actor_causality_id: causality_synth
+  xdmsourceprocesscausalityid: causality_synth
+  hostname: agent_hostname
+  remoteip: action_remote_ip
+  socfwidentityuserdisplayname: idr_display_name
+  alert_name: alert_name
+alert_name: $alert_name
+alert_type: null
+crontab: null
+dataset: alerts
+name: SOC Microsoft Graph Defender for Identity
+description: >-
+  Creates an XSIAM alert for each Microsoft Defender for Identity alert in the
+  Microsoft Graph Security feed that isn't resolved. Takes the user from the
+  user evidence (lowercase UPN) as the grouping pivot, with the source IP,
+  sign-in session, app and device when the alert carries them, and groups with
+  the other Graph alerts of the same Microsoft incident.
+drilldown_query_timeframe: ALERT
+execution_mode: REAL_TIME
+global_rule_id: SOC Microsoft Graph Defender for Identity
+investigation_query_link: |-
+  dataset = msft_graph_security_alerts_raw
+  | filter incidentId = $incidentId
+  | fields _time, productName, serviceSource, title, severity, status
+is_enabled: true
+lookup_mapping: []
+mapping_strategy: CUSTOM
+mitre_defs: {}
+search_window: null
+severity: User Defined
+simple_schedule: null
+suppression_duration: 1 hours
+suppression_enabled: true
+suppression_fields:
+- providerAlertId
+timezone: null
+user_defined_category: tactic
+user_defined_severity: severity
+xql_query: |
+  dataset = msft_graph_security_alerts_raw
+  | alter vendor_name = "Microsoft", product_name = productName
+
+  | filter serviceSource = "microsoftDefenderForIdentity"
+  | filter status != "resolved"
+
+  | alter severity = if(
+          lowercase(severity) = "high",   "High",
+          lowercase(severity) = "medium", "Medium",
+          lowercase(severity) = "low",    "Low",
+          lowercase(severity) = "informational", "Informational",
+          "Low"
+      )
+
+  | alter cat_norm = replace(replace(replace(replace(lowercase(category), " ", ""), "-", ""), "_", ""), ".", "")
+
+  | alter
+      mitre_tactic = if(
+          cat_norm = "reconnaissance",      "Reconnaissance",
+          cat_norm = "resourcedevelopment", "Resource Development",
+          cat_norm = "initialaccess",       "Initial Access",
+          cat_norm = "execution",           "Execution",
+          cat_norm = "persistence",         "Persistence",
+          cat_norm = "privilegeescalation", "Privilege Escalation",
+          cat_norm = "defenseevasion",      "Defense Evasion",
+          cat_norm = "credentialaccess",    "Credential Access",
+          cat_norm = "discovery",           "Discovery",
+          cat_norm = "lateralmovement",     "Lateral Movement",
+          cat_norm = "collection",          "Collection",
+          cat_norm = "commandandcontrol",   "Command and Control",
+          cat_norm = "exfiltration",        "Exfiltration",
+          cat_norm = "impact",              "Impact",
+          null)
+  | alter
+      mitre_tactic_id = if(
+          mitre_tactic = "Reconnaissance",       "TA0043",
+          mitre_tactic = "Resource Development", "TA0042",
+          mitre_tactic = "Initial Access",       "TA0001",
+          mitre_tactic = "Execution",            "TA0002",
+          mitre_tactic = "Persistence",          "TA0003",
+          mitre_tactic = "Privilege Escalation", "TA0004",
+          mitre_tactic = "Defense Evasion",      "TA0005",
+          mitre_tactic = "Credential Access",    "TA0006",
+          mitre_tactic = "Discovery",            "TA0007",
+          mitre_tactic = "Lateral Movement",     "TA0008",
+          mitre_tactic = "Collection",           "TA0009",
+          mitre_tactic = "Command and Control",  "TA0011",
+          mitre_tactic = "Exfiltration",         "TA0010",
+          mitre_tactic = "Impact",               "TA0040",
+          null)
+
+  | alter tactic = coalesce(mitre_tactic, category)
+
+  | alter
+      mitre_technique_first = replace(arrayindex(mitreTechniques -> [], 0), "\"", ""),
+      mitre_technique_str   = arraystring(mitreTechniques -> [], ",")
+
+  | alter
+      userEvidence    = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "userEvidence"), 0),
+      ipEvidence      = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "ipEvidence"), 0),
+      sessionEvidence = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "cloudLogonSessionEvidence"), 0),
+      appEvidence     = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "servicePrincipalEvidence"), 0),
+      deviceEvidence  = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "deviceEvidence"), 0)
+
+  | alter
+      evidence_user_upn     = userEvidence -> userAccount.userPrincipalName,
+      evidence_user_sid     = userEvidence -> userAccount.userSid,
+      evidence_user_display = userEvidence -> userAccount.displayName,
+      evidence_user_domain  = userEvidence -> userAccount.domainName,
+      evidence_user_sam     = userEvidence -> userAccount.accountName,
+      evidence_user_aad_id  = userEvidence -> userAccount.azureAdUserId
+
+  | alter
+      identity_source_ip  = ipEvidence -> ipAddress,
+      identity_session_id = sessionEvidence -> sessionId,
+      identity_user_agent = sessionEvidence -> userAgent,
+      identity_browser    = sessionEvidence -> browser,
+      identity_app_name   = appEvidence -> displayName,
+      identity_app_id     = appEvidence -> appId,
+      identity_device     = deviceEvidence -> deviceDnsName,
+      identity_device_os  = deviceEvidence -> operatingSystem
+
+  | alter acting_user = lowercase(evidence_user_upn)
+  | alter user_principal = acting_user
+  | alter user_name      = coalesce(acting_user, evidence_user_sam)
+  | alter display_name   = evidence_user_display
+  | alter actor_effective_username = acting_user
+
+  | alter causality_synth = if(incidentId != null, concat("msgraph-incident-", to_string(incidentId)), null)
+
+  | alter alert_name = concat(
+          "[Identity] ",
+          coalesce(acting_user, identity_app_name, "Unknown User"),
+          " | ",
+          coalesce(tactic, "Detection"),
+          " | ",
+          coalesce(mitre_technique_first, title)
+      )
+
+  | alter alert_description = concat(
+          coalesce(title, "Defender for Identity alert"), ". ",
+          coalesce(description, ""),
+          "\nUser: ",       coalesce(acting_user, evidence_user_sam, "unknown"),
+          "\nSource IP: ",  coalesce(identity_source_ip, "-"),
+          "\nApp: ",        coalesce(identity_app_name, identity_app_id, "-"),
+          "\nDevice: ",     coalesce(identity_device, "-"),
+          "\nUser agent: ", coalesce(identity_user_agent, "-")
+      )
+
+  | alter
+          vendor                               = vendor_name,
+          product                              = product_name,
+          originalalertid                      = providerAlertId,
+          originalalertname                    = alert_name,
+          originalalertsource                  = productName,
+          externallink                         = alertWebUrl,
+          severity                             = severity,
+          mitretacticid                        = mitre_tactic_id,
+          mitretacticname                      = mitre_tactic,
+          mitretechniqueid                     = mitre_technique_first,
+          mitretechniquename                   = mitre_technique_str,
+          agent_hostname                       = identity_device,
+          agent_id                             = null,
+          agent_device_domain                  = evidence_user_domain,
+          actor_process_image_name             = null,
+          actor_process_image_path             = null,
+          actor_process_image_sha256           = null,
+          actor_process_command_line           = null,
+          actor_process_os_pid                 = null,
+          causality_actor_process_image_name   = null,
+          causality_actor_process_image_path   = null,
+          causality_actor_process_image_sha256 = null,
+          action_file_name                     = null,
+          action_file_path                     = null,
+          action_file_sha256                   = null,
+          action_local_ip                      = null,
+          action_remote_ip                     = identity_source_ip
+
+  | alter idr_sid = null,
+          idr_upn = user_principal,
+          idr_email = if(user_principal contains "@", lowercase(user_principal), if(user_name contains "@", lowercase(user_name), null)),
+          idr_netbios = null,
+          idr_display_name = null,
+          idr_domain_name = null,
+          idr_sam_account_name = null,
+          idr_on_prem_sid = null
+
+  // ============== CIE ENRICHMENT (optional, OFF by default) ==============
+  // Cloud Identity Engine enrichment is disabled. To enable it:
+  //   1. Set this rule to a schedule (it ships REAL_TIME):
+  //        execution mode = SCHEDULED
+  //        crontab        = */10 * * * *
+  //        search window  = 20 minutes
+  //        schedule label = 10 minutes
+  //   2. Delete the /* and */ lines that wrap the block below.
+  // The join coalesces socfw_identity_map values OVER the inline idr_* fields;
+  // the alert-field mappings do not change. Requires SOC IdentityResolve.
+  // ----------------------------------------------------------------------
+  /*
+  | filter timestamp_diff(time_frame_end(), _insert_time, "MINUTE") <= 15
+  | alter cie_join_key = lowercase(coalesce(if(user_principal contains "@", user_principal, null), if(user_name contains "@", user_name, null)))
+  | join type = left (
+      dataset = socfw_identity_map
+      | filter type = "user"
+      | alter cie_join_key = lowercase(coalesce(upn, email))
+      | dedup cie_join_key by asc netbios_and_sam_account_name
+      | fields cie_join_key,
+               sid                          as map_sid,
+               upn                          as map_upn,
+               email                        as map_email,
+               display_name                 as map_display,
+               domain_name                  as map_domain,
+               sam_account_name             as map_sam,
+               on_prem_sid                  as map_on_prem_sid,
+               netbios_and_sam_account_name as map_netbios,
+               title                        as map_title,
+               department                   as map_department,
+               manager_raw                  as map_manager,
+               country                      as map_country,
+               company_name                 as map_company,
+               location                     as map_location,
+               account_status               as map_account_status
+    ) as m cie_join_key = m.cie_join_key
+  | alter idr_sid              = coalesce(map_sid, idr_sid),
+          idr_upn              = coalesce(map_upn, idr_upn),
+          idr_email            = coalesce(map_email, idr_email),
+          idr_display_name     = coalesce(map_display, idr_display_name),
+          idr_domain_name      = coalesce(map_domain, idr_domain_name),
+          idr_sam_account_name = coalesce(map_sam, idr_sam_account_name),
+          idr_on_prem_sid      = coalesce(map_on_prem_sid, idr_on_prem_sid),
+          idr_netbios          = coalesce(map_netbios, idr_netbios),
+          idr_title            = map_title,
+          idr_department       = map_department,
+          idr_manager          = map_manager,
+          idr_country          = map_country,
+          idr_company          = map_company,
+          idr_location         = map_location,
+          idr_account_status   = map_account_status
+  | alter _time = _insert_time
+  */
+  // ===================== END CIE ENRICHMENT =============================
+  | alter original_display_name   = display_name,
+          original_user_principal = user_principal
+
+  | alter display_name   = coalesce(idr_display_name, idr_sam_account_name, display_name),
+          email          = idr_email,
+          user_principal = coalesce(idr_upn, user_principal)
+  | alter actor_effective_username = lowercase(coalesce(idr_email, idr_upn, idr_netbios, actor_effective_username))
+
+  | alter idr_email = coalesce(idr_email, idr_upn, if(user_principal contains "@", lowercase(user_principal), null), if(user_name contains "@", lowercase(user_name), null))
+  | alter email     = idr_email
+
+  | alter original_user_name = user_name
+  | alter user_name = if(user_name contains "$", user_name, coalesce(idr_email, idr_upn, user_name))
+  | fields
+      _time, incidentId, productName, vendor_name, product_name, title, description, severity, status, tactic, category, alertWebUrl, providerAlertId, mitreTechniques, mitre_tactic, mitre_tactic_id, mitre_technique_first, mitre_technique_str, acting_user, user_principal, user_name, display_name, evidence_user_upn, evidence_user_sid, evidence_user_sam, evidence_user_domain, evidence_user_aad_id, identity_source_ip, identity_session_id, identity_user_agent, identity_app_name, identity_app_id, identity_device, causality_synth, alert_name, alert_description, *
