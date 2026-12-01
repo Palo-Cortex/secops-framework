@@ -173,6 +173,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 | alter vendor_name = "CrowdStrike", product_name = "Falcon Identity Protection"
 
 | filter product = "idp"
+// Informational is most of what IDP sends (about 10,000 a day on a large tenant); XSIAM disables a rule at 5,000 hits in 24 hours.
+| filter severity_name = null or lowercase(severity_name) != "informational"
 
 // --- compatibility shim: fields not guaranteed on every IDP tenant ---
 // Referencing a column that is absent fails XQL validation, which is what

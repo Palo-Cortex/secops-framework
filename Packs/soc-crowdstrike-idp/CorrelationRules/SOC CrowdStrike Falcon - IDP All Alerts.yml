@@ -108,6 +108,8 @@ xql_query: |
 
   | filter product = "idp"
 
+  | filter severity_name = null or lowercase(severity_name) != "informational"
+
   | alter
           cs_target_account_object_sid = json_extract_scalar(to_json_string(rawJSON), "$.target_account_object_sid"),
           cs_idp_policy_rule_name = json_extract_scalar(to_json_string(rawJSON), "$.idp_policy_rule_name"),
