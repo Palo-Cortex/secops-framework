@@ -2,7 +2,7 @@ rule_id: 0
 fromversion: 6.10.0
 action: ALERTS
 alert_category: User Defined
-alert_description: '$description | User: $actor_effective_username | Display Name: $display_name | Email: $idr_email | UPN: $idr_upn | Domain: $idr_domain_name | SAM: $idr_sam_account_name | SID: $idr_sid | On-Prem SID: $idr_on_prem_sid | NetBIOS: $idr_netbios'
+alert_description: '$alert_description | User: $actor_effective_username | Display Name: $display_name | Email: $idr_email | UPN: $idr_upn | Domain: $idr_domain_name | SAM: $idr_sam_account_name | SID: $idr_sid | On-Prem SID: $idr_on_prem_sid | NetBIOS: $idr_netbios'
 alert_domain: DOMAIN_SECURITY
 alert_fields:
   mac: mac_address
@@ -230,9 +230,9 @@ xql_query: |
       "[Identity] ",
       coalesce(actor_effective_username, display_name, hostname, "Unknown"),
       " - ",
-      coalesce(tactic, "Detection"),
+      if(tactic = null or tactic = "", "Detection", tactic),
       ": ",
-      coalesce(technique, name)
+      if(technique = null or technique = "", name, technique)
     )
 
   | alter alert_description = concat(
@@ -400,9 +400,9 @@ xql_query: |
       "[Identity] ",
       coalesce(actor_effective_username, display_name, hostname, "Unknown"),
       " - ",
-      coalesce(tactic, "Detection"),
+      if(tactic = null or tactic = "", "Detection", tactic),
       ": ",
-      coalesce(technique, name)
+      if(technique = null or technique = "", name, technique)
     )
   | alter originalalertname = alert_name
   */

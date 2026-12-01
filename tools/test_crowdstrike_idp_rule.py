@@ -123,3 +123,39 @@ def test_the_raise_comes_after_the_tactic_mapping_and_reaches_the_description() 
     assert xql.index('tactic                 = if(tactic = "Malware"') < xql.index("| alter socfw_promote")
     start = xql.index("| alter alert_description = concat(")
     assert 'coalesce(severity_note, "")' in xql[start:start + 400]
+
+
+def _coalesce(*parts: object) -> object:
+    """XQL coalesce(): the first value that is not null."""
+    return next((p for p in parts if p is not None), None)
+
+
+def issue_name(row: dict) -> str:
+    """Evaluate the live alert_name concat on row."""
+    xql = live_xql()
+    start = xql.index("| alter alert_name = concat(") + len("| alter alert_name = ")
+    end = re.compile(r"\n\s*\)").search(xql, start).end()
+    expr = " ".join(xql[start:end].split())
+    py = re.sub(r"(?<![!<>=])=(?!=)", "==", expr)
+    py = re.sub(r"\bnull\b", "None", py)
+    for fn in ("if", "concat", "coalesce"):
+        py = re.sub(r"\b%s\(" % fn, "_%s(" % fn, py)
+    return eval(py, {"_if": _if, "_concat": _concat, "_coalesce": _coalesce}, dict(row))  # noqa: S307
+
+
+def test_issue_name_falls_back_when_tactic_and_technique_are_empty() -> None:
+    """IDP sends some detections with an empty tactic and technique; the name must not read 'user1 - : '."""
+    row = {"actor_effective_username": "user1", "display_name": None, "hostname": None,
+           "tactic": "", "technique": "", "name": "IDP Detection ID: x"}
+    assert issue_name(row) == "[Identity] user1 - Detection: IDP Detection ID: x"
+    row.update(tactic="Credential Access", technique="Kerberoasting")
+    assert issue_name(row) == "[Identity] user1 - Credential Access: Kerberoasting"
+    row.update(tactic=None, technique=None)
+    assert issue_name(row) == "[Identity] user1 - Detection: IDP Detection ID: x"
+
+
+def test_issue_description_is_built_from_the_rules_alert_description() -> None:
+    """The issue shows the rule's own description (severity note, IDP context), not the raw one."""
+    with open(RULE) as f:
+        template = yaml.safe_load(f)["alert_description"].strip("'")
+    assert template.startswith("$alert_description | "), template[:40]

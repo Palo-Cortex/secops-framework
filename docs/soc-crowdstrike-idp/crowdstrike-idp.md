@@ -304,9 +304,9 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     "[Identity] ",
     coalesce(actor_effective_username, display_name, hostname, "Unknown"),
     " - ",
-    coalesce(tactic, "Detection"),
+    if(tactic = null or tactic = "", "Detection", tactic),
     ": ",
-    coalesce(technique, name)
+    if(technique = null or technique = "", name, technique)
   )
 
 | alter alert_description = concat(
