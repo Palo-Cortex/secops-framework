@@ -301,9 +301,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         process_start_time              = json_extract_scalar(originalrawlog, "$.process_start_time"),
         pattern_disposition_description = json_extract_scalar(originalrawlog, "$.pattern_disposition_description"),
         ioc_source                      = json_extract_scalar(originalrawlog, "$.ioc_source"),
-        ioc_value                       = json_extract_scalar(originalrawlog, "$.ioc_value")
-
-| filter severity_name = null or lowercase(severity_name) != "informational"
+        ioc_value                       = json_extract_scalar(originalrawlog, "$.ioc_value"),
+        cs_triage_outcome               = json_extract_scalar(originalrawlog, "$.automated_triage.triage_outcome")
 
 | alter severity_int_raw = severity
 
@@ -313,6 +312,14 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         mitre_tactic_id        = tactic_id,
         mitre_technique        = technique,
         mitre_technique_id     = technique_id
+
+// Low and Informational issues join no case and start no playbook. Raise to Medium the ones in an attack
+// chain (these tactics) or that CrowdStrike's own triage did not call benign; drop the other Informational.
+| alter socfw_promote = if(severity_name in ("Informational", "Low") and (tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") or (cs_triage_outcome != null and cs_triage_outcome not in ("false_positive", "benign"))), "yes", "no")
+| alter socfw_original_severity = severity_name
+| alter severity_name = if(socfw_promote = "yes", "Medium", severity_name)
+| alter severity_note = if(socfw_promote = "yes", concat(" | Original severity: ", socfw_original_severity, " (severity raised by SOCFW)"), "")
+| filter severity_name = null or severity_name != "Informational"
 
 | alter mitre_ids_str = if(
     technique_id != null and technique != null,
@@ -387,7 +394,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     " | Host: ",  coalesce(hostname, "Unknown"),
     " | User: ",  coalesce(user_name, "Unknown"),
     " | Severity: ", coalesce(severity_name, "Unknown"),
-    coalesce(file_activity_summary, "")
+    coalesce(file_activity_summary, ""),
+    coalesce(severity_note, "")
   )
 
 | alter
