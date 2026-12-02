@@ -465,7 +465,7 @@ def recent_ai_error():
 ANSWER_MARKER = '\nAnswer:\n'
 
 
-def task_entry_text(case_id):
+def task_entry_text(case_id: str) -> str:
     """This case's aiTask entry: the rendered prompt, the answer marker, the answer. Empty if none.
 
     The aiTask writes its output to Analysis.AI, but inside this separatecontext
@@ -488,7 +488,7 @@ def task_entry_text(case_id):
     return ''
 
 
-def answer_from(text):
+def answer_from(text: str) -> dict:
     """The JSON object after the answer marker, or {}."""
     if ANSWER_MARKER not in (text or ''):
         return {}
@@ -499,12 +499,12 @@ def answer_from(text):
     return as_obj(answer[start:end + 1])
 
 
-def ai_from_task_entry(case_id):
+def ai_from_task_entry(case_id: str) -> dict:
     """The model's answer for this case, read from the aiTask's own entry."""
     return answer_from(task_entry_text(case_id))
 
 
-def evidence_block(text):
+def evidence_block(text: str) -> str | None:
     """The evidence block of the prompt the model received, or None if it has none."""
     prompt = (text or '').rsplit(ANSWER_MARKER, 1)[0]
     end = prompt.find('</evidence>')
@@ -515,7 +515,7 @@ def evidence_block(text):
 CASE_ID_IN_PAYLOAD = re.compile(r'"case_id"\s*:\s*"?([^",}\s]+)')
 
 
-def evidence_problem(text, case_id):
+def evidence_problem(text: str, case_id: str) -> str:
     """Why the prompt the model received cannot stand for this case, or ''.
 
     The aiTask's inputs are read from shared CaseIter keys inside the forEach

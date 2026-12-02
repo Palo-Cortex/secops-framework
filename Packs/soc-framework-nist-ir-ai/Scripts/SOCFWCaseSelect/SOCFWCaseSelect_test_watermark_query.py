@@ -18,8 +18,10 @@ COUNTS = {"analysed_issue_count": "issue_count",
           "analysed_total_issues": "contract_total_issues"}
 
 
-def watermark_query():
-    tasks = yaml.safe_load(open(PLAYBOOK))["tasks"]
+def watermark_query() -> str:
+    """Task 105's query, whitespace collapsed."""
+    with open(PLAYBOOK) as playbook:
+        tasks = yaml.safe_load(playbook)["tasks"]
     task = next(t for t in tasks.values()
                 if (t.get("scriptarguments") or {}).get("query_name", {}).get("simple") == "socfw_case_watermark")
     return " ".join(task["scriptarguments"]["query"]["simple"].split())
@@ -32,7 +34,8 @@ def source_of(query, aggregate, output):
     return m.group(1)
 
 
-def test_a_case_whose_passes_all_failed_reads_as_never_analysed():
+def test_a_case_whose_passes_all_failed_reads_as_never_analysed() -> None:
+    """Issue and coverage counts are taken from produced passes only."""
     query = watermark_query()
     assert 'produced = if(action_actor = "ai" and prompt_output_bytes > 100, 1, 0)' in query
     for output, raw in COUNTS.items():
@@ -41,7 +44,8 @@ def test_a_case_whose_passes_all_failed_reads_as_never_analysed():
             f"{output} takes {column}, which is not {raw} gated on produced = 1"
 
 
-def test_attempts_count_each_time_a_case_is_picked():
+def test_attempts_count_each_time_a_case_is_picked() -> None:
+    """Attempts are the framework rows; analyses are the produced passes."""
     query = watermark_query()
     assert 'action_actor in ("ai", "framework")' in query
     column = source_of(query, "sum", "attempts")

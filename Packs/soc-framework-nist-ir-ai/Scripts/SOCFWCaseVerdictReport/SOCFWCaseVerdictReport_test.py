@@ -382,9 +382,11 @@ FULL_PROMPT = EMPTY_PROMPT.replace("(JSON)\n\n", "(JSON)\n" + json.dumps(
     separators=(",", ":")) + "\n")
 OTHER_CASE_PROMPT = FULL_PROMPT.replace('"case_id":"42"', '"case_id":"41"')
 NO_DATA_ANSWER = dict(ANSWER, verdict="inconclusive", story=["No evidence was provided."])
+EMPTY_ANSWER_BYTES = len("{}")  # a discarded answer is reported as an empty object
 
 
-def _entry(prompt, answer):
+def _entry(prompt: str, answer: dict) -> dict:
+    """An aiTask War Room entry for case 42: the rendered prompt, then the answer."""
     return {"parentContent": '!SOCFWCaseAnalysis case_id="42"',
             "contents": prompt + "\nAnswer:\n" + json.dumps(answer)}
 
@@ -397,7 +399,8 @@ def _entry(prompt, answer):
     ("a prompt laid out without an evidence block", ""),
     ("", ""),
 ])
-def test_a_prompt_must_carry_this_cases_evidence(prompt, problem):
+def test_a_prompt_must_carry_this_cases_evidence(prompt: str, problem: str) -> None:
+    """An empty evidence block or another case's payload is named; anything else is not judged."""
     assert vr.evidence_problem(prompt + "\nAnswer:\n{}", "42") == problem
 
 
@@ -412,7 +415,8 @@ def test_the_row_counts_as_posted_only_on_the_writers_word(t, reply, ok):
 
 # -- main ---------------------------------------------------------------------
 
-def run_main(t, monkeypatch, **args):
+def run_main(t, monkeypatch, **args):  # noqa: ANN001, ANN003, ANN201
+    """Run main() for case 42 and return its execution row and War Room text."""
     base = {"case_id": "42", "issue_count": 4, "payload": PAYLOAD}
     # An answer reaches the report only through this case's aiTask entry.
     answer = args.pop("ai_output", None)
@@ -481,7 +485,8 @@ def test_a_dropped_row_is_said_out_loud(t, monkeypatch):
     assert "LEDGER ROW NOT WRITTEN" in out
 
 
-def test_the_story_is_cut_to_the_line_budget(t, monkeypatch):
+def test_the_story_is_cut_to_the_line_budget(t, monkeypatch):  # noqa: ANN001
+    """A story longer than the line budget is cut, and the cut is said."""
     long = dict(ANSWER, story=[f"step {i}" for i in range(20)])
     _, out = run_main(t, monkeypatch, ai_output=json.dumps(long))
     assert f"  {vr.MAX_STORY_LINES}. step {vr.MAX_STORY_LINES - 1}" in out
@@ -497,7 +502,7 @@ def test_an_answer_to_an_empty_prompt_is_not_promoted(t, monkeypatch):
     t.entries = [_entry(EMPTY_PROMPT, dict(NO_DATA_ANSWER, needs_analyst="true"))]
     row, out = run_main(t, monkeypatch)
     assert row["reasoning_status"] == "empty_evidence"
-    assert row["prompt_output_bytes"] == 2
+    assert row["prompt_output_bytes"] == EMPTY_ANSWER_BYTES
     assert not t.sent(EXEC, "SOCFWCaseContractWrite") and not t.sent(EXEC, "soc-star-case")
     assert "no case evidence" in out and "case contract untouched" in out
 
@@ -511,13 +516,14 @@ def test_an_answer_about_another_case_is_not_written_to_this_one(t, monkeypatch)
     t.entries = [_entry(OTHER_CASE_PROMPT, dict(ANSWER, response_recommended=True))]
     row, out = run_main(t, monkeypatch)
     assert row["reasoning_status"] == "wrong_case_evidence"
-    assert row["verdict"] == "inconclusive" and row["prompt_output_bytes"] == 2
+    assert row["verdict"] == "inconclusive" and row["prompt_output_bytes"] == EMPTY_ANSWER_BYTES
     assert "case 41" in row["ai_error"]
     assert not t.sent(EXEC, "SOCFWCaseContractWrite") and not t.sent(EXEC, "soc-star-case")
     assert "discarded" in out
 
 
-def test_an_answer_to_this_cases_prompt_is_promoted_from_the_entry(t, monkeypatch):
+def test_an_answer_to_this_cases_prompt_is_promoted_from_the_entry(t, monkeypatch):  # noqa: ANN001
+    """An answer to a prompt carrying this case's evidence is promoted."""
     t.entries = [_entry(FULL_PROMPT, ANSWER)]
     row, _ = run_main(t, monkeypatch)
     assert row["reasoning_status"] == "promoted" and row["verdict"] == "malicious"
