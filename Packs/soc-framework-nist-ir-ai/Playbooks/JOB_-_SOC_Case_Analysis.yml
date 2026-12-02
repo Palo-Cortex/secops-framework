@@ -110,7 +110,7 @@ tasks:
       id: 5692c812-909c-4f67-8a0e-071209ddb12d
       version: -1
       name: Aggregate — analysis watermark
-      description: Per-case analysis history from the execution dataset. This is the watermark. A pack-installed List is system-owned and a JOB cannot write to it, so the dataset is what records which cases have been analysed and at what issue and contract counts.
+      description: Per-case analysis history from the execution dataset. This is the watermark. A pack-installed List is system-owned and a JOB cannot write to it, so the dataset is what records which cases have been analysed and at what issue and contract counts. Issue and contract counts come only from passes that produced an answer, so a failed pass is retried; attempts count the framework row written each time a case is picked, so a case whose analysis never reports back still stops at the attempt cap.
       script: '|||xdr-xql-generic-query'
       type: regular
       iscommand: true
@@ -122,7 +122,7 @@ tasks:
       - '110'
     scriptarguments:
       query:
-        simple: "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"case_analysis\" and case_id != null and case_id != \"unknown\" and action_actor = \"ai\"\n| alter produced = if(prompt_output_bytes > 100, 1, 0)\n| comp sum(produced) as analyses,\n       count() as attempts,\n       max(issue_count) as analysed_issue_count,\n       max(contract_covered_issues) as analysed_covered_issues,\n       max(contract_total_issues) as analysed_total_issues,\n       max(_time) as analysed_at\n       by case_id"
+        simple: "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"case_analysis\" and case_id != null and case_id != \"unknown\" and action_actor in (\"ai\", \"framework\")\n| alter produced = if(action_actor = \"ai\" and prompt_output_bytes > 100, 1, 0),\n        picked = if(action_actor = \"framework\", 1, 0)\n| alter ok_issues = if(produced = 1, issue_count, 0),\n        ok_covered = if(produced = 1, contract_covered_issues, 0),\n        ok_total = if(produced = 1, contract_total_issues, 0)\n| comp sum(produced) as analyses,\n       sum(picked) as attempts,\n       max(ok_issues) as analysed_issue_count,\n       max(ok_covered) as analysed_covered_issues,\n       max(ok_total) as analysed_total_issues,\n       max(_time) as analysed_at\n       by case_id"
       query_name:
         simple: socfw_case_watermark
       time_frame:
@@ -260,7 +260,7 @@ tasks:
       query_name:
         simple: socfw_case_shapes
       time_frame:
-        simple: ${SOCFramework.Case.Config.CaseWindowHours} hours
+        simple: 7 days
     separatecontext: false
     continueonerror: true
     continueonerrortype: ''
@@ -296,7 +296,7 @@ tasks:
       query_name:
         simple: socfw_case_entities
       time_frame:
-        simple: ${SOCFramework.Case.Config.CaseWindowHours} hours
+        simple: 7 days
     separatecontext: false
     continueonerror: true
     continueonerrortype: ''
@@ -332,7 +332,7 @@ tasks:
       query_name:
         simple: socfw_case_coverage
       time_frame:
-        simple: ${SOCFramework.Case.Config.CaseWindowHours} hours
+        simple: 7 days
     separatecontext: false
     continueonerror: true
     continueonerrortype: ''
@@ -378,7 +378,7 @@ tasks:
     separatecontext: false
     continueonerror: true
     continueonerrortype: ''
-    view: "{\n  \"position\": {\n    \"x\": 162.5,\n    \"y\": 1515\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 1515\n  }\n}"
     note: false
     timertriggers: []
     ignoreworker: false
@@ -418,7 +418,7 @@ tasks:
     separatecontext: false
     continueonerror: true
     continueonerrortype: ''
-    view: "{\n  \"position\": {\n    \"x\": 162.5,\n    \"y\": 1700\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 1700\n  }\n}"
     note: false
     timertriggers: []
     ignoreworker: false
@@ -462,7 +462,7 @@ tasks:
               simple: SOCFramework.Case.Payloads
             iscontext: true
     continueonerrortype: ''
-    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 1700\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 1885\n  }\n}"
     note: false
     timertriggers: []
     ignoreworker: false
@@ -501,7 +501,7 @@ tasks:
       wait: 1
       max: 100
       forEach: true
-    view: "{\n  \"position\": {\n    \"x\": 162.5,\n    \"y\": 1885\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 162.5,\n    \"y\": 2070\n  }\n}"
     note: false
     timertriggers: []
     ignoreworker: false
@@ -538,7 +538,7 @@ tasks:
     separatecontext: false
     continueonerror: true
     continueonerrortype: ''
-    view: "{\n  \"position\": {\n    \"x\": 162.5,\n    \"y\": 2070\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 2255\n  }\n}"
     note: false
     timertriggers: []
     ignoreworker: false
@@ -567,7 +567,7 @@ tasks:
     separatecontext: false
     continueonerror: true
     continueonerrortype: ''
-    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 2255\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 2440\n  }\n}"
     note: false
     timertriggers: []
     ignoreworker: false
@@ -590,7 +590,7 @@ tasks:
       istaskmissingcomponenterrordismissed: false
     separatecontext: false
     continueonerrortype: ''
-    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 2440\n  }\n}"
+    view: "{\n  \"position\": {\n    \"x\": 50,\n    \"y\": 2625\n  }\n}"
     note: false
     timertriggers: []
     ignoreworker: false

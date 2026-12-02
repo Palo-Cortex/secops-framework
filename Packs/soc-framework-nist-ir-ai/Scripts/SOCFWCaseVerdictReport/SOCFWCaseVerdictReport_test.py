@@ -375,6 +375,32 @@ def test_the_answer_is_read_from_this_cases_ai_task_entry(t):
     assert vr.ai_from_task_entry("43") == {}
 
 
+EMPTY_PROMPT = ("rules\n<evidence>\nCASE\n  id: 42\n  issues: \n\nCOLLAPSED CASE (JSON)\n\n"
+                "</evidence>\nmore rules {\"verdict\": \"\"}")
+FULL_PROMPT = EMPTY_PROMPT.replace("(JSON)\n\n", "(JSON)\n" + json.dumps(
+    {"case_id": "42", "issue_count": 14, "shapes": [{"n": 14}], "sibling_cases": ["41"]},
+    separators=(",", ":")) + "\n")
+OTHER_CASE_PROMPT = FULL_PROMPT.replace('"case_id":"42"', '"case_id":"41"')
+NO_DATA_ANSWER = dict(ANSWER, verdict="inconclusive", story=["No evidence was provided."])
+
+
+def _entry(prompt, answer):
+    return {"parentContent": '!SOCFWCaseAnalysis case_id="42"',
+            "contents": prompt + "\nAnswer:\n" + json.dumps(answer)}
+
+
+@pytest.mark.parametrize("prompt,problem", [
+    (EMPTY_PROMPT, "empty"),
+    (OTHER_CASE_PROMPT, "case 41"),
+    (FULL_PROMPT, ""),
+    (FULL_PROMPT.replace('"case_id":"42",', ""), ""),
+    ("a prompt laid out without an evidence block", ""),
+    ("", ""),
+])
+def test_a_prompt_must_carry_this_cases_evidence(prompt, problem):
+    assert vr.evidence_problem(prompt + "\nAnswer:\n{}", "42") == problem
+
+
 @pytest.mark.parametrize("reply,ok", [
     ("Posted 1 event(s) to the HTTP Collector.", True),
     ("", False),
@@ -388,6 +414,10 @@ def test_the_row_counts_as_posted_only_on_the_writers_word(t, reply, ok):
 
 def run_main(t, monkeypatch, **args):
     base = {"case_id": "42", "issue_count": 4, "payload": PAYLOAD}
+    # An answer reaches the report only through this case's aiTask entry.
+    answer = args.pop("ai_output", None)
+    if answer is not None:
+        t.entries = [_entry(FULL_PROMPT, json.loads(answer))]
     base.update(args)
     monkeypatch.setattr(demisto, "args", lambda: base, raising=False)
     vr.main()
@@ -456,3 +486,55 @@ def test_the_story_is_cut_to_the_line_budget(t, monkeypatch):
     _, out = run_main(t, monkeypatch, ai_output=json.dumps(long))
     assert f"  {vr.MAX_STORY_LINES}. step {vr.MAX_STORY_LINES - 1}" in out
     assert f"{20 - vr.MAX_STORY_LINES} further step(s) omitted" in out
+
+
+def test_an_answer_to_an_empty_prompt_is_not_promoted(t, monkeypatch):
+    """
+    Given a model that answered a prompt whose evidence block was empty
+    When the case verdict is reported
+    Then the answer is dropped: no verdict, no contract, no star, and the row says why
+    """
+    t.entries = [_entry(EMPTY_PROMPT, dict(NO_DATA_ANSWER, needs_analyst="true"))]
+    row, out = run_main(t, monkeypatch)
+    assert row["reasoning_status"] == "empty_evidence"
+    assert row["prompt_output_bytes"] == 2
+    assert not t.sent(EXEC, "SOCFWCaseContractWrite") and not t.sent(EXEC, "soc-star-case")
+    assert "no case evidence" in out and "case contract untouched" in out
+
+
+def test_an_answer_about_another_case_is_not_written_to_this_one(t, monkeypatch):
+    """
+    Given a model that answered a prompt carrying another case's evidence
+    When the case verdict is reported
+    Then the answer is dropped and the row names the case the evidence came from
+    """
+    t.entries = [_entry(OTHER_CASE_PROMPT, dict(ANSWER, response_recommended=True))]
+    row, out = run_main(t, monkeypatch)
+    assert row["reasoning_status"] == "wrong_case_evidence"
+    assert row["verdict"] == "inconclusive" and row["prompt_output_bytes"] == 2
+    assert "case 41" in row["ai_error"]
+    assert not t.sent(EXEC, "SOCFWCaseContractWrite") and not t.sent(EXEC, "soc-star-case")
+    assert "discarded" in out
+
+
+def test_an_answer_to_this_cases_prompt_is_promoted_from_the_entry(t, monkeypatch):
+    t.entries = [_entry(FULL_PROMPT, ANSWER)]
+    row, _ = run_main(t, monkeypatch)
+    assert row["reasoning_status"] == "promoted" and row["verdict"] == "malicious"
+
+
+def test_a_stale_answer_in_context_or_the_argument_is_never_used(t, monkeypatch):
+    """
+    Given this case's AI call failed, while context and the task argument still
+    hold an earlier case's answer
+    When the case verdict is reported
+    Then no verdict is written: the earlier answer is not this case's
+    """
+    t.context["Analysis"] = {"AI": ANSWER}
+    monkeypatch.setattr(demisto, "args", lambda: {
+        "case_id": "42", "payload": PAYLOAD, "ai_output": json.dumps(ANSWER),
+        "ai_error": "failed to execute LLM: empty response from model"}, raising=False)
+    vr.main()
+    row = [b for c, u, b in t.calls if c == "socfw-post-to-dataset"][-1]
+    assert row["reasoning_status"] == "call_failed" and row["verdict"] == "inconclusive"
+    assert not t.sent(EXEC, "SOCFWCaseContractWrite")
