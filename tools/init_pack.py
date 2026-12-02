@@ -401,7 +401,6 @@ def write_xsoar_config(
 
     Produces a fully-formed config file with:
       - custom_packs entry (correct id.zip format + system: yes)
-      - pre_config_docs stub
       - post_config_docs stub
       - marketplace_packs stub
       - integration_instances stub (common Connect + Collect fields)
@@ -474,12 +473,6 @@ def write_xsoar_config(
                 "id": f"{pack_name}.zip",
                 "url": release_url,
                 "system": "yes",
-            }
-        ],
-        "pre_config_docs": [
-            {
-                "name": f"{pack_name} - Pre-Config Steps",
-                "url": f"https://github.com/{github_org}/{repo}/blob/main/Packs/{pack_name}/PRE_CONFIG_README.md",
             }
         ],
         "post_config_docs": [
@@ -719,7 +712,6 @@ def print_next_steps(
               - Fill in integration data[] params for your vendor
               - Remove marketplace_packs entry if vendor pack is
                 not on the XSIAM marketplace
-              - Remove pre_config_docs if no pre-install steps needed
         [ ] After first GitHub release, bump_pack_version.py will
             auto-correct the custom_packs URL to the versioned tag
 
