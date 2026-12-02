@@ -302,7 +302,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         pattern_disposition_description = json_extract_scalar(originalrawlog, "$.pattern_disposition_description"),
         ioc_source                      = json_extract_scalar(originalrawlog, "$.ioc_source"),
         ioc_value                       = json_extract_scalar(originalrawlog, "$.ioc_value"),
-        cs_triage_outcome               = json_extract_scalar(originalrawlog, "$.automated_triage.triage_outcome")
+        cs_triage_outcome               = json_extract_scalar(originalrawlog, "$.automated_triage.triage_outcome"),
+        cs_triage_recommendation        = json_extract_scalar(originalrawlog, "$.automated_triage.triage_recommendation")
 
 | alter severity_int_raw = severity
 
@@ -389,13 +390,17 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     coalesce(technique, name)
   )
 
+// CrowdStrike triages some detections itself; its outcome is evidence for the analyst.
+| alter triage_summary = if(cs_triage_outcome != null, concat(" | CrowdStrike triage: ", cs_triage_outcome, " (", coalesce(cs_triage_recommendation, "no recommendation"), ")"), "")
+
 | alter alert_description = concat(
     coalesce(description, name),
     " | Host: ",  coalesce(hostname, "Unknown"),
     " | User: ",  coalesce(user_name, "Unknown"),
     " | Severity: ", coalesce(severity_name, "Unknown"),
     coalesce(file_activity_summary, ""),
-    coalesce(severity_note, "")
+    coalesce(severity_note, ""),
+    coalesce(triage_summary, "")
   )
 
 | alter
