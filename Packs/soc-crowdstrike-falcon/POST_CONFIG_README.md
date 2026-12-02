@@ -97,10 +97,10 @@ With CrowdStrike Falcon Complete, CrowdStrike's own team works most detections a
 `falcon_complete`. The rule keeps those out of cases (Low, never raised to Medium). A detection
 Falcon Complete hands back carries `FC-Customer Action Required`: the rule raises it to High,
 names it `[Endpoint] Falcon Complete Escalation - …` and puts CrowdStrike's tags in the issue's
-**Tags**. Star those, the same way as Unit 42 Managed Service issues:
+**Alert tags**. Star those, the same way as Unit 42 Managed Service issues:
 
 1. **Cases & Issues → Case Configuration → Starred Issues** → **Add Starring Configuration**.
-2. Configuration name **Falcon Complete escalations**; match **Tags contains FC-Customer Action Required**
+2. Configuration name **Falcon Complete escalations**; match **Alert tags contains FC-Customer Action Required**
    (or **Name contains Falcon Complete Escalation**). If the customer's Falcon Complete uses another
    tag for escalations, match that tag here and change it in the rule's copy.
 3. **Create**.

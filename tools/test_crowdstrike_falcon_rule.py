@@ -292,39 +292,35 @@ def test_falcon_complete_stages_use_only_real_time_functions() -> None:
         assert " contains " not in text, prefix
 
 
-# The issue's Tags field carries CrowdStrike's own tags, so a starring configuration can match
-# "FC-Customer Action Required" itself. Writing Tags replaces what the platform puts there, and
-# SOCFWClassifyProduct routes on the DS: tag, so the platform's two tags come first, unchanged.
-PLATFORM_TAGS = ["DS:CrowdStrike/Falcon_Event", "DOM:Security"]
+
+# The issue's Alert tags (cliName alerttags, a text field on every marketplace) carry CrowdStrike's own
+# tags, so a starring configuration can match "FC-Customer Action Required" itself. The Tags field
+# (cliName tags) is XSOAR-only: a correlation rule's value never reaches an XSIAM issue.
+
+def alert_tags_text(cs_tags: str) -> str:
+    """The issue's Alert tags for a detection whose CrowdStrike tags are cs_tags (a JSON array string)."""
+    return evaluate(stage("| alter cs_tag_text = "), {"cs_tags": cs_tags})
 
 
-def issue_tags(cs_tags: str) -> list:
-    """The issue's tags for a detection whose CrowdStrike tags are cs_tags (a JSON array string)."""
-    text = evaluate(stage("| alter alert_tags_json = "), {"cs_tags": cs_tags})
-    return json.loads(text)
+def test_alert_tags_carry_crowdstrikes_tags_as_text() -> None:
+    """Every CrowdStrike tag, as sent, comma-separated."""
+    assert alert_tags_text('["falcon_complete","FC-Customer Action Required","FC-Threat-Sensor Tamper"]') == \
+        "falcon_complete, FC-Customer Action Required, FC-Threat-Sensor Tamper"
+    assert alert_tags_text('["ignored"]') == "ignored"
 
 
-def test_issue_tags_keep_the_platform_tags_and_add_crowdstrikes() -> None:
-    """DS:/DOM: first (routing), then every CrowdStrike tag as sent."""
-    assert issue_tags('["falcon_complete","FC-Customer Action Required","FC-Threat-Sensor Tamper"]') == \
-        PLATFORM_TAGS + ["falcon_complete", "FC-Customer Action Required", "FC-Threat-Sensor Tamper"]
-    assert issue_tags('["ignored","ACN L2 Queue"]') == PLATFORM_TAGS + ["ignored", "ACN L2 Queue"]
+def test_a_detection_without_tags_has_empty_alert_tags() -> None:
+    """No CrowdStrike tags: nothing written."""
+    assert alert_tags_text("[]") == ""
 
 
-def test_a_detection_without_tags_keeps_the_platform_tags() -> None:
-    """No CrowdStrike tags: the issue gets exactly what the platform gives it today."""
-    assert issue_tags("[]") == PLATFORM_TAGS
-
-
-def test_the_tags_reach_the_issue_tags_field() -> None:
-    """alert_tags is mapped to Tags, built from the JSON with the rule's real-time functions."""
-    assert rule()["alert_fields"].get("tags") == "alert_tags"
-    built = stage("| alter alert_tags = ")
-    assert built == 'arraymap(json_extract_array(alert_tags_json, "$"), replace("@element", "\\"", ""))'
+def test_alert_tags_not_tags_is_the_field_written() -> None:
+    """alerttags is mapped; tags (XSOAR-only, and the platform's DS: routing tag) is left alone."""
+    fields = rule()["alert_fields"]
+    assert fields.get("alerttags") == "cs_tag_text"
+    assert "tags" not in fields
     xql = live_xql()
     assert 'arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\\"", ""))' in xql
-    for prefix in ("| alter cs_tag_list = ", "| alter cs_tags = ",
-                   "| alter alert_tags_json = ", "| alter alert_tags = "):
+    for prefix in ("| alter cs_tag_list = ", "| alter cs_tags = ", "| alter cs_tag_text = "):
         used = set(re.findall(r"\b([a-z_]+)\(", stage(prefix)))
-        assert used <= {"if", "concat", "coalesce", "replace", "to_json_string", "json_extract_array", "arraymap"}, \
-            (prefix, used)
+        assert used <= {"coalesce", "replace", "to_json_string", "json_extract_array", "arraymap"}, (prefix, used)
