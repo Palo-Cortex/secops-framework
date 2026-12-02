@@ -31,10 +31,25 @@ def case_reply(record):
     return [{"Type": 1, "Contents": {"response": record}}]
 
 
-def run(page, tenant=None, records=None, **args):
-    """Run main() on one page of cases; records maps a case id to its Analysis contract, or an exception to raise."""
+def warroom_reply(entries):
+    """What the case War Room read returns: its entries, an error entry for a ("error", text) tuple, or a raise."""
+    if isinstance(entries, Exception):
+        raise entries
+    if isinstance(entries, tuple):
+        return [{"Type": 4, "Contents": entries[1]}]
+    return [{"Type": 1, "Contents": {"response": {"entries": list(entries or [])}}}]
+
+
+def run(page, tenant=None, records=None, warrooms=None, **args):
+    """
+    Run main() on one page of cases.
+
+    records maps a case id to its Analysis contract, or an exception to raise;
+    warrooms maps a case id to its War Room entries.
+    """
     context, calls = {}, []
     records = records or {}
+    warrooms = warrooms or {}
 
     def execute(command, cmd_args):
         calls.append((command, cmd_args))
@@ -43,7 +58,10 @@ def run(page, tenant=None, records=None, **args):
                 return [{"Type": 4, "Contents": "Item not found (8)"}]
             return [{"Type": 1, "Contents": json.dumps(tenant)}]
         if command == "core-api-post" and "/investigation/INCIDENT-" in cmd_args["uri"]:
-            return case_reply(records.get(cmd_args["uri"].split("INCIDENT-")[1].split("/")[0]))
+            case_id = cmd_args["uri"].split("INCIDENT-")[1].split("/")[0]
+            if cmd_args["uri"].endswith("/context"):
+                return case_reply(records.get(case_id))
+            return warroom_reply(warrooms.get(case_id))
         if command == "core-api-post":
             return [{"Type": 1, "Contents": {"response": {"reply": {"incidents": page}}}}]
         return []
@@ -311,3 +329,155 @@ def test_the_reply_seen_inside_the_job_reads_as_empty():
     stats = ctx["SOCFramework.Case.SelectStats"]
     assert picked(ctx) == ["52254"]
     assert stats["case_reads_empty"] == 1 and "{'response': ''}" in stats["case_read_note"]
+
+
+# ── analyst notes: read for the payload, and a new one re-opens the case ────
+
+ANALYSED_MS = OLD_MS + 10 * 60 * 1000          # analysed ten minutes after the case went quiet
+AFTER_MS = ANALYSED_MS + 20 * 60 * 1000        # a note written twenty minutes after the analysis
+
+
+def iso(ms: int) -> str:
+    """An entry's created time as the investigation read gives it."""
+    return datetime.utcfromtimestamp(ms / 1000).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def note(text: str, at_ms: int, user: str = "analyst1", tags=(), is_note: bool = True) -> dict:
+    """A case War Room entry as the investigation read returns it."""
+    return {"id": f"e{at_ms}", "type": 1, "note": is_note, "user": user,
+            "created": iso(at_ms), "contents": text, "tags": list(tags)}
+
+
+def watermark_at(case_id: str, issues: int, analysed_at, analyses: int = 1) -> str:
+    """One #105 watermark row, analysed_at as the query returns it."""
+    return json.dumps([{"case_id": case_id, "analyses": analyses, "attempts": analyses,
+                        "analysed_issue_count": issues, "analysed_covered_issues": issues,
+                        "analysed_total_issues": issues, "analysed_at": analysed_at}])
+
+
+def touched(case_id: int, alert_count: int = 3, modified_ms: int = AFTER_MS) -> dict:
+    """A case last modified at modified_ms, otherwise past settling."""
+    c = case(case_id, alert_count=alert_count)
+    c["modification_time"] = modified_ms
+    return c
+
+
+def warroom_reads(ctx: dict) -> list:
+    """The case War Room reads main() made, not counting contract reads."""
+    return [c for c in ctx["calls"]
+            if "/investigation/" in str(c[1].get("uri")) and not str(c[1].get("uri")).endswith("/context")]
+
+
+def test_only_notes_an_analyst_wrote_are_read() -> None:
+    """
+    Given a case War Room holding an analyst note, a plain chat entry, the framework's own
+    verdict and single-issue notes (tagged, and one whose tag failed), and a note no person wrote
+    When the analyst notes are picked out
+    Then only the analyst's note is kept
+    """
+    import SOCFWCaseSelect as cs
+    entries = [
+        note("host was reimaged by IT on Monday", AFTER_MS),
+        note("chat line", AFTER_MS, is_note=False),
+        note("🔴 **CASE 7** — MALICIOUS", AFTER_MS, tags=["socfw-case-verdict"]),
+        note("🔴 **CASE 7** — MALICIOUS, tag failed", AFTER_MS),
+        note("📋 **Single-issue case** — issue 9", AFTER_MS, tags=["socfw-case-issue-assessment"]),
+        note("old verdict", AFTER_MS, tags=["socfw-superseded"]),
+        note("written by a playbook", AFTER_MS, user=""),
+    ]
+    assert [n["text"] for n in cs.analyst_notes(entries, "7")] == ["host was reimaged by IT on Monday"]
+
+
+def test_analyst_notes_come_newest_first_with_their_time() -> None:
+    """The payload budget keeps the newest notes, so they are ordered newest first."""
+    import SOCFWCaseSelect as cs
+    notes = cs.analyst_notes([note("older", ANALYSED_MS), note("newer", AFTER_MS)], "7")
+    assert [n["text"] for n in notes] == ["newer", "older"]
+    assert notes[0]["at"] == iso(AFTER_MS)
+
+
+def test_a_note_entry_whose_contents_are_not_text_is_read_from_its_readable_contents() -> None:
+    """An entry can carry a dict in contents; the analyst's words are then in readableContents."""
+    import SOCFWCaseSelect as cs
+    e = note("ignored", AFTER_MS)
+    e["contents"], e["readableContents"] = {"x": 1}, "user confirmed the login"
+    assert cs.analyst_notes([e], "7")[0]["text"] == "user confirmed the login"
+
+
+def test_the_watermark_keeps_when_the_case_was_analysed() -> None:
+    """analysed_at arrives from #105 as epoch ms or ISO text; both read as epoch ms."""
+    import SOCFWCaseSelect as cs
+    wm, _ = cs.read_watermark(watermark_at("7", 3, ANALYSED_MS))
+    assert wm["7"]["analysed_at"] == ANALYSED_MS
+    wm, _ = cs.read_watermark(watermark_at("7", 3, iso(ANALYSED_MS)))
+    assert wm["7"]["analysed_at"] == ANALYSED_MS
+
+
+def test_a_new_analyst_note_selects_an_unchanged_case() -> None:
+    """
+    Given a case analysed at 3 issues that still holds 3
+    When an analyst adds a note after the analysis
+    Then the case is selected again, carries the note, and the run counts it
+    """
+    ctx = run([touched(1)], records={"1": contract(3)}, watermark_rows=watermark_at("1", 3, ANALYSED_MS),
+              warrooms={"1": [note("user says the VPN login was theirs", AFTER_MS)]})
+    assert picked(ctx) == ["1"]
+    cand = ctx["SOCFramework.Case.Candidates"][0]
+    assert cand["analyst_notes"][0]["text"] == "user says the VPN login was theirs"
+    assert cand["selected_for"] == "new_note"
+    assert ctx["SOCFramework.Case.SelectStats"]["reselected_for_note"] == 1
+
+
+def test_a_case_not_modified_since_its_analysis_is_not_read() -> None:
+    """
+    Given an unchanged case whose modification time is not later than its analysis
+    When selection runs
+    Then its War Room is never read, so an ordinary run costs no extra calls
+    """
+    ctx = run([touched(1, modified_ms=ANALYSED_MS)], records={"1": contract(3)},
+              watermark_rows=watermark_at("1", 3, ANALYSED_MS))
+    assert picked(ctx) == []
+    assert warroom_reads(ctx) == []
+
+
+def test_only_framework_notes_since_the_analysis_do_not_reopen_the_case() -> None:
+    """The verdict the last run wrote is a note too; reading it as new would analyse the case forever."""
+    ctx = run([touched(1)], records={"1": contract(3)}, watermark_rows=watermark_at("1", 3, ANALYSED_MS),
+              warrooms={"1": [note("🔴 **CASE 1** — MALICIOUS", AFTER_MS, tags=["socfw-case-verdict"])]})
+    assert picked(ctx) == []
+    assert ctx["SOCFramework.Case.SelectStats"]["reselected_for_note"] == 0
+
+
+def test_a_note_older_than_the_analysis_does_not_reopen_the_case() -> None:
+    """A note the last analysis already saw is not new."""
+    ctx = run([touched(1)], records={"1": contract(3)}, watermark_rows=watermark_at("1", 3, ANALYSED_MS),
+              warrooms={"1": [note("seen already", ANALYSED_MS - 60000)]})
+    assert picked(ctx) == []
+
+
+def test_a_new_note_does_not_lift_the_analysis_cap() -> None:
+    """max_analyses bounds what notes can cost: a case at the cap stays skipped."""
+    ctx = run([touched(1)], records={"1": contract(3)},
+              watermark_rows=watermark_at("1", 3, ANALYSED_MS, analyses=2),
+              warrooms={"1": [note("new detail", AFTER_MS)]})
+    assert picked(ctx) == []
+    assert ctx["SOCFramework.Case.SelectStats"]["skipped_max_analyses"] == 1
+
+
+def test_a_case_selected_because_it_grew_carries_its_notes_too() -> None:
+    """Every selected case takes its analyst notes to the payload, whatever selected it."""
+    ctx = run([touched(1, alert_count=4)], records={"1": contract(3)},
+              watermark_rows=watermark_at("1", 3, ANALYSED_MS),
+              warrooms={"1": [note("escalated by tier 2", AFTER_MS)]})
+    cand = ctx["SOCFramework.Case.Candidates"][0]
+    assert cand["selected_for"] == "grew"
+    assert [n["text"] for n in cand["analyst_notes"]] == ["escalated by tier 2"]
+
+
+def test_a_failed_war_room_read_selects_nothing_new_and_is_counted() -> None:
+    """A read that fails is not a note: the case stays skipped and the run row says the read failed."""
+    ctx = run([touched(1)], records={"1": contract(3)}, watermark_rows=watermark_at("1", 3, ANALYSED_MS),
+              warrooms={"1": RuntimeError("timeout")})
+    assert picked(ctx) == []
+    stats = ctx["SOCFramework.Case.SelectStats"]
+    assert stats["note_reads"] == 1 and stats["note_reads_failed"] == 1

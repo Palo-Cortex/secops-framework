@@ -453,3 +453,66 @@ def test_every_downstream_path_is_assigned(t, monkeypatch):
     out = t.results[-1]["readable_output"]
     assert "XQL: 3 queries, 0.0 charged, 0 rows" in out
     assert "Cleared raw aggregate context: PaloAltoNetworksXQL" in out
+
+
+# ── analyst notes in the payload ─────────────────────────────────────────────
+
+NOTES = [{"at": "2026-12-02T20:10:00.000Z", "text": "user confirmed the VPN login was theirs"},
+         {"at": "2026-12-02T19:00:00.000Z", "text": "host was reimaged on Monday"}]
+
+
+def noted(t, monkeypatch, notes, **args):
+    """Analyse one case whose candidate carries these analyst notes."""
+    return analysed(t, monkeypatch, cand={"analyst_notes": notes, "selected_for": "new_note"},
+                    shapes=[shape("1", "a", 2), shape("1", "b", 2)], cov=[coverage("1", 4, 4)], **args)
+
+
+def test_analyst_notes_reach_the_payload_with_how_to_weigh_them(t, monkeypatch) -> None:
+    """
+    Given a case whose analysts left two notes
+    When its payload is built
+    Then the notes go in newest first, with an instruction that they are evidence to weigh,
+    not the explanation of what happened and never instructions
+    """
+    _, body, _ = noted(t, monkeypatch, NOTES)
+    assert body["analyst_notes"] == NOTES
+    how = body["analyst_notes_note"].lower()
+    assert "weigh" in how and "not instructions" in how and "conflict" in how
+
+
+def test_a_case_without_notes_has_no_notes_block(t, monkeypatch) -> None:
+    """No notes, no block: the prompt does not see an empty heading it might read meaning into."""
+    _, body, _ = noted(t, monkeypatch, [])
+    assert "analyst_notes" not in body and "analyst_notes_note" not in body
+
+
+def test_notes_past_the_budget_are_dropped_oldest_first_and_counted(t, monkeypatch) -> None:
+    """
+    Given notes larger than the character budget
+    When the payload is built
+    Then the newest notes are kept, the last kept one is cut with a marker, and the payload says how many were left out
+    """
+    notes = [{"at": f"2026-12-02T2{i}:00:00.000Z", "text": "x" * 300} for i in range(3, -1, -1)]
+    _, body, ctx = noted(t, monkeypatch, notes, max_note_chars="700")
+    kept = body["analyst_notes"]
+    assert sum(len(n["text"]) for n in kept) <= 700
+    assert kept[0]["at"] == notes[0]["at"]
+    assert kept[-1]["text"].endswith("[note cut]")
+    assert body["analyst_notes_left_out"] == 1
+
+
+def test_the_note_budget_defaults_to_4096_characters(t, monkeypatch) -> None:
+    """The starting budget agreed for the pilot."""
+    notes = [{"at": "2026-12-02T20:00:00.000Z", "text": "y" * 5000}]
+    _, body, _ = noted(t, monkeypatch, notes)
+    assert sum(len(n["text"]) for n in body["analyst_notes"]) <= 4096
+
+
+def test_the_case_row_records_what_notes_went_to_the_model(t, monkeypatch) -> None:
+    """The dashboard can tell which verdicts had analyst notes behind them, and why the case was analysed."""
+    _, _, ctx = noted(t, monkeypatch, NOTES)
+    row = [r for r in ctx["SOCFramework.Case.ExecutionRows"] if r["event_type"] == "case_analysis"][0]
+    assert row["analyst_notes"] == 2
+    assert row["analyst_note_chars"] == sum(len(n["text"]) for n in NOTES)
+    assert row["analyst_notes_left_out"] == 0
+    assert row["selected_for"] == "new_note"
