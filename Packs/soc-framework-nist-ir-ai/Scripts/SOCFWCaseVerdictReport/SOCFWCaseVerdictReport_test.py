@@ -596,3 +596,22 @@ def test_a_case_with_no_answer_after_an_earlier_failure_reads_as_no_output(t, mo
     row, _ = run_main(t, monkeypatch)
     assert row["reasoning_status"] == "no_output"
     assert row["ai_error"] is None
+
+
+def test_the_verdict_entry_is_marked_as_a_note(t, monkeypatch) -> None:  # noqa: ANN001
+    """The case War Room's Notes filter shows the AI verdicts, so the verdict entry is marked as a note."""
+    run_main(t, monkeypatch, ai_output=json.dumps(ANSWER))
+    marked = t.sent("/xsoar/public/v1/entry/note")
+    assert marked and marked[0]["data"] == "true" and marked[0]["investigationId"] == "INCIDENT-42"
+
+
+def test_a_refused_note_mark_is_reported_on_the_row(t, monkeypatch) -> None:  # noqa: ANN001
+    """A verdict that lands but cannot be marked as a note is still written, and the row says why."""
+    t.fail.add("/xsoar/public/v1/entry/note")
+    row, _ = run_main(t, monkeypatch, ai_output=json.dumps(ANSWER))
+    assert row["case_warroom_written"] and "not marked as a note" in row["case_warroom_note"]
+
+
+def test_the_single_issue_note_is_superseded_by_the_case_verdict() -> None:
+    """The note posted while the case held one issue is superseded when the first case verdict lands."""
+    assert vr.is_verdict({"tags": [vr.ISSUE_NOTE_TAG], "contents": "issue note"}, "42")
