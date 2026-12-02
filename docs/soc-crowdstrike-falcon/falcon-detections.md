@@ -315,7 +315,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 // Low and Informational issues join no case and start no playbook. Raise to Medium the ones in an attack
 // chain (these tactics) or that CrowdStrike's own triage did not call benign; drop the other Informational.
-| alter socfw_promote = if(severity_name in ("Informational", "Low") and (tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") or (cs_triage_outcome != null and cs_triage_outcome not in ("false_positive", "benign"))), "yes", "no")
+| alter socfw_promote = if(severity_name in ("Informational", "Low") and (cs_triage_outcome = null or cs_triage_outcome != "false_positive") and (tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") or cs_triage_outcome = "true_positive"), "yes", "no")
 | alter socfw_original_severity = severity_name
 | alter severity_name = if(socfw_promote = "yes", "Medium", severity_name)
 | alter severity_note = if(socfw_promote = "yes", concat(" | Original severity: ", socfw_original_severity, " (severity raised by SOCFW)"), "")

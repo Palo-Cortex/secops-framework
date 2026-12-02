@@ -6,7 +6,9 @@ ADExplorer64 recon, C2) was caught by Falcon at those severities and
 produced nothing anyone saw in XSIAM. So the rule raises an Informational
 or Low detection to Medium when its tactic is Execution, Command and
 Control, Credential Access, Lateral Movement or Discovery, or when
-CrowdStrike's own triage did not call it benign. The remaining
+CrowdStrike's own triage says true_positive, unless that triage says
+false_positive (production: only true_positive, false_positive and
+inconclusive occur; inconclusive is no verdict). The remaining
 Informational detections are dropped (9,745 of 19,949 endpoint detections
 in 30 days on a production tenant); everything else keeps its severity.
 
@@ -93,14 +95,28 @@ def test_in_scope_informational_and_low_become_medium() -> None:
             assert out["socfw_original_severity"] == severity
 
 
-def test_triage_that_is_not_benign_raises_to_medium() -> None:
-    """CrowdStrike's triage outcome, unless benign, raises an out-of-scope tactic too."""
-    for outcome in ("true_positive", "inconclusive"):
-        out = run({"severity_name": "Informational", "tactic": "Machine Learning", "cs_triage_outcome": outcome})
-        assert out and out["severity_name"] == "Medium", outcome
-    for outcome in ("false_positive", "benign"):
-        assert run({"severity_name": "Informational", "tactic": "Machine Learning",
-                    "cs_triage_outcome": outcome}) is None, outcome
+def test_a_true_positive_triage_raises_an_out_of_scope_tactic() -> None:
+    """CrowdStrike's own true_positive verdict raises a detection outside the tactic scope."""
+    for severity in ("Informational", "Low"):
+        out = run({"severity_name": severity, "tactic": "Machine Learning", "cs_triage_outcome": "true_positive"})
+        assert out and out["severity_name"] == "Medium", severity
+
+
+def test_an_inconclusive_triage_raises_nothing_by_itself() -> None:
+    """Inconclusive is not a verdict: an out-of-scope detection keeps its severity (Informational is dropped)."""
+    assert run({"severity_name": "Informational", "tactic": "Application Control",
+                "cs_triage_outcome": "inconclusive"}) is None
+    out = run({"severity_name": "Low", "tactic": "Machine Learning", "cs_triage_outcome": "inconclusive"})
+    assert out and out["severity_name"] == "Low"
+    out = run({"severity_name": "Low", "tactic": "Execution", "cs_triage_outcome": "inconclusive"})
+    assert out and out["severity_name"] == "Medium"
+
+
+def test_a_false_positive_triage_is_never_raised() -> None:
+    """CrowdStrike's false_positive verdict wins over the tactic scope."""
+    assert run({"severity_name": "Informational", "tactic": "Execution", "cs_triage_outcome": "false_positive"}) is None
+    out = run({"severity_name": "Low", "tactic": "Discovery", "cs_triage_outcome": "false_positive"})
+    assert out and out["severity_name"] == "Low" and out["severity_note"] == ""
 
 
 def test_out_of_scope_informational_is_dropped() -> None:
