@@ -162,7 +162,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 | Issue Field | Source | Bucket | Description |
 |---|---|---|---|
-| `socfwvendortags` | `cs_tag_text` |  |  |
+| `socfwvendortags` | `socfw_vendor_tags` |  |  |
 | `mac` | `mac_address` |  |  |
 | `domain` | `agent_device_domain` |  |  |
 | `userid` | `user_principal` |  |  |
@@ -319,12 +319,12 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 // falcon_complete and FC-<verdict>; the tags arrive on the first event. Those it hands back to the
 // customer carry FC-Customer Action Required: High, and the tags go to Vendor Tags for starring.
 // Tags are read with replace, not contains: real time.
-| alter cs_tag_list = arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\"", ""))
-| alter cs_tags = coalesce(to_json_string(cs_tag_list), "[]")
+| alter vendor_tag_list = arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\"", ""))
+| alter vendor_tags_json = coalesce(to_json_string(vendor_tag_list), "[]")
 // For the issue's Vendor Tags, so starring can match a tag such as FC-Customer Action Required.
-| alter cs_tag_text = replace(replace(replace(replace(cs_tags, "\",\"", ", "), "[\"", ""), "\"]", ""), "[]", "")
-| alter socfw_fc = if(replace(cs_tags, "falcon_complete", "") != cs_tags, "yes", "no")
-| alter socfw_fc_escalated = if(replace(cs_tags, "FC-Customer Action Required", "") != cs_tags, "yes", "no")
+| alter socfw_vendor_tags = replace(replace(replace(replace(vendor_tags_json, "\",\"", ", "), "[\"", ""), "\"]", ""), "[]", "")
+| alter socfw_fc = if(replace(vendor_tags_json, "falcon_complete", "") != vendor_tags_json, "yes", "no")
+| alter socfw_fc_escalated = if(replace(vendor_tags_json, "FC-Customer Action Required", "") != vendor_tags_json, "yes", "no")
 
 // Low and Informational issues join no case and start no playbook. Raise to Medium the ones in an attack
 // chain (these tactics) or that CrowdStrike's own triage calls true_positive, unless it calls them

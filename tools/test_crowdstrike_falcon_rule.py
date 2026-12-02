@@ -78,7 +78,7 @@ def evaluate(expr: str, row: dict) -> object:
 
 def run(row: dict) -> dict | None:
     """Return the detection as the rule raises it, or None when the rule drops it."""
-    r = {"cs_triage_outcome": None, "cs_tags": "[]", **row}
+    r = {"cs_triage_outcome": None, "vendor_tags_json": "[]", **row}
     r["socfw_fc"] = evaluate(stage("| alter socfw_fc = "), r)
     r["socfw_fc_escalated"] = evaluate(stage("| alter socfw_fc_escalated = "), r)
     r["socfw_promote"] = evaluate(stage("| alter socfw_promote = "), r)
@@ -237,7 +237,7 @@ FC_ESCALATED = '["falcon_complete","FC-Customer Action Required","FC-Threat-Sens
 def test_a_falcon_complete_escalation_becomes_high() -> None:
     """Whatever Falcon rated it, a detection handed back to the customer opens a case."""
     for severity in ("Informational", "Low", "Medium", "High"):
-        out = run({"severity_name": severity, "tactic": "Machine Learning", "cs_tags": FC_ESCALATED})
+        out = run({"severity_name": severity, "tactic": "Machine Learning", "vendor_tags_json": FC_ESCALATED})
         assert out and out["severity_name"] == "High", severity
         assert out["fc_note"].startswith(" | Falcon Complete escalation: customer action required"), severity
 
@@ -252,19 +252,19 @@ def test_a_falcon_complete_escalation_keeps_the_rules_name() -> None:
 def test_a_detection_falcon_complete_is_handling_stays_out_of_cases() -> None:
     """Falcon Complete works it: Medium and above become Low, nothing is raised, Informational is dropped."""
     for severity in ("Medium", "High", "Critical", "Low"):
-        out = run({"severity_name": severity, "tactic": "Execution", "cs_tags": FC_HANDLED})
+        out = run({"severity_name": severity, "tactic": "Execution", "vendor_tags_json": FC_HANDLED})
         assert out and out["severity_name"] == "Low" and out["severity_note"] == "", severity
         assert out["fc_note"].startswith(" | Handled by Falcon Complete"), severity
-    assert run({"severity_name": "Informational", "tactic": "Execution", "cs_tags": FC_HANDLED,
+    assert run({"severity_name": "Informational", "tactic": "Execution", "vendor_tags_json": FC_HANDLED,
                 "cs_triage_outcome": "true_positive"}) is None
 
 
 def test_without_falcon_complete_tags_nothing_changes() -> None:
     """Customers without Falcon Complete (no tags, or their own console tags) get the rule as before."""
     for tags in ("[]", '["ignored","true_positive","ACN L2 Queue"]'):
-        assert run({"severity_name": "Low", "tactic": "Execution", "cs_tags": tags})["severity_name"] == "Medium"
-        assert run({"severity_name": "High", "tactic": "Persistence", "cs_tags": tags})["severity_name"] == "High"
-        assert run({"severity_name": "Low", "tactic": "Persistence", "cs_tags": tags})["fc_note"] == ""
+        assert run({"severity_name": "Low", "tactic": "Execution", "vendor_tags_json": tags})["severity_name"] == "Medium"
+        assert run({"severity_name": "High", "tactic": "Persistence", "vendor_tags_json": tags})["severity_name"] == "High"
+        assert run({"severity_name": "Low", "tactic": "Persistence", "vendor_tags_json": tags})["fc_note"] == ""
 
 
 def test_falcon_complete_is_read_from_raw_json_before_the_promotion() -> None:
@@ -279,7 +279,7 @@ def test_falcon_complete_is_read_from_raw_json_before_the_promotion() -> None:
 
 def test_falcon_complete_stages_use_only_real_time_functions() -> None:
     """The rule runs in real time: no contains, only functions it already runs."""
-    for prefix in ("| alter cs_tags = ", "| alter socfw_fc = ", "| alter socfw_fc_escalated = ",
+    for prefix in ("| alter vendor_tags_json = ", "| alter socfw_fc = ", "| alter socfw_fc_escalated = ",
                    "| alter severity_name = if(socfw_fc_escalated", "| alter fc_note = "):
         text = stage(prefix)
         used = set(re.findall(r"\b([a-z_]+)\(", text))
@@ -294,9 +294,9 @@ def test_falcon_complete_stages_use_only_real_time_functions() -> None:
 # "FC-Customer Action Required". The platform's Tags field is XSOAR-only and Alert tags (alerttags)
 # never reached an XSIAM issue in a deathstar replay.
 
-def vendor_tags_text(cs_tags: str) -> str:
-    """The issue's Vendor Tags for a detection whose CrowdStrike tags are cs_tags (a JSON array string)."""
-    return evaluate(stage("| alter cs_tag_text = "), {"cs_tags": cs_tags})
+def vendor_tags_text(vendor_tags_json: str) -> str:
+    """The issue's Vendor Tags for a detection whose CrowdStrike tags are vendor_tags_json (a JSON array string)."""
+    return evaluate(stage("| alter socfw_vendor_tags = "), {"vendor_tags_json": vendor_tags_json})
 
 
 def test_vendor_tags_carry_crowdstrikes_tags_as_text() -> None:
@@ -314,10 +314,10 @@ def test_a_detection_without_tags_has_empty_vendor_tags() -> None:
 def test_vendor_tags_is_the_field_written() -> None:
     """socfwvendortags is mapped; neither tags nor alerttags, which never reach an XSIAM issue."""
     fields = rule()["alert_fields"]
-    assert fields.get("socfwvendortags") == "cs_tag_text"
+    assert fields.get("socfwvendortags") == "socfw_vendor_tags"
     assert "tags" not in fields and "alerttags" not in fields
     xql = live_xql()
     assert 'arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\\"", ""))' in xql
-    for prefix in ("| alter cs_tag_list = ", "| alter cs_tags = ", "| alter cs_tag_text = "):
+    for prefix in ("| alter vendor_tag_list = ", "| alter vendor_tags_json = ", "| alter socfw_vendor_tags = "):
         used = set(re.findall(r"\b([a-z_]+)\(", stage(prefix)))
         assert used <= {"coalesce", "replace", "to_json_string", "json_extract_array", "arraymap"}, (prefix, used)
