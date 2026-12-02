@@ -35,13 +35,13 @@ STEPS = [
 ]
 
 
-def repost(entry):
+def repost(entry: dict) -> dict:
     """A child entry as this script's own. EntryContext is dropped: the steps
     write context themselves, and posting it again would write it twice."""
     return {k: v for k, v in entry.items() if k != "EntryContext"}
 
 
-def run_steps(execute=None, rendered=None):
+def run_steps(execute: object = None, rendered: list | None = None) -> tuple[list, list]:
     """Run the steps; the render step's markdown goes into rendered[0] when a list is passed."""
     execute = execute or demisto.executeCommand
     entries, failed = [], []
@@ -76,7 +76,7 @@ CASE_NOTE_TAG = "socfw-case-issue-assessment"
 ABSENT = (None, "", [], {})
 
 
-def api(uri, body, execute=None):
+def api(uri: str, body: dict, execute: object = None) -> dict:
     """core-api-post with the payload unwrapped. Raises on an error entry."""
     execute = execute or demisto.executeCommand
     res = execute("core-api-post", {"uri": uri, "body": json.dumps(body)})
@@ -94,7 +94,7 @@ def api(uri, body, execute=None):
     return contents if isinstance(contents, dict) else {}
 
 
-def case_id_of(incident):
+def case_id_of(incident: dict) -> str | None:
     """The issue's case, bare numeric, or None. Same sources as SOCFWElevateCase."""
     for value in (incident.get("parentXDRIncident"), incident.get("parent_xdr_incident"),
                   (incident.get("CustomFields") or {}).get("parentxdrincident")):
@@ -106,14 +106,15 @@ def case_id_of(incident):
     return None
 
 
-def case_issue_count(case_id, execute=None):
+def case_issue_count(case_id: str, execute: object = None) -> int | None:
+    """How many issues the case holds, or None when the case cannot be read."""
     reply = api("/public_api/v1/incidents/get_incidents/", {"request_data": {"filters": [
         {"field": "incident_id_list", "operator": "in", "value": [str(case_id)]}]}}, execute)
     rows = demisto.get(reply, "reply.incidents") or []
     return int(rows[0].get("alert_count") or 0) if rows else None
 
 
-def already_posted(case_id, issue_id, execute=None):
+def already_posted(case_id: str, issue_id: str, execute: object = None) -> bool:
     """True when this issue's note is already on the case, so a rerun posts nothing."""
     body = api(f"/xsoar/public/v1/investigation/INCIDENT-{case_id}", {}, execute)
     for e in body.get("entries") or []:
@@ -122,7 +123,8 @@ def already_posted(case_id, issue_id, execute=None):
     return False
 
 
-def post_case_note(case_id, issue_id, rendered, link, execute=None):
+def post_case_note(case_id: str, issue_id: str, rendered: str, link: str | None,
+                   execute: object = None) -> str:
     """Write the note to the case War Room, tag it, and mark it as a note. '' or why not."""
     head = (f"📋 **Single-issue case** — the assessment of issue {issue_id} stands for this case. "
             "Case analysis takes over if another issue joins.")
@@ -148,7 +150,8 @@ def post_case_note(case_id, issue_id, rendered, link, execute=None):
     return "written, but " + " and ".join(problems) if problems else ""
 
 
-def case_note(rendered, incident=None, link=None, execute=None):
+def case_note(rendered: str, incident: dict | None = None, link: str | None = None,
+              execute: object = None) -> str:
     """Post the rendered assessment to a single-issue case. Returns a one-line outcome."""
     incident = incident if incident is not None else (demisto.incident() or {})
     issue_id = str(incident.get("id") or "")
@@ -170,7 +173,8 @@ def case_note(rendered, incident=None, link=None, execute=None):
     return f"case note on case {case_id}" + (f": {problem}" if problem else "")
 
 
-def main():
+def main() -> None:
+    """Run the assessment steps, post the single-issue case note, and post every entry."""
     rendered = []
     entries, failed = run_steps(rendered=rendered)
     try:

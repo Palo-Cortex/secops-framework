@@ -91,7 +91,8 @@ def test_a_step_with_no_entries_is_fine():
 
 # ── single-issue case note ───────────────────────────────────────────────────
 
-def _get(obj, path):
+def _get(obj: object, path: str) -> object:
+    """demisto.get: walk a dotted path through dicts."""
     for part in path.split("."):
         obj = obj.get(part) if isinstance(obj, dict) else None
     return obj
@@ -103,11 +104,13 @@ m.demisto.get = _get
 class Tenant:
     """The core-api-post calls the case note makes, answered as a tenant does."""
 
-    def __init__(self, issues=1, entries=(), fail=()):
+    def __init__(self, issues: int = 1, entries: tuple = (), fail: tuple = ()) -> None:
+        """A case of `issues` issues whose War Room holds `entries`; uris in `fail` answer with an error."""
         self.issues, self.entries, self.fail = issues, list(entries), set(fail)
         self.calls = []
 
-    def __call__(self, command, args):
+    def __call__(self, command: str, args: dict) -> list:
+        """Answer one core-api-post call."""
         import json as _json
         uri, body = args["uri"], _json.loads(args["body"])
         self.calls.append((uri, body))
@@ -121,54 +124,63 @@ class Tenant:
             return [{"Type": 1, "Contents": {"response": {"id": "e1@INCIDENT-77"}}}]
         return [{"Type": 1, "Contents": {"response": {}}}]
 
-    def sent(self, suffix):
+    def sent(self, suffix: str) -> list:
+        """The bodies sent to uris ending in suffix."""
         return [b for u, b in self.calls if u.endswith(suffix)]
 
 
 ISSUE = {"id": "9001", "parentXDRIncident": "INCIDENT-77"}
 
 
-def test_a_single_issue_case_gets_the_assessment_as_a_tagged_note():
+def test_a_single_issue_case_gets_the_assessment_as_a_tagged_note() -> None:
+    """A case holding only this issue gets the rendered assessment, a link to the issue, the tag and the note mark."""
     t = Tenant(issues=1)
     out = m.case_note("🟠 ISSUE 9001 — SUSPICIOUS", ISSUE, "https://t/issue/9001", t)
     assert out == "case note on case 77"
     entry = t.sent("/entry")[0]
     assert entry["investigationId"] == "INCIDENT-77" and entry["markdown"] is True
-    assert "issue 9001 " in entry["data"] and "🟠 ISSUE 9001" in entry["data"] and "https://t/issue/9001" in entry["data"]
+    assert "issue 9001 " in entry["data"] and "🟠 ISSUE 9001" in entry["data"]
+    assert "https://t/issue/9001" in entry["data"]
     assert t.sent("/entry/tags")[0]["tags"] == [m.CASE_NOTE_TAG]
     assert t.sent("/entry/note")[0] == {"id": "e1@INCIDENT-77", "investigationId": "INCIDENT-77", "data": "true"}
 
 
-def test_a_case_with_more_issues_is_left_to_case_analysis():
+def test_a_case_with_more_issues_is_left_to_case_analysis() -> None:
+    """Case analysis covers a case of several issues, so nothing is posted."""
     t = Tenant(issues=3)
     assert "has 3 issues" in m.case_note("x", ISSUE, None, t)
     assert not t.sent("/entry")
 
 
-def test_an_issue_without_a_case_posts_nothing():
+def test_an_issue_without_a_case_posts_nothing() -> None:
+    """An issue not yet grouped into a case makes no calls."""
     t = Tenant()
     assert "no case yet" in m.case_note("x", {"id": "9001"}, None, t)
     assert t.calls == []
 
 
-def test_a_rerun_does_not_post_twice():
+def test_a_rerun_does_not_post_twice() -> None:
+    """The tag and the issue id already on the case mean a rerun posts nothing."""
     t = Tenant(entries=[{"tags": [m.CASE_NOTE_TAG], "contents": "📋 the assessment of issue 9001 stands"}])
     assert "already on case 77" in m.case_note("x", ISSUE, None, t)
     assert not t.sent("/entry")
 
 
-def test_a_refused_note_mark_is_reported_not_raised():
+def test_a_refused_note_mark_is_reported_not_raised() -> None:
+    """The entry is written; a refused note mark is reported in the outcome line."""
     t = Tenant(fail=("/entry/note",))
     out = m.case_note("x", ISSUE, None, t)
     assert out.startswith("case note on case 77: written, but not marked as a note")
 
 
-def test_a_failed_case_read_never_fails_the_playbook():
+def test_a_failed_case_read_never_fails_the_playbook() -> None:
+    """A failed case read becomes an outcome line, never an exception."""
     t = Tenant(fail=("get_incidents/",))
     assert "not written to case 77" in m.case_note("x", ISSUE, None, t)
 
 
-def test_the_render_steps_markdown_is_kept_for_the_case_note():
+def test_the_render_steps_markdown_is_kept_for_the_case_note() -> None:
+    """Only the render step's markdown is kept for the case note."""
     rendered = []
     m.run_steps(lambda s, a: [note(s + " text")], rendered)
     assert rendered == ["SOCFWRenderAssessment text"]
@@ -181,6 +193,7 @@ def test_a_render_returned_as_command_results_is_kept_for_the_case_note() -> Non
     Then the markdown is still kept for the case note (on deathstar it was lost and the note skipped)
     """
     rendered = []
-    entry = {"Type": 1, "ContentsFormat": "markdown", "Contents": None, "HumanReadable": "🔴 **ASSESSMENT** — MALICIOUS"}
+    entry = {"Type": 1, "ContentsFormat": "markdown", "Contents": None,
+             "HumanReadable": "🔴 **ASSESSMENT** — MALICIOUS"}
     m.run_steps(lambda s, a: [entry] if s == "SOCFWRenderAssessment" else [], rendered)
     assert rendered == ["🔴 **ASSESSMENT** — MALICIOUS"]
