@@ -169,7 +169,7 @@ def close_case(incident_id):
         return False, str(e)
 
 
-def _xql_reply(result):
+def _xql_reply(result: object) -> object:
     """The reply of a core-api-post call to the XQL API, or None."""
     if isinstance(result, list):
         result = result[0] if result else {}
@@ -179,7 +179,7 @@ def _xql_reply(result):
     return body.get('reply')
 
 
-def ai_flagged_cases(sleep=time.sleep):
+def ai_flagged_cases(sleep=time.sleep) -> tuple:  # noqa: ANN001
     """({case_id: reason}, '') for cases the AI said a person must see, or (None, why not).
 
     Any promoted case_analysis row counts, not only the latest: a case that was
@@ -345,7 +345,8 @@ def fetch_batch(cutoff_ms: int, search_from: int, batch_size: int) -> dict:
     return result
 
 
-def main():
+def main() -> None:
+    """Select the cases eligible for auto-close, close them (or report them in a dry run) and write the rows."""
     args = demisto.args()
 
     # Policy default is 40 (close cases scored 40 or below) and 6 hours. The JOB

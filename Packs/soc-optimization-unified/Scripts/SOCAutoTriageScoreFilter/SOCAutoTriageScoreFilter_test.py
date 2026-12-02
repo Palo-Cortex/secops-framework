@@ -30,7 +30,8 @@ class Results:
 class Fake:
     """getList for SOCFWTenantConfig, one get_incidents page, closes and dataset rows."""
 
-    def __init__(self, tenant_config=None, cases=(), ai_flagged=(), xql_status="SUCCESS"):
+    def __init__(self, tenant_config=None, cases=(), ai_flagged=(), xql_status="SUCCESS"):  # noqa: ANN001
+        """A tenant with an optional SOCFWTenantConfig, one page of cases and the AI verdicts the XQL returns."""
         self.tenant_config = tenant_config
         self.cases = list(cases)
         self.ai_flagged, self.xql_status = list(ai_flagged), xql_status
@@ -44,7 +45,8 @@ class Fake:
             return [{"Type": 1, "Contents": body}]
         raise AssertionError(f"unexpected demisto.executeCommand {command}")
 
-    def execute(self, command, args):
+    def execute(self, command, args):  # noqa: ANN001, ANN201
+        """Answer execute_command: get_incidents, the verdict XQL, closes and dataset rows."""
         if command == "core-api-post":
             body = json.loads(args["body"])["request_data"]
             if args["uri"].endswith("get_incidents"):
@@ -211,7 +213,8 @@ def test_dry_run_with_tenant_values_closes_nothing():
     assert all(row["execution_mode"] == "shadow" for row in f.rows)
 
 
-def test_unusable_tenant_value_closes_nothing():
+def test_unusable_tenant_value_closes_nothing() -> None:
+    """A tenant threshold that is not a number closes nothing and names the list."""
     f = Fake(tenant_config={"triage": {"score_threshold": "lots"}}, cases=CASES)
     r, errors = run(f, score_threshold="40", window_hours="6")
     assert r is None and f.closed == []
@@ -221,9 +224,11 @@ def test_unusable_tenant_value_closes_nothing():
 # ── the NIST IR case verdict ────────────────────────────────────────────────
 
 FLAGGED = [{"case_id": "2", "flags": 1, "verdicts": ["suspicious"]}]
+CLOSABLE_AT_100 = 3  # cases 1, 2 and 3: new, unstarred, old enough, scored
 
 
-def test_a_case_the_ai_flagged_is_never_closed_at_any_threshold():
+def test_a_case_the_ai_flagged_is_never_closed_at_any_threshold() -> None:
+    """A flagged case is skipped with its reason even when the score would close it."""
     f = Fake(tenant_config={"triage": {"score_threshold": 100}}, cases=CASES, ai_flagged=FLAGGED)
     r, errors = run(f, score_threshold="40", window_hours="6")
     assert not errors and f.closed == ["1", "3"]
@@ -233,21 +238,24 @@ def test_a_case_the_ai_flagged_is_never_closed_at_any_threshold():
     assert "1 kept open on an AI case verdict" in r.readable_output
 
 
-def test_a_live_run_that_cannot_read_the_verdicts_closes_nothing():
+def test_a_live_run_that_cannot_read_the_verdicts_closes_nothing() -> None:
+    """Unreadable verdicts stop a live run before any close."""
     f = Fake(tenant_config={"triage": {"score_threshold": 100}}, cases=CASES, xql_status="FAIL")
     r, errors = run(f, score_threshold="40", window_hours="6")
     assert r is None and f.closed == []
     assert "closed nothing" in errors[0] and "FAIL" in errors[0]
 
 
-def test_a_dry_run_that_cannot_read_the_verdicts_still_reports_and_says_so():
+def test_a_dry_run_that_cannot_read_the_verdicts_still_reports_and_says_so() -> None:
+    """A dry run with unreadable verdicts still reports what would close, with a warning."""
     f = Fake(tenant_config={"triage": {"score_threshold": 100}}, cases=CASES, xql_status="FAIL")
     r, errors = run(f, score_threshold="40", window_hours="6", dry_run="true")
-    assert not errors and f.closed == [] and r.outputs["would_close_count"] == 3
+    assert not errors and f.closed == [] and r.outputs["would_close_count"] == CLOSABLE_AT_100
     assert "AI verdicts not checked" in r.readable_output
 
 
-def test_no_flagged_cases_leaves_triage_as_it_was():
+def test_no_flagged_cases_leaves_triage_as_it_was() -> None:
+    """With no flagged cases the run closes exactly what it closed before the guard."""
     f = Fake(cases=CASES)
     run(f, score_threshold="40", window_hours="6")
     assert f.closed == ["1"]
