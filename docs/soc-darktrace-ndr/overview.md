@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | ID | `soc-darktrace-ndr` |
-| Version | `1.1.1` |
+| Version | `1.1.2` |
 | Category | Network Security |
 | Pack Path | `Packs/soc-darktrace-ndr` |
 | Manifest | [`Packs/soc-darktrace-ndr/xsoar_config.json`](https://github.com/Palo-Cortex/secops-framework/blob/main/Packs/soc-darktrace-ndr/xsoar_config.json) |
@@ -30,7 +30,7 @@ Additional custom packs the installer pulls in alongside this pack.
 
 | Pack | System | Source |
 |---|---|---|
-| `soc-darktrace-ndr.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-darktrace-ndr-v1.1.1/soc-darktrace-ndr-v1.1.1.zip) |
+| `soc-darktrace-ndr.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-darktrace-ndr-v1.1.2/soc-darktrace-ndr-v1.1.2.zip) |
 
 ## Marketplace Dependencies
 
