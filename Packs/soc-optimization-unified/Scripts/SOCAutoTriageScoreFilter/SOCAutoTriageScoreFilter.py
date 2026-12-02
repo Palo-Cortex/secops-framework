@@ -46,6 +46,25 @@ FIELDS = [
 # modification_time, alert_sources, creation_time, description — verified
 # against tenant). So the domain scope is enforced client-side on the returned
 # incident_domain. Friendly names map to the enum; 'all' disables the gate.
+# The case verdicts written by NIST IR Case Analysis. A case the AI said a
+# person has to see is never auto-closed: on a tenant whose threshold is set
+# high to drain noisy sources, the platform score cannot tell those cases apart,
+# and the star that would protect them is shadowed with everything else.
+EXECUTION_DATASET = 'xsiam_socfw_ir_execution_raw'
+XQL_START_URI = '/public_api/v1/xql/start_xql_query'
+XQL_RESULTS_URI = '/public_api/v1/xql/get_query_results'
+XQL_POLLS = 60
+AI_VERDICT_LOOKBACK_MS = 30 * 24 * 3600 * 1000
+AI_FLAGGED_QUERY = (
+    f'dataset = {EXECUTION_DATASET}'
+    ' | filter event_type = "case_analysis" and action_actor = "ai"'
+    ' and reasoning_status = "promoted"'
+    ' | filter verdict in ("malicious", "suspicious")'
+    ' or to_string(response_recommended) = "true"'
+    ' or to_string(case_star_requested) = "true"'
+    ' | comp count() as flags, values(verdict) as verdicts by case_id'
+    ' | limit 10000')
+
 DOMAIN_ALIASES = {
     'security': 'DOMAIN_SECURITY',
     'posture': 'DOMAIN_POSTURE',
@@ -148,6 +167,62 @@ def close_case(incident_id):
         return True, ''
     except Exception as e:
         return False, str(e)
+
+
+def _xql_reply(result):
+    """The reply of a core-api-post call to the XQL API, or None."""
+    if isinstance(result, list):
+        result = result[0] if result else {}
+    if not isinstance(result, dict):
+        return None
+    body = result.get('response') if isinstance(result.get('response'), dict) else result
+    return body.get('reply')
+
+
+def ai_flagged_cases(sleep=time.sleep):
+    """({case_id: reason}, '') for cases the AI said a person must see, or (None, why not).
+
+    Any promoted case_analysis row counts, not only the latest: a case that was
+    once judged suspicious stays open until a person closes it. That can keep a
+    case open that a later pass judged benign, and never closes one.
+
+    Runs the query through the XQL API and polls for the result, because
+    xdr-xql-generic-query answers "still running" to a script and never returns
+    rows.
+    """
+    try:
+        started = execute_command('core-api-post', {'uri': XQL_START_URI, 'body': json.dumps({
+            'request_data': {'query': AI_FLAGGED_QUERY,
+                             'timeframe': {'relativeTime': AI_VERDICT_LOOKBACK_MS}}})})
+        query_id = _xql_reply(started)
+        if not query_id or not isinstance(query_id, str):
+            return None, f'verdict check did not start: {str(started)[:200]}'
+        for _ in range(XQL_POLLS):
+            reply = _xql_reply(execute_command('core-api-post', {'uri': XQL_RESULTS_URI, 'body': json.dumps({
+                'request_data': {'query_id': query_id, 'pending_flag': True,
+                                 'limit': 10000, 'format': 'json'}})}))
+            if not isinstance(reply, dict):
+                return None, f'verdict check returned nothing readable: {str(reply)[:200]}'
+            if reply.get('status') == 'PENDING':
+                sleep(1)
+                continue
+            if reply.get('status') != 'SUCCESS':
+                return None, f'verdict check ended {reply.get("status")}'
+            results = reply.get('results') or {}
+            data = results.get('data') if isinstance(results, dict) else results
+            flagged = {}
+            for row in data or []:
+                if not isinstance(row, dict) or row.get('case_id') in (None, ''):
+                    continue
+                verdicts = row.get('verdicts')
+                if isinstance(verdicts, list):
+                    verdicts = ', '.join(sorted({str(v) for v in verdicts if v}))
+                flagged[str(row['case_id'])] = (
+                    f'AI verdict says a person must see this case ({verdicts or "response or analyst requested"})')
+            return flagged, ''
+        return None, f'verdict check did not finish in {XQL_POLLS}s'
+    except Exception as e:
+        return None, f'verdict check failed: {str(e)[:200]}'
 
 
 def _to_float(value):
@@ -323,6 +398,16 @@ def main():
         return_error(str(e))
     domain_scope_label = 'all' if match_all_domains else ','.join(sorted(allowed_domains))
 
+    # Read once per run. A live run that cannot read the verdicts closes
+    # nothing: closing is the one thing here that a person may have to undo.
+    ai_flagged, ai_check_error = ai_flagged_cases()
+    if ai_flagged is None:
+        if not dry_run:
+            return_error(f'Auto triage closed nothing: the NIST IR case verdicts could not be '
+                         f'read, so a case the AI flagged could be closed. {ai_check_error}')
+            return
+        ai_flagged = {}
+
     # creation_time from the API is epoch milliseconds (13-digit).
     cutoff_ms = int((time.time() - (window_hours * 3600)) * 1000)
 
@@ -493,6 +578,17 @@ def main():
                     })
                     continue
 
+                # Never close a case the NIST IR case analysis said a person has
+                # to see. Checked before the score, which cannot tell these apart.
+                ai_reason = ai_flagged.get(str(incident_id))
+                if ai_reason:
+                    skipped.append({
+                        'incident_id': incident_id,
+                        'aggregated_score': aggregated_score,
+                        'reason': ai_reason
+                    })
+                    continue
+
                 # Skip if the score is missing. RECORDED (was a silent continue):
                 # a silent drop here made 201 scanned / 0 passed / 0 skipped
                 # indistinguishable from "missing score field" vs "above
@@ -584,7 +680,10 @@ def main():
         'total_scanned': total_scanned,
         'batches_run': batches_run,
         'budget_hit': budget_hit,
-        'dataset_write_error': dataset_write_error
+        'dataset_write_error': dataset_write_error,
+        'kept_open_for_ai_verdict': len([s for s in skipped
+                                         if str(s.get('reason', '')).startswith('AI verdict')]),
+        'ai_verdict_check_error': ai_check_error
     }
     if dry_run:
         outputs['would_close_count'] = len(passed)
@@ -593,6 +692,10 @@ def main():
     budget_note = (' [runtime budget hit — partial run, next run resumes]'
                    if budget_hit else '')
     metrics_note = f'. WARNING: {dataset_write_error}' if dataset_write_error else ''
+    metrics_note += (f'. {outputs["kept_open_for_ai_verdict"]} kept open on an AI case verdict'
+                     if outputs['kept_open_for_ai_verdict'] else '')
+    if ai_check_error:
+        metrics_note += f'. WARNING: AI verdicts not checked - {ai_check_error}'
 
     if dry_run:
         readable = (

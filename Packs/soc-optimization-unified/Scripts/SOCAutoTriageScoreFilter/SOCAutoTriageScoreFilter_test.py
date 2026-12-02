@@ -30,9 +30,10 @@ class Results:
 class Fake:
     """getList for SOCFWTenantConfig, one get_incidents page, closes and dataset rows."""
 
-    def __init__(self, tenant_config=None, cases=()):
+    def __init__(self, tenant_config=None, cases=(), ai_flagged=(), xql_status="SUCCESS"):
         self.tenant_config = tenant_config
         self.cases = list(cases)
+        self.ai_flagged, self.xql_status = list(ai_flagged), xql_status
         self.closed, self.rows = [], []
 
     def raw(self, command, args):
@@ -49,6 +50,12 @@ class Fake:
             if args["uri"].endswith("get_incidents"):
                 page = self.cases[body["search_from"]:body["search_to"]]
                 return [{"response": {"reply": {"incidents": page}}}]
+            if args["uri"].endswith("start_xql_query"):
+                assert "case_analysis" in body["query"]
+                return [{"response": {"reply": "q1"}}]
+            if args["uri"].endswith("get_query_results"):
+                return [{"response": {"reply": {"status": self.xql_status,
+                                                "results": {"data": self.ai_flagged}}}}]
             self.closed.append(body["incident_id"])
             return [{"response": {"reply": True}}]
         if command == "socfw-post-to-dataset":
@@ -209,3 +216,38 @@ def test_unusable_tenant_value_closes_nothing():
     r, errors = run(f, score_threshold="40", window_hours="6")
     assert r is None and f.closed == []
     assert "SOCFWTenantConfig" in errors[0]
+
+
+# ── the NIST IR case verdict ────────────────────────────────────────────────
+
+FLAGGED = [{"case_id": "2", "flags": 1, "verdicts": ["suspicious"]}]
+
+
+def test_a_case_the_ai_flagged_is_never_closed_at_any_threshold():
+    f = Fake(tenant_config={"triage": {"score_threshold": 100}}, cases=CASES, ai_flagged=FLAGGED)
+    r, errors = run(f, score_threshold="40", window_hours="6")
+    assert not errors and f.closed == ["1", "3"]
+    reasons = {s["incident_id"]: s["reason"] for s in r.outputs["skipped_incidents"]}
+    assert reasons["2"].startswith("AI verdict") and "suspicious" in reasons["2"]
+    assert r.outputs["kept_open_for_ai_verdict"] == 1
+    assert "1 kept open on an AI case verdict" in r.readable_output
+
+
+def test_a_live_run_that_cannot_read_the_verdicts_closes_nothing():
+    f = Fake(tenant_config={"triage": {"score_threshold": 100}}, cases=CASES, xql_status="FAIL")
+    r, errors = run(f, score_threshold="40", window_hours="6")
+    assert r is None and f.closed == []
+    assert "closed nothing" in errors[0] and "FAIL" in errors[0]
+
+
+def test_a_dry_run_that_cannot_read_the_verdicts_still_reports_and_says_so():
+    f = Fake(tenant_config={"triage": {"score_threshold": 100}}, cases=CASES, xql_status="FAIL")
+    r, errors = run(f, score_threshold="40", window_hours="6", dry_run="true")
+    assert not errors and f.closed == [] and r.outputs["would_close_count"] == 3
+    assert "AI verdicts not checked" in r.readable_output
+
+
+def test_no_flagged_cases_leaves_triage_as_it_was():
+    f = Fake(cases=CASES)
+    run(f, score_threshold="40", window_hours="6")
+    assert f.closed == ["1"]
