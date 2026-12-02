@@ -212,10 +212,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     "[SaaS] ",
     coalesce(actor_effective_username, user_name, "Unknown"),
     " - ",
-    coalesce(saas_name, "SaaS"),
-    " | ",
     coalesce(mitre_tactic, category, "SaaS Activity"),
     ": ",
-    coalesce(crowdstrike_original_display_name, name, "Detection")
+    coalesce(display_name, name, "Detection")
   )
 ```

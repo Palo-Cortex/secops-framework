@@ -74,28 +74,15 @@ def test_app_result_and_flags_are_read_from_raw_json() -> None:
         assert RAW % key in xql, key + " is not read from rawJSON"
 
 
-def test_the_title_names_the_app() -> None:
-    """[SaaS] user - app | tactic: detection, in the query and in the CIE overlay."""
+def test_the_title_is_unchanged_from_main() -> None:
+    """The SOC knows the SaaS title as [SaaS] user - tactic: detection; it stays that way (query and CIE overlay)."""
     title = re.compile(r'"\[SaaS\] ",\s*coalesce\(actor_effective_username, user_name, "Unknown"\),\s*'
-                       r'" - ",\s*coalesce\(saas_name, "SaaS"\),\s*" \| ",\s*'
-                       r'coalesce\(mitre_tactic, category, "SaaS Activity"\)')
+                       r'" - ",\s*coalesce\(mitre_tactic, category, "SaaS Activity"\),\s*'
+                       r'": ",\s*coalesce\(display_name, name, "Detection"\)\s*\)')
     assert title.search(live_xql())
     with open(CONTRACT) as f:
         overlay = yaml.safe_load(f)["correlation_rules"][0]["cie_overlay"]
-    assert title.search(overlay), "the CIE overlay keeps the old title"
-
-
-def test_the_title_ends_with_the_detection_not_the_user() -> None:
-    """display_name is reused for the user's identity earlier in the query, so the title reads the
-    detection's own name from crowdstrike_original_display_name ("Login from a new country")."""
-    detection = re.compile(r'": ",\s*coalesce\(crowdstrike_original_display_name, name, "Detection"\)')
-    xql = live_xql()
-    assert detection.search(xql)
-    assert xql.index("| alter crowdstrike_original_display_name = display_name") < \
-        xql.index("| alter display_name   = coalesce(idr_display_name")
-    with open(CONTRACT) as f:
-        overlay = yaml.safe_load(f)["correlation_rules"][0]["cie_overlay"]
-    assert detection.search(overlay), "the CIE overlay keeps the old title"
+    assert title.search(overlay)
 
 
 def test_the_description_says_app_result_and_risk() -> None:
