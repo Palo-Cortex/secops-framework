@@ -162,6 +162,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 | Issue Field | Source | Bucket | Description |
 |---|---|---|---|
+| `socfwvendortags` | `socfw_vendor_tags` |  |  |
 | `mac` | `mac_address` |  |  |
 | `domain` | `agent_device_domain` |  |  |
 | `userid` | `user_principal` |  |  |
@@ -314,12 +315,26 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         mitre_technique        = technique,
         mitre_technique_id     = technique_id
 
+// Falcon Complete (CrowdStrike's managed service) works most detections itself and tags them
+// falcon_complete and FC-<verdict>; the tags arrive on the first event. Those it hands back to the
+// customer carry FC-Customer Action Required: High, and the tags go to Vendor Tags for starring.
+// Tags are read with replace, not contains: real time.
+| alter vendor_tag_list = arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\"", ""))
+| alter vendor_tags_json = coalesce(to_json_string(vendor_tag_list), "[]")
+// For the issue's Vendor Tags, so starring can match a tag such as FC-Customer Action Required.
+| alter socfw_vendor_tags = replace(replace(replace(replace(vendor_tags_json, "\",\"", ", "), "[\"", ""), "\"]", ""), "[]", "")
+| alter socfw_fc = if(replace(vendor_tags_json, "falcon_complete", "") != vendor_tags_json, "yes", "no")
+| alter socfw_fc_escalated = if(replace(vendor_tags_json, "FC-Customer Action Required", "") != vendor_tags_json, "yes", "no")
+
 // Low and Informational issues join no case and start no playbook. Raise to Medium the ones in an attack
-// chain (these tactics) or that CrowdStrike's own triage did not call benign; drop the other Informational.
-| alter socfw_promote = if(severity_name in ("Informational", "Low") and (cs_triage_outcome = null or cs_triage_outcome != "false_positive") and (tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") or cs_triage_outcome = "true_positive"), "yes", "no")
+// chain (these tactics) or that CrowdStrike's own triage calls true_positive, unless it calls them
+// false_positive or Falcon Complete is working them; drop the other Informational.
+| alter socfw_promote = if(socfw_fc = "no" and severity_name in ("Informational", "Low") and (cs_triage_outcome = null or cs_triage_outcome != "false_positive") and (tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") or cs_triage_outcome = "true_positive"), "yes", "no")
 | alter socfw_original_severity = severity_name
 | alter severity_name = if(socfw_promote = "yes", "Medium", severity_name)
 | alter severity_note = if(socfw_promote = "yes", concat(" | Original severity: ", socfw_original_severity, " (severity raised by SOCFW)"), "")
+| alter severity_name = if(socfw_fc_escalated = "yes", "High", if(socfw_fc = "yes" and severity_name in ("Medium", "High", "Critical"), "Low", severity_name))
+| alter fc_note = if(socfw_fc_escalated = "yes", concat(" | Falcon Complete escalation: customer action required (original severity: ", coalesce(socfw_original_severity, "none"), ")"), if(socfw_fc = "yes", concat(" | Handled by Falcon Complete (original severity: ", coalesce(socfw_original_severity, "none"), ")"), ""))
 | filter severity_name = null or severity_name != "Informational"
 
 | alter mitre_ids_str = if(
@@ -400,6 +415,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     " | Severity: ", coalesce(severity_name, "Unknown"),
     coalesce(file_activity_summary, ""),
     coalesce(severity_note, ""),
+    coalesce(fc_note, ""),
     coalesce(triage_summary, "")
   )
 
