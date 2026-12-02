@@ -61,9 +61,12 @@ def run_steps(execute=None, rendered=None):
                 failed.append(script)
             if is_error or not quiet:
                 entries.append(repost(entry))
-            if (rendered is not None and script == "SOCFWRenderAssessment" and not is_error
-                    and isinstance(entry.get("Contents"), str)):
-                rendered.append(entry["Contents"])
+            if rendered is not None and script == "SOCFWRenderAssessment" and not is_error:
+                # The render returns CommandResults(readable_output=...), so the
+                # markdown comes back in HumanReadable with no text in Contents.
+                text = entry.get("HumanReadable") or entry.get("Contents")
+                if isinstance(text, str) and text:
+                    rendered.append(text)
     return entries, failed
 
 

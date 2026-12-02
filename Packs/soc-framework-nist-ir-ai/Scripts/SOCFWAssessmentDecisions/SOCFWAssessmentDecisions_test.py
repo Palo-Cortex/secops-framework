@@ -172,3 +172,15 @@ def test_the_render_steps_markdown_is_kept_for_the_case_note():
     rendered = []
     m.run_steps(lambda s, a: [note(s + " text")], rendered)
     assert rendered == ["SOCFWRenderAssessment text"]
+
+
+def test_a_render_returned_as_command_results_is_kept_for_the_case_note() -> None:
+    """
+    Given the render step's entry as the tenant returns it: readable_output in HumanReadable, no text in Contents
+    When the steps run
+    Then the markdown is still kept for the case note (on deathstar it was lost and the note skipped)
+    """
+    rendered = []
+    entry = {"Type": 1, "ContentsFormat": "markdown", "Contents": None, "HumanReadable": "🔴 **ASSESSMENT** — MALICIOUS"}
+    m.run_steps(lambda s, a: [entry] if s == "SOCFWRenderAssessment" else [], rendered)
+    assert rendered == ["🔴 **ASSESSMENT** — MALICIOUS"]
