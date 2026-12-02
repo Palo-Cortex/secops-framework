@@ -123,6 +123,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 ```xql
 | filter product = "saas-security"
+| filter severity_name = null or lowercase(severity_name) != "informational"
 | alter vendor_name = "CrowdStrike", product_name = "Falcon SaaS"
 // --- compatibility shim: fields not guaranteed on every SaaS tenant ---
 // Referencing a column that is absent fails XQL validation, which is what
