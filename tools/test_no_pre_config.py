@@ -26,7 +26,7 @@ def test_the_preflight_refuses_pre_config_docs(tmp_path: Path) -> None:
     pack = tmp_path / "soc-example-vendor"
     pack.mkdir()
     (pack / "pack_metadata.json").write_text(json.dumps({"name": "soc-example-vendor", "currentVersion": "1.0.0"}))
-    url = "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-example-vendor-v1.0.0/soc-example-vendor.zip"
+    url = "https://example.com/soc-example-vendor-v1.0.0/soc-example-vendor.zip"
     (pack / "xsoar_config.json").write_text(json.dumps({
         "custom_packs": [{"id": "soc-example-vendor.zip", "url": url, "system": "yes"}],
         "pre_config_docs": [{"name": "x", "url": "https://example.com/PRE_CONFIG_README.md"}],
@@ -40,7 +40,7 @@ def test_the_preflight_passes_without_pre_config_docs(tmp_path: Path) -> None:
     pack = tmp_path / "soc-example-vendor"
     pack.mkdir()
     (pack / "pack_metadata.json").write_text(json.dumps({"name": "soc-example-vendor", "currentVersion": "1.0.0"}))
-    url = "https://github.com/Palo-Cortex/secops-framework/releases/download/soc-example-vendor-v1.0.0/soc-example-vendor.zip"
+    url = "https://example.com/soc-example-vendor-v1.0.0/soc-example-vendor.zip"
     (pack / "xsoar_config.json").write_text(json.dumps({
         "custom_packs": [{"id": "soc-example-vendor.zip", "url": url, "system": "yes"}],
     }))
