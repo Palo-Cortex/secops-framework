@@ -173,6 +173,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 | alter vendor_name = "CrowdStrike", product_name = "Falcon Identity Protection"
 
 | filter product = "idp"
+// Informational is most of what IDP sends (about 10,000 a day on a large tenant); XSIAM disables a rule at 5,000 hits in 24 hours.
+| filter severity_name = null or lowercase(severity_name) != "informational"
 
 // --- compatibility shim: fields not guaranteed on every IDP tenant ---
 // Referencing a column that is absent fails XQL validation, which is what
@@ -193,6 +195,10 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 | alter originalrawlog = to_json_string(rawJSON)
 
+// The detection name and CrowdStrike's own triage decide what is raised below.
+| alter cs_display_name = json_extract_scalar(originalrawlog, "$.display_name"),
+        cs_triage_outcome = json_extract_scalar(originalrawlog, "$.automated_triage.triage_outcome")
+
 | alter severity_int_raw = severity
 
 | alter
@@ -201,6 +207,13 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         mitre_tactic_id        = tactic_id,
         mitre_technique        = technique,
         mitre_technique_id     = technique_id
+
+// A Low issue joins no case and starts no playbook. Raise Low to Medium for these tactics.
+// Web-based brute force and credential scans are internet noise: they stay Low.
+| alter socfw_promote = if(severity_name = "Low" and tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") and (cs_display_name = null or cs_display_name not contains "(web-based)") and (cs_triage_outcome = null or cs_triage_outcome != "false_positive"), "yes", "no")
+| alter socfw_original_severity = severity_name
+| alter severity_name = if(socfw_promote = "yes", "Medium", severity_name)
+| alter severity_note = if(socfw_promote = "yes", concat(" | Original severity: ", socfw_original_severity, " (severity raised by SOCFW)"), "")
 
 | alter mitre_ids_str = if(
     technique_id != null and technique != null,
@@ -296,9 +309,9 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     "[Identity] ",
     coalesce(actor_effective_username, display_name, hostname, "Unknown"),
     " - ",
-    coalesce(tactic, "Detection"),
+    if(tactic = null or tactic = "", "Detection", tactic),
     ": ",
-    coalesce(technique, name)
+    if(technique = null or technique = "", name, technique)
   )
 
 | alter alert_description = concat(
@@ -306,7 +319,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     " | Host: ",  coalesce(hostname, "Unknown"),
     " | User: ",  coalesce(actor_effective_username, "Unknown"),
     " | Severity: ", coalesce(severity_name, "Unknown"),
-    " | ", idp_context
+    " | ", idp_context,
+    coalesce(severity_note, "")
   )
 
 | alter

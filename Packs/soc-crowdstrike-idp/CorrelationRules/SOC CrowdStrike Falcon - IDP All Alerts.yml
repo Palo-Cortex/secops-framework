@@ -2,7 +2,7 @@ rule_id: 0
 fromversion: 6.10.0
 action: ALERTS
 alert_category: User Defined
-alert_description: '$description | User: $actor_effective_username | Display Name: $display_name | Email: $idr_email | UPN: $idr_upn | Domain: $idr_domain_name | SAM: $idr_sam_account_name | SID: $idr_sid | On-Prem SID: $idr_on_prem_sid | NetBIOS: $idr_netbios'
+alert_description: '$alert_description | User: $actor_effective_username | Display Name: $display_name | Email: $idr_email | UPN: $idr_upn | Domain: $idr_domain_name | SAM: $idr_sam_account_name | SID: $idr_sid | On-Prem SID: $idr_on_prem_sid | NetBIOS: $idr_netbios'
 alert_domain: DOMAIN_SECURITY
 alert_fields:
   mac: mac_address
@@ -108,6 +108,8 @@ xql_query: |
 
   | filter product = "idp"
 
+  | filter severity_name = null or lowercase(severity_name) != "informational"
+
   | alter
           cs_target_account_object_sid = json_extract_scalar(to_json_string(rawJSON), "$.target_account_object_sid"),
           cs_idp_policy_rule_name = json_extract_scalar(to_json_string(rawJSON), "$.idp_policy_rule_name"),
@@ -123,6 +125,9 @@ xql_query: |
 
   | alter originalrawlog = to_json_string(rawJSON)
 
+  | alter cs_display_name = json_extract_scalar(originalrawlog, "$.display_name"),
+          cs_triage_outcome = json_extract_scalar(originalrawlog, "$.automated_triage.triage_outcome")
+
   | alter severity_int_raw = severity
 
   | alter
@@ -131,6 +136,11 @@ xql_query: |
           mitre_tactic_id        = tactic_id,
           mitre_technique        = technique,
           mitre_technique_id     = technique_id
+
+  | alter socfw_promote = if(severity_name = "Low" and tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") and (cs_display_name = null or cs_display_name not contains "(web-based)") and (cs_triage_outcome = null or cs_triage_outcome != "false_positive"), "yes", "no")
+  | alter socfw_original_severity = severity_name
+  | alter severity_name = if(socfw_promote = "yes", "Medium", severity_name)
+  | alter severity_note = if(socfw_promote = "yes", concat(" | Original severity: ", socfw_original_severity, " (severity raised by SOCFW)"), "")
 
   | alter mitre_ids_str = if(
       technique_id != null and technique != null,
@@ -223,9 +233,9 @@ xql_query: |
       "[Identity] ",
       coalesce(actor_effective_username, display_name, hostname, "Unknown"),
       " - ",
-      coalesce(tactic, "Detection"),
+      if(tactic = null or tactic = "", "Detection", tactic),
       ": ",
-      coalesce(technique, name)
+      if(technique = null or technique = "", name, technique)
     )
 
   | alter alert_description = concat(
@@ -233,7 +243,8 @@ xql_query: |
       " | Host: ",  coalesce(hostname, "Unknown"),
       " | User: ",  coalesce(actor_effective_username, "Unknown"),
       " | Severity: ", coalesce(severity_name, "Unknown"),
-      " | ", idp_context
+      " | ", idp_context,
+      coalesce(severity_note, "")
     )
 
   | alter
@@ -392,9 +403,9 @@ xql_query: |
       "[Identity] ",
       coalesce(actor_effective_username, display_name, hostname, "Unknown"),
       " - ",
-      coalesce(tactic, "Detection"),
+      if(tactic = null or tactic = "", "Detection", tactic),
       ": ",
-      coalesce(technique, name)
+      if(technique = null or technique = "", name, technique)
     )
   | alter originalalertname = alert_name
   */
