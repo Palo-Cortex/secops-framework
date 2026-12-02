@@ -323,7 +323,8 @@ def test_the_tags_reach_the_issue_tags_field() -> None:
     assert built == 'arraymap(json_extract_array(alert_tags_json, "$"), replace("@element", "\\"", ""))'
     xql = live_xql()
     assert 'arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\\"", ""))' in xql
-    for prefix in ("| alter cs_tag_list = ", "| alter cs_tags = ", "| alter alert_tags_json = ", "| alter alert_tags = "):
+    for prefix in ("| alter cs_tag_list = ", "| alter cs_tags = ",
+                   "| alter alert_tags_json = ", "| alter alert_tags = "):
         used = set(re.findall(r"\b([a-z_]+)\(", stage(prefix)))
         assert used <= {"if", "concat", "coalesce", "replace", "to_json_string", "json_extract_array", "arraymap"}, \
             (prefix, used)
