@@ -14,6 +14,7 @@ part analysts read, so it gets the line budget and everything else is kept tight
 """
 
 import json
+import re
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401,F403
@@ -464,8 +465,8 @@ def recent_ai_error():
 ANSWER_MARKER = '\nAnswer:\n'
 
 
-def ai_from_task_entry(case_id):
-    """The model's answer for this case, read from the aiTask's own entry.
+def task_entry_text(case_id: str) -> str:
+    """This case's aiTask entry: the rendered prompt, the answer marker, the answer. Empty if none.
 
     The aiTask writes its output to Analysis.AI, but inside this separatecontext
     sub-playbook demisto.context() only sees that key on the first forEach
@@ -482,14 +483,63 @@ def ai_from_task_entry(case_id):
                 f'case_id="{case_id}"' not in parent:
             continue
         text = item.get('contents')
-        if not isinstance(text, str) or ANSWER_MARKER not in text:
-            continue
-        answer = text.rsplit(ANSWER_MARKER, 1)[1]
-        start, end = answer.find('{'), answer.rfind('}')
-        if start < 0 or end < start:
-            return {}
-        return as_obj(answer[start:end + 1])
-    return {}
+        if isinstance(text, str) and ANSWER_MARKER in text:
+            return text
+    return ''
+
+
+def answer_from(text: str) -> dict:
+    """The JSON object after the answer marker, or {}."""
+    if ANSWER_MARKER not in (text or ''):
+        return {}
+    answer = text.rsplit(ANSWER_MARKER, 1)[1]
+    start, end = answer.find('{'), answer.rfind('}')
+    if start < 0 or end < start:
+        return {}
+    return as_obj(answer[start:end + 1])
+
+
+def ai_from_task_entry(case_id: str) -> dict:
+    """The model's answer for this case, read from the aiTask's own entry."""
+    return answer_from(task_entry_text(case_id))
+
+
+def evidence_block(text: str) -> str | None:
+    """The evidence block of the prompt the model received, or None if it has none."""
+    prompt = (text or '').rsplit(ANSWER_MARKER, 1)[0]
+    end = prompt.find('</evidence>')
+    start = prompt.rfind('<evidence>', 0, end) if end >= 0 else -1
+    return prompt[start:end] if start >= 0 else None
+
+
+CASE_ID_IN_PAYLOAD = re.compile(r'"case_id"\s*:\s*"?([^",}\s]+)')
+
+
+def evidence_problem(text: str, case_id: str) -> str:
+    """Why the prompt the model received cannot stand for this case, or ''.
+
+    The aiTask's inputs are read from shared CaseIter keys inside the forEach
+    loop, and on a production tenant they resolved to another iteration's case
+    or to nothing. The model answers either way - a fluent "no data"
+    inconclusive, or a full verdict on the other case - and the answer would be
+    written to this case, counted by the watermark and handed to the response
+    phases. So the prompt is checked against the case before its answer is used.
+
+    The collapsed case is a JSON object carrying its own case_id. No brace in
+    the evidence block means nothing reached the model; a case_id that is not
+    this one means another case's evidence did. A prompt with no evidence block,
+    or a payload without a case_id, is not judged, so a prompt laid out
+    differently never blocks a verdict.
+    """
+    block = evidence_block(text)
+    if block is None:
+        return ''
+    if '{' not in block:
+        return 'empty'
+    found = CASE_ID_IN_PAYLOAD.findall(block)
+    if found and str(case_id) not in found:
+        return f'case {found[0]}'
+    return ''
 
 
 def as_obj(value):
@@ -602,18 +652,26 @@ def main() -> None:
     # per element, which is what produced 118 entries for 16 cases.
     case_id = str(args.get('case_id') or 'unknown')
 
-    # The verdict comes from the aiTask's entry, not from a task argument and
-    # not from context. An array argument runs the task once per element, and a
-    # Stringify transformer does not collapse that; Analysis.AI in context is
-    # readable on the first forEach iteration only. See ai_from_task_entry.
-    ai = as_obj(args.get('ai_output')) or ai_from_task_entry(case_id) or \
-        as_obj(demisto.get(demisto.context(), 'Analysis.AI'))
+    # The verdict comes from this case's own aiTask entry and nowhere else. The
+    # task argument and Analysis.AI in context are shared across forEach
+    # iterations: when this case's call failed they still held an earlier
+    # case's answer, and on a production tenant one answer was written to three
+    # cases in a row. No entry for this case means no verdict for this case.
+    entry_text = task_entry_text(case_id)
+    ai = answer_from(entry_text)
 
     # Arrives comma-joined because an array argument would run this task
     # once per sibling.
     siblings = [x.strip() for x in str(args.get('siblings') or '').split(',')
                 if x.strip()]
     ai_error = ai_error_text(args.get('ai_error'))
+    # An answer to a prompt that did not carry this case is not a verdict on
+    # it, however well formed.
+    wrong_evidence = evidence_problem(entry_text, case_id)
+    if wrong_evidence:
+        ai = {}
+        ai_error = ('the prompt carried no case evidence' if wrong_evidence == 'empty'
+                    else f'the prompt carried the evidence of {wrong_evidence}, not this case')
     case = {
         'ID': case_id,
         'Siblings': siblings,
@@ -651,7 +709,8 @@ def main() -> None:
         ai_error = recent_ai_error()
 
     headline = (f"{verdict.upper()}   {conf} {confidence or 'unknown'}"
-                if story else "NO VERDICT — model returned nothing")
+                if story else "NO VERDICT — the prompt did not carry this case"
+                if wrong_evidence else "NO VERDICT — model returned nothing")
     lines = [
         f"{mark} **CASE {case_id}** — {headline}",
         "",
@@ -715,7 +774,10 @@ def main() -> None:
 
     if verdict == 'inconclusive' and not story:
         lines.append("")
-        if ai_error:
+        if wrong_evidence:
+            lines.append("  \u26ab The AI task's inputs did not resolve to this case: "
+                         f"{ai_error}. The answer was discarded.")
+        elif ai_error:
             lines.append("  \u26ab The model call failed. This is not an empty payload — "
                          "the prompt never ran.")
             lines.append(f"     {ai_error}")
@@ -770,7 +832,9 @@ def main() -> None:
         'sibling_count': len(siblings),
         'sibling_review': 'suggested' if siblings else None,
         'story_steps': len(story),
-        'reasoning_status': ('promoted' if story
+        'reasoning_status': ('empty_evidence' if wrong_evidence == 'empty'
+                             else 'wrong_case_evidence' if wrong_evidence
+                             else 'promoted' if story
                              else 'call_failed' if ai_error else 'no_output'),
         'ai_error': ai_error or None,
     }
