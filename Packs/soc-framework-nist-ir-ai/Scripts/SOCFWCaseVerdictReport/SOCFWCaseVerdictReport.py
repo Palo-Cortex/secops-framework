@@ -448,13 +448,22 @@ def read_run_entries(limit=300):
         return []
 
 
-def recent_ai_error():
-    """The model-call failure from this run's own error entries, if any.
+def recent_ai_error(case_id: str) -> str:
+    """The model-call failure from this case's own aiTask entries, if any.
 
     A binding that resolves to nothing looks exactly like a model that returned
     nothing - the precise ambiguity this is supposed to remove.
+
+    Only this case's aiTask entries are read. The JOB War Room also holds the
+    reports written for earlier cases in the run, and each one quotes its own
+    model error, so reading every entry handed an earlier case's failure to a
+    case that simply returned nothing.
     """
     for item in reversed(read_run_entries()):
+        parent = str(item.get('parentContent') or '')
+        if not parent.startswith('!SOCFWCaseAnalysis ') or \
+                f'case_id="{case_id}"' not in parent:
+            continue
         found = ai_error_text(item.get('contents'))
         if found:
             return found
@@ -706,7 +715,7 @@ def main() -> None:
 
     # Binding first, self-read as the fallback. Either way the entry states why.
     if not story and not ai_error:
-        ai_error = recent_ai_error()
+        ai_error = recent_ai_error(case_id)
 
     headline = (f"{verdict.upper()}   {conf} {confidence or 'unknown'}"
                 if story else "NO VERDICT — the prompt did not carry this case"

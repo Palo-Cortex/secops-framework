@@ -544,3 +544,55 @@ def test_a_stale_answer_in_context_or_the_argument_is_never_used(t, monkeypatch)
     row = [b for c, u, b in t.calls if c == "socfw-post-to-dataset"][-1]
     assert row["reasoning_status"] == "call_failed" and row["verdict"] == "inconclusive"
     assert not t.sent(EXEC, "SOCFWCaseContractWrite")
+
+
+# ── what reaches the script, and whose error it reports ─────────────────────
+
+def test_every_argument_the_script_reads_is_declared() -> None:
+    """
+    The platform drops a task argument the script's yml does not declare, so an
+    undeclared argument always reads as empty however the playbook binds it.
+    """
+    import re
+    import yaml
+    with open(os.path.join(HERE, "SOCFWCaseVerdictReport.py")) as f:
+        code = f.read()
+    read = set(re.findall(r"args\.get\('(\w+)'", code))
+    with open(os.path.join(HERE, "SOCFWCaseVerdictReport.yml")) as f:
+        declared = {a["name"] for a in yaml.safe_load(f)["args"]}
+    assert read - declared == set()
+
+
+LLM_ERROR = "failed to execute LLM: empty response from model"
+EARLIER_REPORT = {"parentContent": '!SOCFWCaseVerdictReport case_id="41"',
+                  "contents": "⚪ **CASE 41** — NO VERDICT — model returned nothing\n"
+                              "  ⚫ The model call failed. This is not an empty payload — the prompt never ran.\n"
+                              f"     {LLM_ERROR}"}
+
+
+def test_an_earlier_cases_report_is_not_read_as_this_cases_error(t):
+    """
+    Given the JOB War Room holds the report written for case 41, which quotes its model error
+    When case 42's report looks for a model error of its own
+    Then it finds none: the quoted text belongs to case 41
+    """
+    t.entries = [EARLIER_REPORT]
+    assert vr.recent_ai_error("42") == ""
+
+
+def test_this_cases_own_ai_task_error_is_read(t):  # noqa: ANN001
+    """This case's own aiTask error entry is still found behind an earlier case's report."""
+    t.entries = [EARLIER_REPORT, {"type": 4, "parentContent": '!SOCFWCaseAnalysis case_id="42"', "contents": LLM_ERROR}]
+    assert vr.recent_ai_error("42") == LLM_ERROR
+
+
+def test_a_case_with_no_answer_after_an_earlier_failure_reads_as_no_output(t, monkeypatch):
+    """
+    Given case 41 failed earlier in the run and case 42 returned nothing without an error
+    When case 42 is reported
+    Then its row says no_output with no ai_error, not case 41's call_failed
+    """
+    t.entries = [EARLIER_REPORT]
+    row, _ = run_main(t, monkeypatch)
+    assert row["reasoning_status"] == "no_output"
+    assert row["ai_error"] is None
