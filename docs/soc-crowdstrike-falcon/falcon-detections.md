@@ -162,6 +162,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 | Issue Field | Source | Bucket | Description |
 |---|---|---|---|
+| `tags` | `alert_tags` |  |  |
 | `mac` | `mac_address` |  |  |
 | `domain` | `agent_device_domain` |  |  |
 | `userid` | `user_principal` |  |  |
@@ -317,7 +318,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 // Falcon Complete (CrowdStrike's managed service) works most detections itself and tags them
 // falcon_complete and FC-<verdict>; the tags arrive on the first event. Those it hands back to the
 // customer carry FC-Customer Action Required. Tags are read with replace, not contains: real time.
-| alter cs_tags = coalesce(to_json_string(json_extract_array(originalrawlog, "$.tags")), "[]")
+| alter cs_tag_list = arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\"", ""))
+| alter cs_tags = coalesce(to_json_string(cs_tag_list), "[]")
 | alter socfw_fc = if(replace(cs_tags, "falcon_complete", "") != cs_tags, "yes", "no")
 | alter socfw_fc_escalated = if(replace(cs_tags, "FC-Customer Action Required", "") != cs_tags, "yes", "no")
 
@@ -399,6 +401,10 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     ": ",
     coalesce(technique, name)
   )
+// The issue's Tags: the platform's DS:/DOM: tags first (SOCFWClassifyProduct routes on DS:), then
+// CrowdStrike's own, so starring can match a tag such as FC-Customer Action Required.
+| alter alert_tags_json = concat("[\"DS:CrowdStrike/Falcon_Event\",\"DOM:Security\"", if(cs_tags = "[]", "", concat(",", replace(replace(cs_tags, "[", ""), "]", ""))), "]")
+| alter alert_tags = arraymap(json_extract_array(alert_tags_json, "$"), replace("@element", "\"", ""))
 | alter alert_name = if(socfw_fc_escalated = "yes", replace(alert_name, "[Endpoint] ", "[Endpoint] Falcon Complete Escalation - "), alert_name)
 
 // CrowdStrike triages some detections itself; its outcome is evidence for the analyst.

@@ -5,6 +5,7 @@ alert_category: User Defined
 alert_description: '$alert_description | User: $actor_effective_username | Display Name: $display_name | Email: $idr_email | UPN: $idr_upn | Domain: $idr_domain_name | SAM: $idr_sam_account_name | SID: $idr_sid | On-Prem SID: $idr_on_prem_sid | NetBIOS: $idr_netbios'
 alert_domain: DOMAIN_SECURITY
 alert_fields:
+  tags: alert_tags
   mac: mac_address
   domain: agent_device_domain
   userid: user_principal
@@ -183,7 +184,8 @@ xql_query: |
           mitre_technique        = technique,
           mitre_technique_id     = technique_id
 
-  | alter cs_tags = coalesce(to_json_string(json_extract_array(originalrawlog, "$.tags")), "[]")
+  | alter cs_tag_list = arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\"", ""))
+  | alter cs_tags = coalesce(to_json_string(cs_tag_list), "[]")
   | alter socfw_fc = if(replace(cs_tags, "falcon_complete", "") != cs_tags, "yes", "no")
   | alter socfw_fc_escalated = if(replace(cs_tags, "FC-Customer Action Required", "") != cs_tags, "yes", "no")
 
@@ -260,6 +262,9 @@ xql_query: |
       ": ",
       coalesce(technique, name)
     )
+
+  | alter alert_tags_json = concat("[\"DS:CrowdStrike/Falcon_Event\",\"DOM:Security\"", if(cs_tags = "[]", "", concat(",", replace(replace(cs_tags, "[", ""), "]", ""))), "]")
+  | alter alert_tags = arraymap(json_extract_array(alert_tags_json, "$"), replace("@element", "\"", ""))
   | alter alert_name = if(socfw_fc_escalated = "yes", replace(alert_name, "[Endpoint] ", "[Endpoint] Falcon Complete Escalation - "), alert_name)
 
   | alter triage_summary = if(cs_triage_outcome != null, concat(" | CrowdStrike triage: ", cs_triage_outcome, " (", coalesce(cs_triage_recommendation, "no recommendation"), ")"), "")
