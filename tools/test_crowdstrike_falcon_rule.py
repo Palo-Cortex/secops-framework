@@ -262,8 +262,9 @@ def test_a_detection_falcon_complete_is_handling_stays_out_of_cases() -> None:
 def test_without_falcon_complete_tags_nothing_changes() -> None:
     """Customers without Falcon Complete (no tags, or their own console tags) get the rule as before."""
     for tags in ("[]", '["ignored","true_positive","ACN L2 Queue"]'):
-        assert run({"severity_name": "Low", "tactic": "Execution", "vendor_tags_json": tags})["severity_name"] == "Medium"
-        assert run({"severity_name": "High", "tactic": "Persistence", "vendor_tags_json": tags})["severity_name"] == "High"
+        low = run({"severity_name": "Low", "tactic": "Execution", "vendor_tags_json": tags})
+        high = run({"severity_name": "High", "tactic": "Persistence", "vendor_tags_json": tags})
+        assert low["severity_name"] == "Medium" and high["severity_name"] == "High"
         assert run({"severity_name": "Low", "tactic": "Persistence", "vendor_tags_json": tags})["fc_note"] == ""
 
 
