@@ -5,7 +5,7 @@ alert_category: User Defined
 alert_description: '$alert_description | User: $actor_effective_username | Display Name: $display_name | Email: $idr_email | UPN: $idr_upn | Domain: $idr_domain_name | SAM: $idr_sam_account_name | SID: $idr_sid | On-Prem SID: $idr_on_prem_sid | NetBIOS: $idr_netbios'
 alert_domain: DOMAIN_SECURITY
 alert_fields:
-  alerttags: cs_tag_text
+  socfwvendortags: cs_tag_text
   mac: mac_address
   domain: agent_device_domain
   userid: user_principal
@@ -264,7 +264,6 @@ xql_query: |
       ": ",
       coalesce(technique, name)
     )
-  | alter alert_name = if(socfw_fc_escalated = "yes", replace(alert_name, "[Endpoint] ", "[Endpoint] Falcon Complete Escalation - "), alert_name)
 
   | alter triage_summary = if(cs_triage_outcome != null, concat(" | CrowdStrike triage: ", cs_triage_outcome, " (", coalesce(cs_triage_recommendation, "no recommendation"), ")"), "")
 

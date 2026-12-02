@@ -242,14 +242,11 @@ def test_a_falcon_complete_escalation_becomes_high() -> None:
         assert out["fc_note"].startswith(" | Falcon Complete escalation: customer action required"), severity
 
 
-def test_a_falcon_complete_escalation_is_named_for_starring() -> None:
-    """Starring matches 'Falcon Complete Escalation' in the issue name."""
-    expr = stage("| alter alert_name = if(socfw_fc_escalated")
-    name = "[Endpoint] gunter - Execution: PowerShell"
-    row = {"alert_name": name, "socfw_fc_escalated": "yes"}
-    assert evaluate("if(socfw_fc_escalated" + expr, row) == \
-        "[Endpoint] Falcon Complete Escalation - gunter - Execution: PowerShell"
-    assert evaluate("if(socfw_fc_escalated" + expr, {**row, "socfw_fc_escalated": "no"}) == name
+def test_a_falcon_complete_escalation_keeps_the_rules_name() -> None:
+    """The issue name is not changed for an escalation: starring matches Vendor Tags instead."""
+    xql = live_xql()
+    assert "Falcon Complete Escalation" not in xql
+    assert not [line for line in xql.splitlines() if line.strip().startswith("| alter alert_name = if(")]
 
 
 def test_a_detection_falcon_complete_is_handling_stays_out_of_cases() -> None:
@@ -283,8 +280,7 @@ def test_falcon_complete_is_read_from_raw_json_before_the_promotion() -> None:
 def test_falcon_complete_stages_use_only_real_time_functions() -> None:
     """The rule runs in real time: no contains, only functions it already runs."""
     for prefix in ("| alter cs_tags = ", "| alter socfw_fc = ", "| alter socfw_fc_escalated = ",
-                   "| alter severity_name = if(socfw_fc_escalated", "| alter fc_note = ",
-                   "| alter alert_name = if(socfw_fc_escalated"):
+                   "| alter severity_name = if(socfw_fc_escalated", "| alter fc_note = "):
         text = stage(prefix)
         used = set(re.findall(r"\b([a-z_]+)\(", text))
         assert used <= {"if", "concat", "coalesce", "replace", "to_json_string", "json_extract_array"}, (prefix, used)
@@ -292,32 +288,34 @@ def test_falcon_complete_stages_use_only_real_time_functions() -> None:
 
 
 
-# The issue's Alert tags (cliName alerttags, a text field on every marketplace) carry CrowdStrike's own
-# tags, so a starring configuration can match "FC-Customer Action Required" itself. The Tags field
-# (cliName tags) is XSOAR-only: a correlation rule's value never reaches an XSIAM issue.
 
-def alert_tags_text(cs_tags: str) -> str:
-    """The issue's Alert tags for a detection whose CrowdStrike tags are cs_tags (a JSON array string)."""
+# The SOC Framework's Vendor Tags field (cliName socfwvendortags, shipped in soc-optimization-unified)
+# carries CrowdStrike's own tags as text, so a starring configuration can match
+# "FC-Customer Action Required". The platform's Tags field is XSOAR-only and Alert tags (alerttags)
+# never reached an XSIAM issue in a deathstar replay.
+
+def vendor_tags_text(cs_tags: str) -> str:
+    """The issue's Vendor Tags for a detection whose CrowdStrike tags are cs_tags (a JSON array string)."""
     return evaluate(stage("| alter cs_tag_text = "), {"cs_tags": cs_tags})
 
 
-def test_alert_tags_carry_crowdstrikes_tags_as_text() -> None:
+def test_vendor_tags_carry_crowdstrikes_tags_as_text() -> None:
     """Every CrowdStrike tag, as sent, comma-separated."""
-    assert alert_tags_text('["falcon_complete","FC-Customer Action Required","FC-Threat-Sensor Tamper"]') == \
+    assert vendor_tags_text('["falcon_complete","FC-Customer Action Required","FC-Threat-Sensor Tamper"]') == \
         "falcon_complete, FC-Customer Action Required, FC-Threat-Sensor Tamper"
-    assert alert_tags_text('["ignored"]') == "ignored"
+    assert vendor_tags_text('["ignored"]') == "ignored"
 
 
-def test_a_detection_without_tags_has_empty_alert_tags() -> None:
+def test_a_detection_without_tags_has_empty_vendor_tags() -> None:
     """No CrowdStrike tags: nothing written."""
-    assert alert_tags_text("[]") == ""
+    assert vendor_tags_text("[]") == ""
 
 
-def test_alert_tags_not_tags_is_the_field_written() -> None:
-    """alerttags is mapped; tags (XSOAR-only, and the platform's DS: routing tag) is left alone."""
+def test_vendor_tags_is_the_field_written() -> None:
+    """socfwvendortags is mapped; neither tags nor alerttags, which never reach an XSIAM issue."""
     fields = rule()["alert_fields"]
-    assert fields.get("alerttags") == "cs_tag_text"
-    assert "tags" not in fields
+    assert fields.get("socfwvendortags") == "cs_tag_text"
+    assert "tags" not in fields and "alerttags" not in fields
     xql = live_xql()
     assert 'arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\\"", ""))' in xql
     for prefix in ("| alter cs_tag_list = ", "| alter cs_tags = ", "| alter cs_tag_text = "):

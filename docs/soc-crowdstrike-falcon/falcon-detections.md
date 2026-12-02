@@ -162,7 +162,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 | Issue Field | Source | Bucket | Description |
 |---|---|---|---|
-| `alerttags` | `cs_tag_text` |  |  |
+| `socfwvendortags` | `cs_tag_text` |  |  |
 | `mac` | `mac_address` |  |  |
 | `domain` | `agent_device_domain` |  |  |
 | `userid` | `user_principal` |  |  |
@@ -317,10 +317,11 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 // Falcon Complete (CrowdStrike's managed service) works most detections itself and tags them
 // falcon_complete and FC-<verdict>; the tags arrive on the first event. Those it hands back to the
-// customer carry FC-Customer Action Required. Tags are read with replace, not contains: real time.
+// customer carry FC-Customer Action Required: High, and the tags go to Vendor Tags for starring.
+// Tags are read with replace, not contains: real time.
 | alter cs_tag_list = arraymap(json_extract_array(originalrawlog, "$.tags"), replace("@element", "\"", ""))
 | alter cs_tags = coalesce(to_json_string(cs_tag_list), "[]")
-// For the issue's Alert tags, so starring can match a tag such as FC-Customer Action Required.
+// For the issue's Vendor Tags, so starring can match a tag such as FC-Customer Action Required.
 | alter cs_tag_text = replace(replace(replace(replace(cs_tags, "\",\"", ", "), "[\"", ""), "\"]", ""), "[]", "")
 | alter socfw_fc = if(replace(cs_tags, "falcon_complete", "") != cs_tags, "yes", "no")
 | alter socfw_fc_escalated = if(replace(cs_tags, "FC-Customer Action Required", "") != cs_tags, "yes", "no")
@@ -403,7 +404,6 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     ": ",
     coalesce(technique, name)
   )
-| alter alert_name = if(socfw_fc_escalated = "yes", replace(alert_name, "[Endpoint] ", "[Endpoint] Falcon Complete Escalation - "), alert_name)
 
 // CrowdStrike triages some detections itself; its outcome is evidence for the analyst.
 | alter triage_summary = if(cs_triage_outcome != null, concat(" | CrowdStrike triage: ", cs_triage_outcome, " (", coalesce(cs_triage_recommendation, "no recommendation"), ")"), "")
