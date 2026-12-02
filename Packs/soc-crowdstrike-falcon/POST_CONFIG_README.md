@@ -91,6 +91,23 @@ Alerts now arrive on the schedule, up to 10 minutes after ingestion, instead of 
 
 ---
 
+## Step 6 — *(Falcon Complete customers)* Star the escalations
+
+With CrowdStrike Falcon Complete, CrowdStrike's own team works most detections and tags them
+`falcon_complete`. The rule keeps those out of cases (Low, never raised to Medium). A detection
+Falcon Complete hands back carries `FC-Customer Action Required`: the rule raises it to High and
+names it `[Endpoint] Falcon Complete Escalation - …`. Star those, the same way as Unit 42
+Managed Service issues:
+
+1. **Cases & Issues → Case Configuration → Starred Issues** → **Add Starring Configuration**.
+2. Configuration name **Falcon Complete escalations**; match **Name contains Falcon Complete Escalation**.
+3. **Create**.
+
+Customers without Falcon Complete need nothing here: detections without those tags are
+handled as before.
+
+---
+
 ## What is *not* required
 
 | Old requirement | Status | Reason |
