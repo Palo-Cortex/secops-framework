@@ -192,3 +192,77 @@ def test_detection_name_and_triage_are_read_from_raw_json() -> None:
     for key in ("$.display_name", "$.automated_triage.triage_outcome"):
         read = 'json_extract_scalar(originalrawlog, "%s")' % key
         assert read in xql and xql.index(read) < xql.index("| alter socfw_promote"), key
+
+
+# --- Identity fields only -------------------------------------------------------
+#
+# The rule was copied from the endpoint rule and still read process, file and
+# device fields. Identity Protection detections never carry them (none of them
+# in 312,770 IDP detections over 30 days on a production tenant), and on a
+# tenant with IDP and no endpoint data those columns don't exist, so reading
+# them can fail the pack install. What IDP does send, the rule now reads from
+# rawJSON: the SSO app, Okta and Azure IDs, account OU and domain, location,
+# IP reputation and CrowdStrike's own triage.
+
+ENDPOINT_ONLY = ["device->", "parent_details", "grandparent_details", "cmdline", "sha256", "md5", "filename",
+                 "filepath", "pattern_disposition", "template_instance_id", "files_written", "process_start_time",
+                 "local_process_id", "mac_address", "ioc_value", "network_accesses", "cgo_", "device_ou"]
+
+RAW = 'json_extract_scalar(originalrawlog, "$.%s")'
+
+
+def contract_rule() -> dict:
+    """Return the IDP correlation rule in the contract."""
+    with open(CONTRACT) as f:
+        return yaml.safe_load(f)["correlation_rules"][0]
+
+
+def test_reads_no_endpoint_field() -> None:
+    """No process, file or device field is read; IDP detections never carry them."""
+    xql = live_xql()
+    for field in ENDPOINT_ONLY:
+        assert not re.search(r"\b" + re.escape(field), xql), field + " is still read"
+
+
+def test_maps_no_endpoint_field_to_the_issue() -> None:
+    """No issue field is fed from a process, file or device field."""
+    for f in contract_rule()["alert_fields"]:
+        for field in ENDPOINT_ONLY:
+            assert not f["source"].startswith(field.rstrip("->")), f["issue_field"] + " <- " + f["source"]
+        assert f["issue_field"] not in ("filehash", "processmd5", "initiatorcmd", "action_file_sha256",
+                                         "actor_process_image_name", "causality_actor_process_image_name")
+
+
+def test_grouping_fields_stay() -> None:
+    """The user, host and causality fields cases group on are still mapped."""
+    mapped = {f["issue_field"]: f["source"] for f in contract_rule()["alert_fields"]}
+    assert mapped["actor_effective_username"] == "actor_effective_username"
+    assert mapped["causality_actor_causality_id"] == "causality_id"
+    assert mapped["hostname"] == "agent_hostname"
+
+
+def test_sso_and_account_fields_are_read_from_raw_json() -> None:
+    """The identity context IDP sends is read from rawJSON."""
+    xql = live_xql()
+    for key in ("source_account_okta_id", "source_account_azure_id", "okta_application_id",
+                "azure_application_id", "source_account_ou", "source_account_domain",
+                "source_endpoint_ip_reputation", "location_country_code",
+                "automated_triage.triage_outcome", "automated_triage.triage_recommendation"):
+        assert RAW % key in xql, key + " is not read from rawJSON"
+
+
+def test_the_domain_is_the_accounts_domain() -> None:
+    """The domain is the source account's (99% on IDP), not the endpoint logon domain."""
+    xql = live_xql()
+    assert re.search(r"\bdomain\s*=\s*cs_source_account_domain\b", xql)
+    assert "logon_domain" not in xql
+
+
+def test_the_description_carries_the_identity_context() -> None:
+    """idp_context names the accounts, OU, location, IP reputation and CrowdStrike's triage."""
+    xql = live_xql()
+    start = xql.index("| alter idp_context = concat(")
+    context = xql[start:xql.index("| alter alert_name", start)]
+    for label in ('" | Okta: "', '" | Azure: "', '" | OU: "', '" | Location: "', '" | IP reputation: "',
+                  '" | CrowdStrike triage: "'):
+        assert label in context, label
