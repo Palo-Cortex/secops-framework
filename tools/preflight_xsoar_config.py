@@ -14,9 +14,10 @@ Checks:
                              pre-merge).  Version is sourced from pack_metadata.json,
                              not from the id field.  Dependency pack entries are
                              matched by pack name prefix in the url.
-  3. pre_config_docs[*].url  — HTTP check (file must exist on main).
-                                Skipped for new packs — doc files cannot exist on
-                                main until the PR introducing the pack merges.
+  3. pre_config_docs         — Not allowed. Packs have no pre-install docs; install
+                                steps go in POST_CONFIG_README.md (post_config_docs).
+                                A stub of this once linked six packs to a page that
+                                never existed and broke installs.
   4. post_config_docs[*].url — HTTP check (file must exist on main).
                                 Skipped for new packs — same reason as above.
 
@@ -320,36 +321,25 @@ def validate_pack(pack_dir: Path, no_http: bool = False) -> List[str]:
             if not ok:
                 errors.append(msg)
 
-    # ── 3. pre_config_docs URLs — HTTP check ─────────────────────────────────
-    pre_docs = cfg.get("pre_config_docs", [])
+    # ── 3. pre_config_docs — not allowed ─────────────────────────────────────
+    if "pre_config_docs" in cfg:
+        msg = ("  ✗  pre_config_docs: packs have no pre-install docs. Remove the entry; put install "
+               "steps in POST_CONFIG_README.md (post_config_docs).")
+        print(msg)
+        errors.append(msg)
     post_docs = cfg.get("post_config_docs", [])
 
     # New packs: doc files cannot exist on main until this PR merges.
     # Skip HTTP checks entirely — format is validated by the URL structure above.
-    if (pre_docs or post_docs) and not no_http:
+    if post_docs and not no_http:
         if is_new_pack(pack_dir):
             print(
                 "  ⚠  New pack detected (not present in HEAD~1) — "
                 "skipping doc URL HTTP checks.\n"
-                "     pre_config_docs / post_config_docs files cannot exist on "
+                "     post_config_docs files cannot exist on "
                 "main until this PR merges."
             )
             return errors
-
-    if pre_docs:
-        if no_http:
-            print("  Skipping pre_config_docs URL checks (--no-http).")
-        else:
-            print("  Checking pre_config_docs URLs...")
-    if not no_http:
-        for entry in pre_docs:
-            url = entry.get("url", "")
-            if not url:
-                continue
-            ok, msg, bypassed = check_url(url, f"pre_doc [{entry.get('name', '?')}]", skipped_urls)
-            print(msg)
-            if not ok:
-                errors.append(msg)
 
     # ── 4. post_config_docs URLs — HTTP check ────────────────────────────────
     post_docs = cfg.get("post_config_docs", [])

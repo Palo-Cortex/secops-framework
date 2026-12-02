@@ -149,7 +149,7 @@ def build_correct_doc_base(pack_id: str) -> str:
 
 def fix_doc_urls(config_path: Path, pack_id: str) -> None:
     """
-    Fix URLs in pre_config_docs and post_config_docs so they point at the
+    Fix URLs in post_config_docs so they point at the
     correct pack directory in the current repo.
 
     Any URL that doesn't already start with the correct base is replaced.
@@ -162,7 +162,7 @@ def fix_doc_urls(config_path: Path, pack_id: str) -> None:
     correct_base = build_correct_doc_base(pack_id)
     changed = False
 
-    for section in ("pre_config_docs", "post_config_docs"):
+    for section in ("post_config_docs",):
         docs = cfg.get(section)
         if not isinstance(docs, list):
             continue
