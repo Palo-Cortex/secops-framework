@@ -125,6 +125,9 @@ xql_query: |
 
   | alter originalrawlog = to_json_string(rawJSON)
 
+  | alter cs_display_name = json_extract_scalar(originalrawlog, "$.display_name"),
+          cs_triage_outcome = json_extract_scalar(originalrawlog, "$.automated_triage.triage_outcome")
+
   | alter severity_int_raw = severity
 
   | alter
@@ -134,7 +137,7 @@ xql_query: |
           mitre_technique        = technique,
           mitre_technique_id     = technique_id
 
-  | alter socfw_promote = if(severity_name = "Low" and tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery"), "yes", "no")
+  | alter socfw_promote = if(severity_name = "Low" and tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") and (cs_display_name = null or cs_display_name not contains "(web-based)") and (cs_triage_outcome = null or cs_triage_outcome != "false_positive"), "yes", "no")
   | alter socfw_original_severity = severity_name
   | alter severity_name = if(socfw_promote = "yes", "Medium", severity_name)
   | alter severity_note = if(socfw_promote = "yes", concat(" | Original severity: ", socfw_original_severity, " (severity raised by SOCFW)"), "")

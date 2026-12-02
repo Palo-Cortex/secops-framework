@@ -195,6 +195,10 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 | alter originalrawlog = to_json_string(rawJSON)
 
+// The detection name and CrowdStrike's own triage decide what is raised below.
+| alter cs_display_name = json_extract_scalar(originalrawlog, "$.display_name"),
+        cs_triage_outcome = json_extract_scalar(originalrawlog, "$.automated_triage.triage_outcome")
+
 | alter severity_int_raw = severity
 
 | alter
@@ -205,7 +209,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         mitre_technique_id     = technique_id
 
 // A Low issue joins no case and starts no playbook. Raise Low to Medium for these tactics.
-| alter socfw_promote = if(severity_name = "Low" and tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery"), "yes", "no")
+// Web-based brute force and credential scans are internet noise: they stay Low.
+| alter socfw_promote = if(severity_name = "Low" and tactic in ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery") and (cs_display_name = null or cs_display_name not contains "(web-based)") and (cs_triage_outcome = null or cs_triage_outcome != "false_positive"), "yes", "no")
 | alter socfw_original_severity = severity_name
 | alter severity_name = if(socfw_promote = "yes", "Medium", severity_name)
 | alter severity_note = if(socfw_promote = "yes", concat(" | Original severity: ", socfw_original_severity, " (severity raised by SOCFW)"), "")

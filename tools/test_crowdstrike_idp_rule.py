@@ -75,8 +75,9 @@ def _concat(*parts: object) -> str:
 
 
 def evaluate(expr: str, row: dict) -> object:
-    """Evaluate a simple XQL expression (if, concat, in, and, or, =, !=, null) on row."""
-    py = re.sub(r"(?<![!<>=])=(?!=)", "==", expr)
+    """Evaluate a simple XQL expression (if, concat, in, not contains, and, or, =, !=, null) on row."""
+    py = re.sub(r'(\w+) not contains ("[^"]*")', r"(\2 not in \1)", expr)
+    py = re.sub(r"(?<![!<>=])=(?!=)", "==", py)
     py = re.sub(r"\bnull\b", "None", py)
     for fn in ("if", "concat"):
         py = re.sub(r"\b%s\(" % fn, "_%s(" % fn, py)
@@ -85,7 +86,7 @@ def evaluate(expr: str, row: dict) -> object:
 
 def raise_severity(row: dict) -> dict:
     """Return the detection after the rule's severity step."""
-    r = dict(row)
+    r = {"cs_display_name": None, "cs_triage_outcome": None, **row}
     r["socfw_promote"] = evaluate(stage("| alter socfw_promote = "), r)
     r["socfw_original_severity"] = evaluate(stage("| alter socfw_original_severity = "), r)
     r["severity_name"] = evaluate(stage("| alter severity_name = "), r)
@@ -159,3 +160,35 @@ def test_issue_description_is_built_from_the_rules_alert_description() -> None:
     with open(RULE) as f:
         template = yaml.safe_load(f)["alert_description"].strip("'")
     assert template.startswith("$alert_description | "), template[:40]
+
+
+# Production (30 days): 6,195 Low Credential Access detections, 5,920 of them
+# "Password Brute Force attack (web-based)" and 229 "Credential Scanning
+# (web-based)": internet noise against the sign-in page, with no true_positive
+# triage among them. Those stay Low, and so does anything CrowdStrike's own
+# triage calls false_positive.
+
+def test_web_based_detections_are_not_raised() -> None:
+    """A web-based brute force or credential scan stays Low; the AD versions are raised."""
+    for name in ("Password Brute Force attack (web-based)", "Credential Scanning (web-based)"):
+        out = raise_severity({"severity_name": "Low", "tactic": "Credential Access", "cs_display_name": name})
+        assert out["severity_name"] == "Low" and out["severity_note"] == "", name
+    for name in ("Password Brute Force attack (Active Directory)", "NTLM relay activity", None):
+        out = raise_severity({"severity_name": "Low", "tactic": "Credential Access", "cs_display_name": name})
+        assert out["severity_name"] == "Medium", name
+
+
+def test_a_false_positive_triage_is_never_raised() -> None:
+    """CrowdStrike's false_positive verdict wins over the tactic scope; inconclusive does not."""
+    out = raise_severity({"severity_name": "Low", "tactic": "Credential Access", "cs_triage_outcome": "false_positive"})
+    assert out["severity_name"] == "Low"
+    out = raise_severity({"severity_name": "Low", "tactic": "Credential Access", "cs_triage_outcome": "inconclusive"})
+    assert out["severity_name"] == "Medium"
+
+
+def test_detection_name_and_triage_are_read_from_raw_json() -> None:
+    """Both come from rawJSON, before the promotion."""
+    xql = live_xql()
+    for key in ("$.display_name", "$.automated_triage.triage_outcome"):
+        read = 'json_extract_scalar(originalrawlog, "%s")' % key
+        assert read in xql and xql.index(read) < xql.index("| alter socfw_promote"), key
