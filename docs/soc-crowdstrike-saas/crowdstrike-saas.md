@@ -216,6 +216,6 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     " | ",
     coalesce(mitre_tactic, category, "SaaS Activity"),
     ": ",
-    coalesce(display_name, name, "Detection")
+    coalesce(crowdstrike_original_display_name, name, "Detection")
   )
 ```

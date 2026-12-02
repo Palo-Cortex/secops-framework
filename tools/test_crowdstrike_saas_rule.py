@@ -85,6 +85,19 @@ def test_the_title_names_the_app() -> None:
     assert title.search(overlay), "the CIE overlay keeps the old title"
 
 
+def test_the_title_ends_with_the_detection_not_the_user() -> None:
+    """display_name is reused for the user's identity earlier in the query, so the title reads the
+    detection's own name from crowdstrike_original_display_name ("Login from a new country")."""
+    detection = re.compile(r'": ",\s*coalesce\(crowdstrike_original_display_name, name, "Detection"\)')
+    xql = live_xql()
+    assert detection.search(xql)
+    assert xql.index("| alter crowdstrike_original_display_name = display_name") < \
+        xql.index("| alter display_name   = coalesce(idr_display_name")
+    with open(CONTRACT) as f:
+        overlay = yaml.safe_load(f)["correlation_rules"][0]["cie_overlay"]
+    assert detection.search(overlay), "the CIE overlay keeps the old title"
+
+
 def test_the_description_says_app_result_and_risk() -> None:
     """The description names the app and integration, the result and the risk flags."""
     d = rule_yaml()["alert_description"]
