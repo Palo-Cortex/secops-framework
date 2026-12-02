@@ -16,7 +16,6 @@ The rule runs in real time, so these steps use only if, concat and
 coalesce, which it already runs. The tests evaluate the shipped
 expressions on sample detections.
 """
-import json
 import os
 import re
 
