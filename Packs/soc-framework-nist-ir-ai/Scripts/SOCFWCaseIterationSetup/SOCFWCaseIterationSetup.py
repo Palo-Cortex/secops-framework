@@ -126,6 +126,124 @@ def with_catalogue(payload):
         return payload
 
 
+# ── entity risk ──────────────────────────────────────────────────────────────
+
+MAX_RISK_ENTITIES = 5  # per kind: a case of a hundred hosts costs ten lookups
+
+
+def _is_machine_account(user: str) -> bool:
+    """bannik$ or hobgoblin$@skt.local: a host acting as a user, covered by the host's own score."""
+    return user.split('@', 1)[0].endswith('$')
+
+
+def risk_entities(payload: dict) -> list[tuple[str, str]]:
+    """The users and hosts to look up: users as the case holds them, hosts with the most issues first.
+
+    Five of each, machine accounts skipped, each entity once whatever its case.
+    """
+    out, seen = [], set()
+
+    def add(kind: str, name: object) -> None:
+        if not isinstance(name, str) or not name.strip():
+            return
+        key = (kind, name.strip().lower())
+        if key in seen or sum(1 for k, _ in out if k == kind) >= MAX_RISK_ENTITIES:
+            return
+        seen.add(key)
+        out.append((kind, name.strip()))
+
+    users = payload.get('users') if isinstance(payload.get('users'), list) else []
+    for user in users:
+        if isinstance(user, str) and not _is_machine_account(user):
+            add('user', user)
+    hosts = payload.get('hosts') if isinstance(payload.get('hosts'), list) else []
+    rows = [h for h in hosts if isinstance(h, dict)]
+    for row in sorted(rows, key=lambda h: int(h.get('n') or 0), reverse=True):
+        add('host', row.get('host_name'))
+    return out
+
+
+RISK_URI = '/public_api/v1/get_risk_score'
+MAX_RISK_REASONS = 5
+NOT_FOUND_MARK = 'was not found'
+
+
+def _reason(reason: dict) -> dict:
+    """One reason as the payload carries it: the case it came from, its points, severity and status."""
+    case = str(reason.get('description') or '')
+    return {'date': reason.get('date created'), 'points': reason.get('points'),
+            'severity': reason.get('severity'), 'status': reason.get('status'),
+            'case': case[1:].strip() if case.startswith('✱') else case}
+
+
+def lookup_risk(kind: str, entity: str, execute: object = None) -> dict:
+    """One entity's risk score: status found, not_found (no history) or unavailable (unknown, with why).
+
+    Through core-api-post, not getRiskyUsers/getRiskyHosts, which the playbook user is refused (403).
+    Without the licence the call is refused too; that reads as unavailable, never as low risk.
+    """
+    execute = execute or demisto.executeCommand
+    base = {'type': kind, 'id': entity}
+    try:
+        res = execute('core-api-post', {'uri': RISK_URI,
+                                        'body': json.dumps({'request_data': {'id': entity}})})
+    except Exception as e:
+        return dict(base, status='unavailable', why=f'call failed: {str(e)[:120]}')
+    entry = res[0] if isinstance(res, list) and res else res
+    contents = entry.get('Contents') if isinstance(entry, dict) else entry
+    if isinstance(entry, dict) and entry.get('Type') == entryTypes['error']:
+        text = str(contents)
+        if NOT_FOUND_MARK in text:
+            return dict(base, status='not_found')
+        return dict(base, status='unavailable', why=text[:160])
+    reply = demisto.get(contents, 'response.reply') if isinstance(contents, dict) else None
+    if not isinstance(reply, dict) or reply.get('risk_level') is None:
+        return dict(base, status='unavailable', why=f'unreadable reply: {str(contents)[:120]}')
+    reasons = [_reason(r) for r in (reply.get('reasons') or []) if isinstance(r, dict)]
+    return dict(base, status='found', risk_level=reply.get('risk_level'),
+                norm_risk_score=reply.get('norm_risk_score'), reasons=reasons[:MAX_RISK_REASONS])
+
+
+def case_risk(entities: list[tuple[str, str]], execute: object = None) -> list[dict]:
+    """Look up each entity; after the first unavailable the rest are unavailable for the same reason."""
+    out, stopped = [], None
+    for kind, entity in entities:
+        if stopped:
+            out.append({'type': kind, 'id': entity, 'status': 'unavailable', 'why': stopped})
+            continue
+        risk = lookup_risk(kind, entity, execute)
+        if risk['status'] == 'unavailable':
+            stopped = risk['why']
+        out.append(risk)
+    return out
+
+
+ENTITY_RISK_NOTE = (
+    'entity_risk is the XSIAM risk score of the users and hosts in this case, with the cases behind it. '
+    'The score includes this case\'s own alerts, which you already have as evidence: what it adds is '
+    'the history in other cases. Weigh a user or host with recent cases elsewhere more seriously; give '
+    'less weight to reasons already resolved or marked as security testing. An entity whose status is '
+    'not_found has no history. One that is unavailable is unknown, not low risk: never treat a '
+    'missing score as evidence of safety.')
+
+
+def with_entity_risk(payload: str) -> str:
+    """Add entity_risk and how to weigh it to the payload JSON string, leaving it untouched on any failure."""
+    try:
+        obj = json.loads(payload or '{}')
+        if not isinstance(obj, dict):
+            return payload
+        entities = risk_entities(obj)
+        if not entities:
+            return payload
+        obj['entity_risk'] = case_risk(entities)
+        obj['entity_risk_note'] = ENTITY_RISK_NOTE
+        return json.dumps(obj, separators=(',', ':'))
+    except Exception as e:
+        demisto.debug(f'SOCFWCaseIterationSetup: payload left without entity risk: {e}')
+        return payload
+
+
 def main() -> None:
     """Write the current case's fields to context for the case analysis task, or stop if none resolved."""
     case = current_case(demisto.args().get('case'))
@@ -143,7 +261,7 @@ def main() -> None:
         if isinstance(value, (dict, list)):
             value = json.dumps(value, separators=(',', ':'))
         if f == 'Payload':
-            value = with_catalogue(value)
+            value = with_entity_risk(with_catalogue(value))
         demisto.setContext(f'CaseIter.{f}', value if value is not None else '')
 
     # Comma-joined scalar, deliberately. An array argument makes XSIAM run the

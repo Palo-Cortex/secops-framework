@@ -28,6 +28,7 @@ sys.modules["demistomock"] = demisto
 csp = types.ModuleType("CommonServerPython")
 csp.CommandResults = lambda **k: k
 csp.tableToMarkdown = lambda title, rows: json.dumps(rows)
+csp.entryTypes = {"error": 4, "note": 1}
 
 
 def _return_error(msg):
@@ -48,6 +49,9 @@ def _get(obj, path):
     return obj
 
 
+demisto.get = _get
+
+
 ACTIONS = {
     "soc-isolate-endpoint": {"phase": "containment", "entity_scope": "endpoint", "reversed_by": "soc-release-endpoint"},
     "soc-delete-file": {"phase": "eradication", "entity_scope": "file", "destroys_evidence": True},
@@ -64,10 +68,15 @@ class Tenant:
         self.prior = {"verdict": "suspicious", "confidence": "low", "story": ["long"], "issue_count": 3}
         self.results = []
 
-    def execute(self, cmd, args):
+    def execute(self, cmd: str, args: dict) -> list:
+        """Answer one command: the action list, a risk lookup, or the prior verdict read."""
         self.calls.append((cmd, args))
         if cmd == "getList":
             return [{"Type": 1, "Contents": json.dumps(ACTIONS)}]
+        if cmd == "core-api-post" and args.get("uri") == "/public_api/v1/get_risk_score":
+            entity = json.loads(args["body"])["request_data"]["id"]
+            return [{"Type": 1, "Contents": {"response": {"reply": {
+                "type": "user", "id": entity, "risk_level": "HIGH", "norm_risk_score": 765, "reasons": []}}}}]
         if cmd == "core-api-post":
             return [{"Type": 1, "Contents": {"response": self.prior}}]
         return [{"Type": 1, "Contents": "ok"}]
@@ -184,3 +193,178 @@ def test_the_summary_counts_the_shapes(t, monkeypatch):
 def test_the_summary_counts_the_shapes_of_a_payload_object(t, monkeypatch):
     run(t, monkeypatch, dict(CASE, Payload={"shapes": [{}, {}]}))
     assert json.loads(t.results[-1]["readable_output"])[0]["shapes"] == 2
+
+
+FULL_PAYLOAD = {"case_id": "42", "issue_count": 4, "users": ["gunter@skt.local", "bannik$"],
+                "hosts": [{"host_name": "hobgoblin", "n": 3}], "shapes": [{"alert_name": "a", "n": 3}],
+                "sibling_cases": ["43"], "sibling_note": "split intrusion"}
+
+
+def test_the_payload_keeps_every_field_it_arrived_with(t, monkeypatch) -> None:  # noqa: ANN001
+    """Additions to the payload only add keys: everything SOCFWBuildCasePayload wrote arrives unchanged."""
+    payload = json.loads(run(t, monkeypatch, dict(CASE, Payload=json.dumps(FULL_PAYLOAD)))["CaseIter.Payload"])
+    assert {k: v for k, v in payload.items() if k in FULL_PAYLOAD} == FULL_PAYLOAD
+
+
+# ── entity risk: who to look up ─────────────────────────────────────────────
+
+def test_users_and_hosts_are_looked_up_as_the_case_holds_them() -> None:
+    """Users go as the case carries them (UPN); hosts by name, most issues first."""
+    payload = {"users": ["gunter@skt.local", "frieda@skt.local"],
+               "hosts": [{"host_name": "bannik", "n": 2}, {"host_name": "hobgoblin", "n": 9}]}
+    assert cis.risk_entities(payload) == [("user", "gunter@skt.local"), ("user", "frieda@skt.local"),
+                                          ("host", "hobgoblin"), ("host", "bannik")]
+
+
+def test_machine_accounts_are_left_to_their_host() -> None:
+    """bannik$ and hobgoblin$@skt.local are hosts acting as users; the host's own score covers them."""
+    payload = {"users": ["bannik$", "hobgoblin$@skt.local", "gunter@skt.local"]}
+    assert cis.risk_entities(payload) == [("user", "gunter@skt.local")]
+
+
+def test_the_same_entity_is_looked_up_once() -> None:
+    """Case differs between sources; the risk API ignores it, so one lookup each."""
+    payload = {"users": ["gunter@skt.local", "Gunter@SKT.LOCAL"],
+               "hosts": [{"host_name": "hobgoblin", "n": 2}, {"host_name": "HOBGOBLIN", "n": 1}]}
+    assert cis.risk_entities(payload) == [("user", "gunter@skt.local"), ("host", "hobgoblin")]
+
+
+def test_at_most_five_users_and_five_hosts() -> None:
+    """A case of a hundred hosts costs ten lookups, not a hundred."""
+    payload = {"users": [f"u{i}@skt.local" for i in range(8)],
+               "hosts": [{"host_name": f"h{i}", "n": i} for i in range(8)]}
+    entities = cis.risk_entities(payload)
+    assert [e for e in entities if e[0] == "user"] == [("user", f"u{i}@skt.local") for i in range(5)]
+    assert [e[1] for e in entities if e[0] == "host"] == ["h7", "h6", "h5", "h4", "h3"]
+
+
+@pytest.mark.parametrize("payload", [{}, {"users": None, "hosts": None}, {"users": "x", "hosts": [None, {"n": 1}]},
+                                     {"users": ["", None], "hosts": [{"host_name": "", "n": 3}]}])
+def test_odd_payloads_give_nothing_to_look_up(payload: dict) -> None:
+    """A payload missing users or hosts, or holding odd values, means no lookups, never an error."""
+    assert cis.risk_entities(payload) == []
+
+
+# ── entity risk: one lookup, three outcomes ─────────────────────────────────
+
+# The reply deathstar gave for SKT\gunter (2 Dec 2026), reasons cut to two.
+GUNTER = {"reply": {"type": "user", "id": "gunter@skt.local", "score": 135, "norm_risk_score": 765,
+                    "risk_level": "HIGH", "reasons": [
+                        {"date created": "2026-12-03", "points": 45, "severity": "SEV_030_MEDIUM",
+                         "status": "STATUS_010_NEW",
+                         "description": "✱ '[Email] gunter@skt.local - Initial Access: URL Protect Hold' "
+                                        "along with 1 other issue"},
+                        {"date created": "2026-12-02", "points": 90, "severity": "SEV_040_HIGH",
+                         "status": "STATUS_025_RESOLVED",
+                         "description": "✱ '[Email] Gunter@SKT.LOCAL - Initial Access: Malicious Link Clicked' "
+                                        "along with 52 other issues"}]}}
+# The body deathstar answered with for an id it does not know.
+NOT_FOUND = ('{"reply": {"err_code": 500, "err_msg": "An error occurred while processing XDR public API", '
+             '"err_extra": "id \'gunter\' was not found"}}')
+
+
+def api_reply(answer: object) -> object:
+    """What core-api-post hands back: the reply under response, an error entry for text, or a raise."""
+    if isinstance(answer, Exception):
+        raise answer
+    if isinstance(answer, str):
+        return [{"Type": 4, "Contents": f"Error in API call [500] - Internal Server Error\n{answer}"}]
+    return [{"Type": 1, "Contents": {"response": answer}}]
+
+
+class RiskApi:
+    """core-api-post answering get_risk_score per id; anything else is refused."""
+
+    def __init__(self, answers: dict) -> None:
+        """answers maps an id to a reply dict, an error body, or an exception."""
+        self.answers, self.asked = answers, []
+
+    def __call__(self, command: str, args: dict) -> object:
+        """Answer one call."""
+        body = json.loads(args["body"])
+        assert command == "core-api-post" and args["uri"] == "/public_api/v1/get_risk_score"
+        entity = body["request_data"]["id"]
+        self.asked.append(entity)
+        return api_reply(self.answers.get(entity, RuntimeError("no answer")))
+
+
+def test_a_found_entity_keeps_its_level_score_and_reasons() -> None:
+    """The level, the normalised score and each reason's case, points, severity and status."""
+    risk = cis.lookup_risk("user", "gunter@skt.local", RiskApi({"gunter@skt.local": GUNTER}))
+    assert risk["status"] == "found" and risk["risk_level"] == "HIGH"
+    assert risk["norm_risk_score"] == GUNTER["reply"]["norm_risk_score"]
+    assert risk["reasons"][1] == {"date": "2026-12-02", "points": 90, "severity": "SEV_040_HIGH",
+                                  "status": "STATUS_025_RESOLVED",
+                                  "case": "'[Email] Gunter@SKT.LOCAL - Initial Access: Malicious Link Clicked' "
+                                          "along with 52 other issues"}
+
+
+def test_an_id_the_tenant_does_not_know_is_not_found() -> None:
+    """The 500 'id ... was not found' means no history for this entity, not a broken call."""
+    assert cis.lookup_risk("user", "gunter", RiskApi({"gunter": NOT_FOUND}))["status"] == "not_found"
+
+
+@pytest.mark.parametrize("answer", [
+    "Forbidden. Access was denied to this resource. Insufficient permissions for the user",
+    '{"reply": {"err_code": 402, "err_msg": "license required"}}',
+    RuntimeError("timeout"),
+    {"reply": "not an object"},
+])
+def test_anything_else_is_unavailable_never_low(answer: object) -> None:
+    """No licence, no permission, a failure or an odd reply: the risk is unknown, and says why."""
+    risk = cis.lookup_risk("host", "hobgoblin", RiskApi({"hobgoblin": answer}))
+    assert risk["status"] == "unavailable" and risk["why"] and "risk_level" not in risk
+
+
+def test_at_most_five_reasons_travel() -> None:
+    """A user in thirty cases does not fill the payload with them."""
+    many = {"reply": dict(GUNTER["reply"], reasons=GUNTER["reply"]["reasons"] * 4)}
+    assert len(cis.lookup_risk("user", "g", RiskApi({"g": many}))["reasons"]) == cis.MAX_RISK_REASONS
+
+
+def test_lookups_stop_at_the_first_unavailable_in_a_case() -> None:
+    """On a tenant without the licence a case costs one failed call, not ten."""
+    api = RiskApi({"a@x": "Forbidden", "b@x": GUNTER})
+    risks = cis.case_risk([("user", "a@x"), ("user", "b@x"), ("host", "h")], api)
+    assert api.asked == ["a@x"]
+    assert [r["status"] for r in risks] == ["unavailable", "unavailable", "unavailable"]
+    assert [r["id"] for r in risks] == ["a@x", "b@x", "h"]
+
+
+def test_a_not_found_entity_does_not_stop_the_others() -> None:
+    """One unknown identity says nothing about the rest."""
+    api = RiskApi({"a@x": NOT_FOUND, "b@x": GUNTER})
+    assert [r["status"] for r in cis.case_risk([("user", "a@x"), ("user", "b@x")], api)] == ["not_found", "found"]
+
+
+# ── entity risk in the payload ──────────────────────────────────────────────
+
+def test_the_payload_carries_entity_risk_and_how_to_weigh_it(t, monkeypatch) -> None:  # noqa: ANN001
+    """
+    Given a case with a user and a host
+    When the case is pinned for analysis
+    Then the payload carries each one's risk, and a note that the score includes this case's own
+    alerts, that reasons from other cases are what it adds, and that a missing score is unknown, not low
+    """
+    payload = json.loads(run(t, monkeypatch, dict(CASE, Payload=json.dumps(FULL_PAYLOAD)))["CaseIter.Payload"])
+    assert [(r["type"], r["id"], r["status"]) for r in payload["entity_risk"]] == [
+        ("user", "gunter@skt.local", "found"), ("host", "hobgoblin", "found")]
+    note = payload["entity_risk_note"].lower()
+    assert "this case" in note and "other cases" in note and "unknown" in note and "not low" in note
+
+
+def test_a_case_with_no_users_or_hosts_makes_no_lookups(t, monkeypatch) -> None:  # noqa: ANN001
+    """Nothing to look up: no calls, and no empty block the prompt might read meaning into."""
+    payload = json.loads(run(t, monkeypatch, CASE)["CaseIter.Payload"])
+    assert "entity_risk" not in payload and "entity_risk_note" not in payload
+    assert not [a for c, a in t.calls if c == "core-api-post" and a.get("uri") == "/public_api/v1/get_risk_score"]
+
+
+def test_a_risk_step_that_fails_leaves_the_payload_as_it_came(t, monkeypatch) -> None:  # noqa: ANN001
+    """Risk is context; a failure in it never costs the case its analysis."""
+    def boom(*a: object) -> None:
+        raise RuntimeError("bad")
+
+    monkeypatch.setattr(cis, "case_risk", boom)
+    raw = json.dumps(FULL_PAYLOAD, separators=(",", ":"))
+    assert cis.with_entity_risk(raw) == raw

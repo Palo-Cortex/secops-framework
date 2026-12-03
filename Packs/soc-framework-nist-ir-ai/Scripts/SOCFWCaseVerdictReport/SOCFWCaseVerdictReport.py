@@ -583,6 +583,46 @@ def as_obj(value):
 EXECUTION_WRITER = 'socfw_ir_execution_writer'
 
 
+def payload_object(raw: object) -> dict:
+    """The case payload as a dict, whether it arrived as one or as JSON text; {} when unreadable."""
+    if isinstance(raw, dict):
+        return raw
+    try:
+        obj = json.loads(raw or '{}')
+    except Exception:
+        return {}
+    return obj if isinstance(obj, dict) else {}
+
+
+def risk_line(risks: object) -> str | None:
+    """Each looked-up entity with its level, or one line when the tenant gave no scores; None when none."""
+    rows = [r for r in (risks or []) if isinstance(r, dict)] if isinstance(risks, list) else []
+    if not rows:
+        return None
+    if all(r.get('status') == 'unavailable' for r in rows):
+        return f"unavailable on this tenant ({str(rows[0].get('why') or 'no reason given')[:80]})"
+    parts = []
+    for r in rows:
+        if r.get('status') == 'found':
+            parts.append(f"{r.get('id')} {r.get('risk_level')} {r.get('norm_risk_score')}")
+        elif r.get('status') == 'not_found':
+            parts.append(f"{r.get('id')} no history")
+        else:
+            parts.append(f"{r.get('id')} unknown")
+    return ' · '.join(parts)
+
+
+def risk_counts(risks: object) -> dict:
+    """Row fields for entity risk: found, HIGH and unknown counts, or None each when nothing was looked up."""
+    rows = [r for r in (risks or []) if isinstance(r, dict)] if isinstance(risks, list) else []
+    if not rows:
+        return {'entity_risk_found': None, 'entity_risk_high': None, 'entity_risk_unknown': None}
+    found = [r for r in rows if r.get('status') == 'found']
+    return {'entity_risk_found': len(found),
+            'entity_risk_high': sum(1 for r in found if str(r.get('risk_level')).upper() == 'HIGH'),
+            'entity_risk_unknown': sum(1 for r in rows if r.get('status') == 'unavailable')}
+
+
 def post_execution_row(row):
     """Write the verdict row to xsiam_socfw_ir_execution_raw from this script.
 
@@ -702,6 +742,13 @@ def main() -> None:
         'ContractCoverage': as_obj(args.get('contract_coverage')),
         'Payload': args.get('payload') or '',
     }
+    # Payload arrives as a dict when the JOB passes it through context and as a
+    # string when it round-trips through an argument. json.loads on a dict raises,
+    # which silently produced an empty payload - and with no shapes there was no
+    # member issue, so the contract and the title both went unwritten while the
+    # War Room entry succeeded.
+    payload_obj = payload_object(case.get('Payload'))
+    risks = payload_obj.get('entity_risk')
     verdict = str(ai.get('verdict') or '').lower() or 'inconclusive'
     confidence = str(ai.get('confidence') or '').lower()
     responded = ai.get('response_recommended')
@@ -743,6 +790,9 @@ def main() -> None:
     ]
     if siblings:
         lines.append(f"  siblings      {', '.join(siblings)}")
+    risk = risk_line(risks)
+    if risk:
+        lines.append(f"  risk          {risk}")
 
     scope = [
         ('compromise', ai.get('compromise_level')),
@@ -858,6 +908,7 @@ def main() -> None:
                              else 'promoted' if story
                              else 'call_failed' if ai_error else 'no_output'),
         'ai_error': ai_error or None,
+        **risk_counts(risks),
     }
 
     # The entry belongs on the case, not in the JOB's own War Room. Wrap the
@@ -872,19 +923,6 @@ def main() -> None:
     # A run that produced no story writes neither. Flash returns an empty object
     # often enough that publishing an inconclusive contract would overwrite a
     # good verdict from an earlier attempt - last write wins in the context.
-    # Payload arrives as a dict when the JOB passes it through context and as a
-    # string when it round-trips through an argument. json.loads on a dict raises,
-    # which silently produced an empty payload - and with no shapes there was no
-    # member issue, so the contract and the title both went unwritten while the
-    # War Room entry succeeded.
-    raw_payload = case.get('Payload')
-    if isinstance(raw_payload, dict):
-        payload_obj = raw_payload
-    else:
-        try:
-            payload_obj = json.loads(raw_payload or '{}')
-        except Exception:
-            payload_obj = {}
 
     # Most of the case contract does not come from the model. Issue count,
     # shapes, entities, categories and coverage are read from the SOCFW contracts
