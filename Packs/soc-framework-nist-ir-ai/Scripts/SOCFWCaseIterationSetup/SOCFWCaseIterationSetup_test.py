@@ -72,6 +72,10 @@ class Tenant:
         self.calls.append((cmd, args))
         if cmd == "getList":
             return [{"Type": 1, "Contents": json.dumps(ACTIONS)}]
+        if cmd == "core-api-post" and args.get("uri") == "/public_api/v1/get_risk_score":
+            entity = json.loads(args["body"])["request_data"]["id"]
+            return [{"Type": 1, "Contents": {"response": {"reply": {
+                "type": "user", "id": entity, "risk_level": "HIGH", "norm_risk_score": 765, "reasons": []}}}}]
         if cmd == "core-api-post":
             return [{"Type": 1, "Contents": {"response": self.prior}}]
         return [{"Type": 1, "Contents": "ok"}]
@@ -330,3 +334,36 @@ def test_a_not_found_entity_does_not_stop_the_others() -> None:
     """One unknown identity says nothing about the rest."""
     api = RiskApi({"a@x": NOT_FOUND, "b@x": GUNTER})
     assert [r["status"] for r in cis.case_risk([("user", "a@x"), ("user", "b@x")], api)] == ["not_found", "found"]
+
+
+# ── entity risk in the payload ──────────────────────────────────────────────
+
+def test_the_payload_carries_entity_risk_and_how_to_weigh_it(t, monkeypatch) -> None:  # noqa: ANN001
+    """
+    Given a case with a user and a host
+    When the case is pinned for analysis
+    Then the payload carries each one's risk, and a note that the score includes this case's own
+    alerts, that reasons from other cases are what it adds, and that a missing score is unknown, not low
+    """
+    payload = json.loads(run(t, monkeypatch, dict(CASE, Payload=json.dumps(FULL_PAYLOAD)))["CaseIter.Payload"])
+    assert [(r["type"], r["id"], r["status"]) for r in payload["entity_risk"]] == [
+        ("user", "gunter@skt.local", "found"), ("host", "hobgoblin", "found")]
+    note = payload["entity_risk_note"].lower()
+    assert "this case" in note and "other cases" in note and "unknown" in note and "not low" in note
+
+
+def test_a_case_with_no_users_or_hosts_makes_no_lookups(t, monkeypatch) -> None:  # noqa: ANN001
+    """Nothing to look up: no calls, and no empty block the prompt might read meaning into."""
+    payload = json.loads(run(t, monkeypatch, CASE)["CaseIter.Payload"])
+    assert "entity_risk" not in payload and "entity_risk_note" not in payload
+    assert not [a for c, a in t.calls if c == "core-api-post" and a.get("uri") == "/public_api/v1/get_risk_score"]
+
+
+def test_a_risk_step_that_fails_leaves_the_payload_as_it_came(t, monkeypatch) -> None:  # noqa: ANN001
+    """Risk is context; a failure in it never costs the case its analysis."""
+    def boom(*a: object) -> None:
+        raise RuntimeError("bad")
+
+    monkeypatch.setattr(cis, "case_risk", boom)
+    raw = json.dumps(FULL_PAYLOAD, separators=(",", ":"))
+    assert cis.with_entity_risk(raw) == raw

@@ -218,6 +218,32 @@ def case_risk(entities: list[tuple[str, str]], execute: object = None) -> list[d
     return out
 
 
+ENTITY_RISK_NOTE = (
+    'entity_risk is the XSIAM risk score of the users and hosts in this case, with the cases behind it. '
+    'The score includes this case\'s own alerts, which you already have as evidence: what it adds is '
+    'the history in other cases. Weigh a user or host with recent cases elsewhere more seriously; give '
+    'less weight to reasons already resolved or marked as security testing. An entity whose status is '
+    'not_found has no history. One that is unavailable is unknown, not low risk: never treat a '
+    'missing score as evidence of safety.')
+
+
+def with_entity_risk(payload: str) -> str:
+    """Add entity_risk and how to weigh it to the payload JSON string, leaving it untouched on any failure."""
+    try:
+        obj = json.loads(payload or '{}')
+        if not isinstance(obj, dict):
+            return payload
+        entities = risk_entities(obj)
+        if not entities:
+            return payload
+        obj['entity_risk'] = case_risk(entities)
+        obj['entity_risk_note'] = ENTITY_RISK_NOTE
+        return json.dumps(obj, separators=(',', ':'))
+    except Exception as e:
+        demisto.debug(f'SOCFWCaseIterationSetup: payload left without entity risk: {e}')
+        return payload
+
+
 def main() -> None:
     """Write the current case's fields to context for the case analysis task, or stop if none resolved."""
     case = current_case(demisto.args().get('case'))
@@ -235,7 +261,7 @@ def main() -> None:
         if isinstance(value, (dict, list)):
             value = json.dumps(value, separators=(',', ':'))
         if f == 'Payload':
-            value = with_catalogue(value)
+            value = with_entity_risk(with_catalogue(value))
         demisto.setContext(f'CaseIter.{f}', value if value is not None else '')
 
     # Comma-joined scalar, deliberately. An array argument makes XSIAM run the
