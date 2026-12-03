@@ -658,3 +658,78 @@ def test_a_payload_without_entity_risk_leaves_the_row_empty(t, monkeypatch) -> N
     """No lookups is not zero risk: the counts stay empty rather than reading 0."""
     row, out = run_main(t, monkeypatch, ai_output=json.dumps(ANSWER))
     assert row["entity_risk_found"] is None and "risk  " not in out
+
+
+# -- the War Room entry stays under the row limit ------------------------------
+
+def _plan(action: str, n: int) -> list:
+    return [{"step": i, "action": action, "target": f"h{i}", "why": "because"} for i in range(1, n + 1)]
+
+
+BIG = dict(ANSWER, story=[f"step {i}" for i in range(6)], needs_analyst="true",
+           compromise_level="host", spread_level="lateral", persistence_type="unknown",
+           primary_entity_name="h1", mitre_tactic="Lateral Movement",
+           containment_plan=_plan("soc-isolate-endpoint", 9),
+           eradication_plan=_plan("soc-delete-file", 6),
+           recovery_plan=_plan("soc-deisolate-endpoint", 6))
+ENTRY = "/xsoar/public/v1/entry"
+
+
+def test_the_response_plans_go_in_their_own_entry_after_the_verdict(t, monkeypatch) -> None:  # noqa: ANN001
+    """
+    Given a verdict with containment, eradication and recovery plans
+    When it is written to the case War Room
+    Then the verdict entry holds the analysis and a second entry holds the plans,
+    so the case War Room does not cut the entry off part way through the plans
+    """
+    run_main(t, monkeypatch, ai_output=json.dumps(BIG), siblings="41")
+    verdict, plans = [b["data"] for b in t.sent(ENTRY)]
+    assert "**ANALYSIS**" in verdict and "needs an analyst" in verdict and "**CONTAIN**" not in verdict
+    assert plans.splitlines()[0].startswith("\U0001F534 **CASE 42 · RESPONSE PLAN**")
+    assert all(label in plans for label in ("**CONTAIN**", "**ERADICATE**", "**RECOVER**"))
+    assert "6. soc-deisolate-endpoint → h6" in plans
+
+
+def test_no_entry_is_longer_than_the_war_room_shows(t, monkeypatch) -> None:  # noqa: ANN001
+    """A long story and long plans are spread over entries, none over the row limit."""
+    huge = dict(BIG, story=[f"step {i}" for i in range(12)], containment_plan=_plan("soc-isolate-endpoint", 20))
+    run_main(t, monkeypatch, ai_output=json.dumps(huge), siblings="41")
+    verdict, first_plans, more_plans = [b["data"] for b in t.sent(ENTRY)]
+    assert all(len(e.splitlines()) <= vr.ENTRY_LINE_BUDGET for e in (verdict, first_plans, more_plans))
+    assert "20. soc-isolate-endpoint" in first_plans and "**RECOVER**" in more_plans
+
+
+def test_a_verdict_without_plans_is_one_entry(t, monkeypatch) -> None:  # noqa: ANN001
+    """No plan, no plan entry."""
+    run_main(t, monkeypatch, ai_output=json.dumps(dict(ANSWER, containment_plan=[])))
+    assert len(t.sent(ENTRY)) == 1
+
+
+def test_the_plan_entry_is_tagged_and_marked_as_a_note(t, monkeypatch) -> None:  # noqa: ANN001
+    """The plan entry carries its own tag and shows under the Notes filter beside the verdict."""
+    run_main(t, monkeypatch, ai_output=json.dumps(BIG))
+    tags = [b["tags"] for b in t.sent("/xsoar/public/v1/entry/tags")]
+    assert tags == [[vr.VERDICT_TAG], [vr.PLAN_TAG]]
+    assert [b["data"] for b in t.sent("/xsoar/public/v1/entry/note")] == ["true", "true"]
+
+
+def test_an_earlier_plan_entry_is_superseded_with_its_verdict_and_counted_once(t) -> None:  # noqa: ANN001
+    """
+    Given an earlier verdict with a plan entry, and a plan entry whose tag never landed
+    When a new verdict supersedes them
+    Then all three are marked superseded, the plans keep their own tag, and one verdict is counted
+    """
+    t.entries = [{"id": "a@INCIDENT-42", "tags": [vr.VERDICT_TAG], "contents": "\U0001F534 **CASE 42** — MALICIOUS"},
+                 {"id": "b@INCIDENT-42", "tags": [vr.PLAN_TAG], "contents": "plans"},
+                 {"id": "c@INCIDENT-42", "tags": None, "contents": "\U0001F534 **CASE 42 · RESPONSE PLAN** — x"}]
+    assert vr.supersede_prior("42") == 1
+    retagged = {b["id"]: b["tags"] for b in t.sent("/xsoar/public/v1/entry/tags")}
+    assert set(retagged) == {"a@INCIDENT-42", "b@INCIDENT-42", "c@INCIDENT-42"}
+    assert vr.SUPERSEDED_TAG in retagged["b@INCIDENT-42"] and vr.PLAN_TAG in retagged["b@INCIDENT-42"]
+    assert vr.VERDICT_TAG not in retagged["b@INCIDENT-42"] and vr.VERDICT_TAG not in retagged["c@INCIDENT-42"]
+
+
+def test_the_job_war_room_still_gets_the_whole_report(t, monkeypatch) -> None:  # noqa: ANN001
+    """The JOB's own entry is for debugging a run, so it keeps everything in one place."""
+    _, out = run_main(t, monkeypatch, ai_output=json.dumps(BIG))
+    assert "**ANALYSIS**" in out and "**RECOVER**" in out and "RESPONSE PLAN" not in out
