@@ -34,6 +34,9 @@ MAX_STORY_LINES = 12
 
 VERDICT_TAG = 'socfw-case-verdict'
 SUPERSEDED_TAG = 'socfw-superseded'
+# Posted by SOCFWAssessmentDecisions while the case held one issue. The first
+# case verdict supersedes it like an earlier verdict.
+ISSUE_NOTE_TAG = 'socfw-case-issue-assessment'
 
 
 def api(uri, body):
@@ -57,7 +60,8 @@ def is_verdict(entry: dict, case_id: str) -> bool:
     the header every verdict opens with, so the verdicts already on a case are
     superseded too.
     """
-    if VERDICT_TAG in (entry.get('tags') or []):
+    tags = entry.get('tags') or []
+    if VERDICT_TAG in tags or ISSUE_NOTE_TAG in tags:
         return True
     return f'**CASE {case_id}** —' in str(entry.get('contents') or '')
 
@@ -375,13 +379,21 @@ def tag_as_verdict(case_id: str, res: object) -> str:
     entry_id = demisto.get(entry, 'Contents.response.id') or demisto.get(entry, 'response.id')
     if not entry_id:
         return 'entry not tagged: the write returned no entry id'
+    problems = []
     try:
         api('/xsoar/public/v1/entry/tags',
             {'id': entry_id, 'investigationId': f'INCIDENT-{case_id}', 'tags': [VERDICT_TAG]})
-        return ''
     except Exception as e:
         demisto.debug(f'SOCFWCaseVerdictReport: could not tag the verdict on case {case_id}: {e}')
-        return f'entry not tagged: {str(e)[:100]}'
+        problems.append(f'entry not tagged: {str(e)[:100]}')
+    # A note, so the Case War Room's Notes filter shows the AI verdicts alone.
+    try:
+        api('/xsoar/public/v1/entry/note',
+            {'id': entry_id, 'investigationId': f'INCIDENT-{case_id}', 'data': 'true'})
+    except Exception as e:
+        demisto.debug(f'SOCFWCaseVerdictReport: could not mark the verdict as a note on case {case_id}: {e}')
+        problems.append(f'entry not marked as a note: {str(e)[:100]}')
+    return '; '.join(problems)
 
 
 # Markers the AI gateway and the task runner use when a prompt call fails.
