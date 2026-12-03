@@ -68,7 +68,8 @@ class Tenant:
         self.prior = {"verdict": "suspicious", "confidence": "low", "story": ["long"], "issue_count": 3}
         self.results = []
 
-    def execute(self, cmd, args):
+    def execute(self, cmd: str, args: dict) -> list:
+        """Answer one command: the action list, a risk lookup, or the prior verdict read."""
         self.calls.append((cmd, args))
         if cmd == "getList":
             return [{"Type": 1, "Contents": json.dumps(ACTIONS)}]
