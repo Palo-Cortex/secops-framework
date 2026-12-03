@@ -68,7 +68,7 @@ config timeframe = 24h
 |---|---|
 | Issue layout `SOCFramework NIST IR AI Layout` | Verdict, story, closure blockers, containment buttons, feedback buttons, export |
 | Case layout tab `Case Analysis` | The case verdict the lifecycle will act on |
-| Dashboards `NIST IR - Value Driver Metrics (AI)`, `NIST IR - Value Metrics (AI)`, `NIST IR - Value Metrics Shadow Mode (AI)` | Time to detect, investigate and contain; cases auto-triaged and AI-would-close; analyst minutes returned; shadow against live |
+| Dashboards `NIST IR AI - Value Driver Metrics`, `NIST IR AI - Value Metrics`, `NIST IR AI - Value Metrics Shadow Mode` | Time to detect, investigate and contain; cases auto-triaged and AI-would-close; analyst minutes returned; shadow against live |
 | Dataset `xsiam_socfw_ir_execution_raw` | Every assessment and decision as a row, joinable to the framework's `command` rows |
 
 ---
