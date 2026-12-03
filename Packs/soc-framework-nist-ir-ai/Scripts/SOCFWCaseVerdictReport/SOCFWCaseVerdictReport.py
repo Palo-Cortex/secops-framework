@@ -37,6 +37,12 @@ SUPERSEDED_TAG = 'socfw-superseded'
 # Posted by SOCFWAssessmentDecisions while the case held one issue. The first
 # case verdict supersedes it like an earlier verdict.
 ISSUE_NOTE_TAG = 'socfw-case-issue-assessment'
+# The response plans are written as their own entry after the verdict. The case
+# War Room shows about thirty rows of an entry and replaces the rest with
+# "Partial View: Too many rows", which on a full verdict hid the eradication and
+# recovery plans.
+PLAN_TAG = 'socfw-case-response-plan'
+ENTRY_LINE_BUDGET = 26
 
 
 def api(uri, body):
@@ -66,6 +72,18 @@ def is_verdict(entry: dict, case_id: str) -> bool:
     return f'**CASE {case_id}** —' in str(entry.get('contents') or '')
 
 
+def plan_header(case_id: str) -> str:
+    """What every response plan entry opens with, after the verdict's mark."""
+    return f'**CASE {case_id} \u00b7 RESPONSE PLAN**'
+
+
+def is_plan(entry: dict, case_id: str) -> bool:
+    """True for a response plan entry, by tag or, if the tag never landed, by its header."""
+    if PLAN_TAG in (entry.get('tags') or []):
+        return True
+    return plan_header(case_id) in str(entry.get('contents') or '')
+
+
 def supersede_prior(case_id: str) -> int:
     """Mark earlier verdict entries on this case as superseded.
 
@@ -89,14 +107,18 @@ def supersede_prior(case_id: str) -> int:
         return tagged
     for e in entries:
         tags = e.get('tags') or []
-        if not is_verdict(e, bare) or SUPERSEDED_TAG in tags:
+        # A verdict's plan entries are retired with it and are not verdicts
+        # themselves, so they keep their own tag and are left out of the count.
+        plan = is_plan(e, bare)
+        if not (plan or is_verdict(e, bare)) or SUPERSEDED_TAG in tags:
             continue
+        own = PLAN_TAG if plan else VERDICT_TAG
         try:
             # The tags endpoint replaces the entry's tags, so send them all.
             api('/xsoar/public/v1/entry/tags',
                 {'id': e.get('id'), 'investigationId': f'INCIDENT-{bare}',
-                 'tags': [x for x in tags if x != VERDICT_TAG] + [VERDICT_TAG, SUPERSEDED_TAG]})
-            tagged += 1
+                 'tags': [x for x in tags if x != own] + [own, SUPERSEDED_TAG]})
+            tagged += 0 if plan else 1
         except Exception as err:
             # Counted only when the tag landed, so the run row's
             # prior_verdicts_superseded is what actually happened.
@@ -341,8 +363,8 @@ def member_issue(case_id, payload):
     return ''
 
 
-def post_to_case(case_id: str, markdown: str) -> tuple[bool, str]:
-    """Write the verdict entry to the case's own War Room.
+def post_to_case(case_id: str, markdown: str, tag: str = VERDICT_TAG) -> tuple[bool, str]:
+    """Write one entry to the case's own War Room: the verdict, or a response plan entry.
 
     The JOB runs in its own investigation, so a return_results here lands where
     no analyst looks.
@@ -365,10 +387,51 @@ def post_to_case(case_id: str, markdown: str) -> tuple[bool, str]:
     except Exception as e:
         demisto.debug(f'SOCFWCaseVerdictReport: could not write to case {case_id}: {e}')
         return False, str(e)[:120]
-    return True, tag_as_verdict(case_id, res)
+    return True, tag_as_verdict(case_id, res, tag)
 
 
-def tag_as_verdict(case_id: str, res: object) -> str:
+def post_report(case_id: str, verdict_entry: str, plan_entries: list) -> tuple[bool, str]:
+    """Write the verdict entry, then its plan entries in order. (verdict written, what went wrong)."""
+    written, note = post_to_case(case_id, verdict_entry)
+    notes = [note] if note else []
+    for i, entry in enumerate(plan_entries if written else [], 1):
+        ok, plan_note = post_to_case(case_id, entry, PLAN_TAG)
+        if not ok or plan_note:
+            notes.append(f'response plan entry {i}: {plan_note if ok else "not written: " + plan_note}')
+    return written, '; '.join(notes)
+
+
+def compose(blocks: list, budget: int = ENTRY_LINE_BUDGET) -> str:
+    """Blocks of lines as one entry, blank lines between them only while the entry stays in budget."""
+    blocks = [b for b in blocks if b]
+    airy = sum(len(b) for b in blocks) + len(blocks) - 1 <= budget
+    return ('\n\n' if airy else '\n').join('\n'.join(b) for b in blocks)
+
+
+def plan_entries_for(header: str, plans: list, budget: int = ENTRY_LINE_BUDGET) -> list:
+    """The response plans as War Room entries, each opening with the header and within budget.
+
+    Plans share an entry while they fit and move to the next when they do not.
+    A single plan longer than an entry is continued under the same label.
+    """
+    room = budget - 2          # the header and one label
+    pieces = []
+    for label, steps in plans:
+        for at in range(0, len(steps), room):
+            pieces.append([label if at == 0 else label[:-2] + ' (continued)**']
+                          + steps[at:at + room])
+    entries, current = [], []
+    for piece in pieces:
+        if current and 1 + sum(len(p) for p in current) + len(piece) > budget:
+            entries.append(compose([[header]] + current, budget))
+            current = []
+        current.append(piece)
+    if current:
+        entries.append(compose([[header]] + current, budget))
+    return entries
+
+
+def tag_as_verdict(case_id: str, res: object, tag: str = VERDICT_TAG) -> str:
     """Tag the entry just written as this case's verdict; '' when it took, else why not.
 
     /entry ignores a tags field (deathstar, 23 Nov), so the tag goes on
@@ -382,7 +445,7 @@ def tag_as_verdict(case_id: str, res: object) -> str:
     problems = []
     try:
         api('/xsoar/public/v1/entry/tags',
-            {'id': entry_id, 'investigationId': f'INCIDENT-{case_id}', 'tags': [VERDICT_TAG]})
+            {'id': entry_id, 'investigationId': f'INCIDENT-{case_id}', 'tags': [tag]})
     except Exception as e:
         demisto.debug(f'SOCFWCaseVerdictReport: could not tag the verdict on case {case_id}: {e}')
         problems.append(f'entry not tagged: {str(e)[:100]}')
@@ -779,9 +842,8 @@ def main() -> None:
     headline = (f"{verdict.upper()}   {conf} {confidence or 'unknown'}"
                 if story else "NO VERDICT — the prompt did not carry this case"
                 if wrong_evidence else "NO VERDICT — model returned nothing")
-    lines = [
-        f"{mark} **CASE {case_id}** — {headline}",
-        "",
+    title = [f"{mark} **CASE {case_id}** — {headline}"]
+    facts = [
         f"  issues        {case.get('IssueCount')}"
         f"   ·  shapes {shape_cov.get('kept')}/{shape_cov.get('total')}"
         f"   ·  contract {contract_cov.get('pct')}%",
@@ -789,10 +851,10 @@ def main() -> None:
         f"  response      {'recommended' if responded else 'not recommended'}",
     ]
     if siblings:
-        lines.append(f"  siblings      {', '.join(siblings)}")
+        facts.append(f"  siblings      {', '.join(siblings)}")
     risk = risk_line(risks)
     if risk:
-        lines.append(f"  risk          {risk}")
+        facts.append(f"  risk          {risk}")
 
     scope = [
         ('compromise', ai.get('compromise_level')),
@@ -801,60 +863,56 @@ def main() -> None:
         ('primary', ai.get('primary_entity_name')),
         ('mitre', ai.get('mitre_tactic')),
     ]
-    scope = [(k, v) for k, v in scope if v]
-    if scope:
-        lines.append("")
-        for k, v in scope:
-            lines.append(f"  {k:<13} {v}")
-
-    if story:
-        lines.append("")
-        lines.append("  **ANALYSIS**")
-        shown = story[:MAX_STORY_LINES]
-        for i, step in enumerate(shown, 1):
-            lines.append(f"  {i}. {step}")
-        if len(story) > len(shown):
-            lines.append(f"  … {len(story) - len(shown)} further step(s) omitted")
+    scope = [f"  {k:<13} {v}" for k, v in scope if v]
 
     # The plans are what the later phases execute, so the analyst sees exactly
     # what will happen, in order, with the handoff marked.
     names = {r.get('id'): r.get('name') for r in (ai.get('scope') or [])
              if isinstance(r, dict)}
+    plans = []
     for plan, label in (('containment_plan', 'CONTAIN'), ('eradication_plan', 'ERADICATE'),
                         ('recovery_plan', 'RECOVER')):
         steps = [x for x in (ai.get(plan) or []) if isinstance(x, dict)]
         if not steps:
             continue
-        lines.append("")
-        lines.append(f"  **{label}**")
+        rendered = []
         for x in steps:
             flag = "  \u270B human" if str(x.get('requires_human')).lower() == 'true' else ""
-            lines.append(f"  {x.get('step', '?')}. {x.get('action')} \u2192 "
-                         f"{names.get(x.get('target'), x.get('target'))}{flag} \u2014 {x.get('why', '')}")
-    if str(ai.get('needs_analyst')).lower() == 'true':
-        lines.append("")
-        lines.append("  \u2B50 needs an analyst")
+            rendered.append(f"  {x.get('step', '?')}. {x.get('action')} \u2192 "
+                            f"{names.get(x.get('target'), x.get('target'))}{flag} \u2014 {x.get('why', '')}")
+        plans.append((f"  **{label}**", rendered))
 
+    needs_analyst = (["  \u2B50 needs an analyst"]
+                     if str(ai.get('needs_analyst')).lower() == 'true' else [])
+    merge = []
     if siblings:
-        lines.append("")
-        lines.append(f"  \U0001F517 **POSSIBLE MERGE** \u2014 shares hosts or users and an "
-                     f"opening time with case {', '.join(siblings)}.")
-        lines.append("     Likely one intrusion across several case records. Evidence "
-                     "for earlier or later stages may sit there rather than here.")
-        lines.append("     The framework marks and does not merge \u2014 an analyst decides.")
+        merge = [f"  \U0001F517 **POSSIBLE MERGE** \u2014 shares hosts or users and an "
+                 f"opening time with case {', '.join(siblings)}.",
+                 "     Likely one intrusion across several case records. Evidence "
+                 "for earlier or later stages may sit there rather than here.",
+                 "     The framework marks and does not merge \u2014 an analyst decides."]
 
+    failure = []
     if verdict == 'inconclusive' and not story:
-        lines.append("")
         if wrong_evidence:
-            lines.append("  \u26ab The AI task's inputs did not resolve to this case: "
-                         f"{ai_error}. The answer was discarded.")
+            failure = ["  \u26ab The AI task's inputs did not resolve to this case: "
+                       f"{ai_error}. The answer was discarded."]
         elif ai_error:
-            lines.append("  \u26ab The model call failed. This is not an empty payload — "
-                         "the prompt never ran.")
-            lines.append(f"     {ai_error}")
+            failure = ["  \u26ab The model call failed. This is not an empty payload — "
+                       "the prompt never ran.", f"     {ai_error}"]
         else:
-            lines.append("  \u26ab No reasoning returned with no call error. The prompt ran "
-                         "and produced nothing; check the inputs resolved.")
+            failure = ["  \u26ab No reasoning returned with no call error. The prompt ran "
+                       "and produced nothing; check the inputs resolved."]
+
+    # The story gets what the verdict entry has left after everything else in
+    # it, so the entry never runs past what the case War Room shows.
+    analysis = []
+    if story:
+        fixed = sum(len(b) for b in (title, facts, scope, needs_analyst, merge)) + 2
+        shown = story[:max(1, min(MAX_STORY_LINES, ENTRY_LINE_BUDGET - fixed))]
+        analysis = ["  **ANALYSIS**"] + [f"  {i}. {step}" for i, step in enumerate(shown, 1)]
+        if len(story) > len(shown):
+            analysis.append(f"  … {len(story) - len(shown)} further step(s) omitted")
 
     # The execution row, now carrying what was concluded rather than only what
     # was sent. event_type matches the existing convention (dedup, auto_triage,
@@ -913,7 +971,14 @@ def main() -> None:
 
     # The entry belongs on the case, not in the JOB's own War Room. Wrap the
     # rendered block so the receiving investigation prints it verbatim.
-    body = '\n'.join(lines)
+    # The case gets the verdict and the plans as separate entries. The JOB's own
+    # War Room gets one entry with everything, for whoever is debugging a run.
+    verdict_entry = compose([title, facts, scope, analysis, needs_analyst, merge, failure])
+    plan_entries = plan_entries_for(f"{mark} {plan_header(case_id)} \u2014 {verdict}, {confidence or 'unknown'} "
+                                    "confidence; verdict in the entry above",
+                                    plans)
+    body = compose([title, facts, scope, analysis] + [[label] + steps for label, steps in plans]
+                   + [needs_analyst, merge, failure], budget=10 ** 6)
     superseded = supersede_prior(case_id)
 
     # Context before War Room. The contract is what downstream phases and the
@@ -944,7 +1009,7 @@ def main() -> None:
     if has_verdict:
         contract_written, contract_note = write_case_contract(
             case_id, ai, case, payload_obj)
-        written, err = post_to_case(case_id, body)
+        written, err = post_report(case_id, verdict_entry, plan_entries)
         issue = member_issue(case_id, payload_obj)
         if issue:
             marked, mark_note = mark_case_title(case_id, issue)
@@ -952,7 +1017,7 @@ def main() -> None:
                 starred, star_note = star_case(issue)
     else:
         contract_written, contract_note = False, 'no verdict, case contract untouched'
-        written, err = post_to_case(case_id, body)
+        written, err = post_report(case_id, verdict_entry, [])
 
     row['case_warroom_written'] = written
     # Written but untagged, or why the write failed.
