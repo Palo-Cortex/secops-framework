@@ -247,10 +247,12 @@ GUNTER = {"reply": {"type": "user", "id": "gunter@skt.local", "score": 135, "nor
                     "risk_level": "HIGH", "reasons": [
                         {"date created": "2026-12-03", "points": 45, "severity": "SEV_030_MEDIUM",
                          "status": "STATUS_010_NEW",
-                         "description": "✱ '[Email] gunter@skt.local - Initial Access: URL Protect Hold' along with 1 other issue"},
+                         "description": "✱ '[Email] gunter@skt.local - Initial Access: URL Protect Hold' "
+                                        "along with 1 other issue"},
                         {"date created": "2026-12-02", "points": 90, "severity": "SEV_040_HIGH",
                          "status": "STATUS_025_RESOLVED",
-                         "description": "✱ '[Email] Gunter@SKT.LOCAL - Initial Access: Malicious Link Clicked' along with 52 other issues"}]}}
+                         "description": "✱ '[Email] Gunter@SKT.LOCAL - Initial Access: Malicious Link Clicked' "
+                                        "along with 52 other issues"}]}}
 # The body deathstar answered with for an id it does not know.
 NOT_FOUND = ('{"reply": {"err_code": 500, "err_msg": "An error occurred while processing XDR public API", '
              '"err_extra": "id \'gunter\' was not found"}}')
@@ -284,7 +286,8 @@ class RiskApi:
 def test_a_found_entity_keeps_its_level_score_and_reasons() -> None:
     """The level, the normalised score and each reason's case, points, severity and status."""
     risk = cis.lookup_risk("user", "gunter@skt.local", RiskApi({"gunter@skt.local": GUNTER}))
-    assert risk["status"] == "found" and risk["risk_level"] == "HIGH" and risk["norm_risk_score"] == 765
+    assert risk["status"] == "found" and risk["risk_level"] == "HIGH"
+    assert risk["norm_risk_score"] == GUNTER["reply"]["norm_risk_score"]
     assert risk["reasons"][1] == {"date": "2026-12-02", "points": 90, "severity": "SEV_040_HIGH",
                                   "status": "STATUS_025_RESOLVED",
                                   "case": "'[Email] Gunter@SKT.LOCAL - Initial Access: Malicious Link Clicked' "
@@ -311,7 +314,7 @@ def test_anything_else_is_unavailable_never_low(answer: object) -> None:
 def test_at_most_five_reasons_travel() -> None:
     """A user in thirty cases does not fill the payload with them."""
     many = {"reply": dict(GUNTER["reply"], reasons=GUNTER["reply"]["reasons"] * 4)}
-    assert len(cis.lookup_risk("user", "g", RiskApi({"g": many}))["reasons"]) == 5
+    assert len(cis.lookup_risk("user", "g", RiskApi({"g": many}))["reasons"]) == cis.MAX_RISK_REASONS
 
 
 def test_lookups_stop_at_the_first_unavailable_in_a_case() -> None:
