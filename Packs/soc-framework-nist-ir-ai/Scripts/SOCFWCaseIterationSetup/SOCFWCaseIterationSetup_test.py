@@ -184,3 +184,14 @@ def test_the_summary_counts_the_shapes(t, monkeypatch):
 def test_the_summary_counts_the_shapes_of_a_payload_object(t, monkeypatch):
     run(t, monkeypatch, dict(CASE, Payload={"shapes": [{}, {}]}))
     assert json.loads(t.results[-1]["readable_output"])[0]["shapes"] == 2
+
+
+FULL_PAYLOAD = {"case_id": "42", "issue_count": 4, "users": ["gunter@skt.local", "bannik$"],
+                "hosts": [{"host_name": "hobgoblin", "n": 3}], "shapes": [{"alert_name": "a", "n": 3}],
+                "sibling_cases": ["43"], "sibling_note": "split intrusion"}
+
+
+def test_the_payload_keeps_every_field_it_arrived_with(t, monkeypatch) -> None:  # noqa: ANN001
+    """Additions to the payload only add keys: everything SOCFWBuildCasePayload wrote arrives unchanged."""
+    payload = json.loads(run(t, monkeypatch, dict(CASE, Payload=json.dumps(FULL_PAYLOAD)))["CaseIter.Payload"])
+    assert {k: v for k, v in payload.items() if k in FULL_PAYLOAD} == FULL_PAYLOAD
