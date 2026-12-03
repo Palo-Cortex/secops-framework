@@ -195,3 +195,42 @@ def test_the_payload_keeps_every_field_it_arrived_with(t, monkeypatch) -> None: 
     """Additions to the payload only add keys: everything SOCFWBuildCasePayload wrote arrives unchanged."""
     payload = json.loads(run(t, monkeypatch, dict(CASE, Payload=json.dumps(FULL_PAYLOAD)))["CaseIter.Payload"])
     assert {k: v for k, v in payload.items() if k in FULL_PAYLOAD} == FULL_PAYLOAD
+
+
+# ── entity risk: who to look up ─────────────────────────────────────────────
+
+def test_users_and_hosts_are_looked_up_as_the_case_holds_them() -> None:
+    """Users go as the case carries them (UPN); hosts by name, most issues first."""
+    payload = {"users": ["gunter@skt.local", "frieda@skt.local"],
+               "hosts": [{"host_name": "bannik", "n": 2}, {"host_name": "hobgoblin", "n": 9}]}
+    assert cis.risk_entities(payload) == [("user", "gunter@skt.local"), ("user", "frieda@skt.local"),
+                                          ("host", "hobgoblin"), ("host", "bannik")]
+
+
+def test_machine_accounts_are_left_to_their_host() -> None:
+    """bannik$ and hobgoblin$@skt.local are hosts acting as users; the host's own score covers them."""
+    payload = {"users": ["bannik$", "hobgoblin$@skt.local", "gunter@skt.local"]}
+    assert cis.risk_entities(payload) == [("user", "gunter@skt.local")]
+
+
+def test_the_same_entity_is_looked_up_once() -> None:
+    """Case differs between sources; the risk API ignores it, so one lookup each."""
+    payload = {"users": ["gunter@skt.local", "Gunter@SKT.LOCAL"],
+               "hosts": [{"host_name": "hobgoblin", "n": 2}, {"host_name": "HOBGOBLIN", "n": 1}]}
+    assert cis.risk_entities(payload) == [("user", "gunter@skt.local"), ("host", "hobgoblin")]
+
+
+def test_at_most_five_users_and_five_hosts() -> None:
+    """A case of a hundred hosts costs ten lookups, not a hundred."""
+    payload = {"users": [f"u{i}@skt.local" for i in range(8)],
+               "hosts": [{"host_name": f"h{i}", "n": i} for i in range(8)]}
+    entities = cis.risk_entities(payload)
+    assert [e for e in entities if e[0] == "user"] == [("user", f"u{i}@skt.local") for i in range(5)]
+    assert [e[1] for e in entities if e[0] == "host"] == ["h7", "h6", "h5", "h4", "h3"]
+
+
+@pytest.mark.parametrize("payload", [{}, {"users": None, "hosts": None}, {"users": "x", "hosts": [None, {"n": 1}]},
+                                     {"users": ["", None], "hosts": [{"host_name": "", "n": 3}]}])
+def test_odd_payloads_give_nothing_to_look_up(payload: dict) -> None:
+    """A payload missing users or hosts, or holding odd values, means no lookups, never an error."""
+    assert cis.risk_entities(payload) == []

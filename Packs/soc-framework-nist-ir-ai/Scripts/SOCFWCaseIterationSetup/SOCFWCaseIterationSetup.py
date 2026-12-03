@@ -126,6 +126,43 @@ def with_catalogue(payload):
         return payload
 
 
+# ── entity risk ──────────────────────────────────────────────────────────────
+
+MAX_RISK_ENTITIES = 5  # per kind: a case of a hundred hosts costs ten lookups
+
+
+def _is_machine_account(user: str) -> bool:
+    """bannik$ or hobgoblin$@skt.local: a host acting as a user, covered by the host's own score."""
+    return user.split('@', 1)[0].endswith('$')
+
+
+def risk_entities(payload: dict) -> list[tuple[str, str]]:
+    """The users and hosts to look up: users as the case holds them, hosts with the most issues first.
+
+    Five of each, machine accounts skipped, each entity once whatever its case.
+    """
+    out, seen = [], set()
+
+    def add(kind: str, name: object) -> None:
+        if not isinstance(name, str) or not name.strip():
+            return
+        key = (kind, name.strip().lower())
+        if key in seen or sum(1 for k, _ in out if k == kind) >= MAX_RISK_ENTITIES:
+            return
+        seen.add(key)
+        out.append((kind, name.strip()))
+
+    users = payload.get('users') if isinstance(payload.get('users'), list) else []
+    for user in users:
+        if isinstance(user, str) and not _is_machine_account(user):
+            add('user', user)
+    hosts = payload.get('hosts') if isinstance(payload.get('hosts'), list) else []
+    rows = [h for h in hosts if isinstance(h, dict)]
+    for row in sorted(rows, key=lambda h: int(h.get('n') or 0), reverse=True):
+        add('host', row.get('host_name'))
+    return out
+
+
 def main() -> None:
     """Write the current case's fields to context for the case analysis task, or stop if none resolved."""
     case = current_case(demisto.args().get('case'))
