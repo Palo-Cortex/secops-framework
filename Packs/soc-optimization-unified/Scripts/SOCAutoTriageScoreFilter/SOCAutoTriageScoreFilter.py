@@ -278,6 +278,68 @@ def tenant_triage():
     return section if isinstance(section, dict) else {}
 
 
+TIME_MAP_LIST = 'SOCActionTimeMap_V3'
+CLOSE_ACTION = 'soc-auto-triage-close'
+# What SOCCommandWrapper records for a core-api-post call, so these rows sit with
+# the wrapper's on the value dashboards' vendor and task widgets.
+CLOSE_VENDOR = 'Core REST API'
+CLOSE_COMMAND = 'core-api-post'
+# The value dashboards count one row per incident, run id and command. A dry run
+# reports the same open case every time it runs, so the run id is fixed: a case
+# counts once however many runs reported it.
+RUN_ID = 'auto_triage'
+# The entry type the platform gives a command that failed, such as getList on a
+# list the tenant does not have.
+ERROR_ENTRY_TYPE = 4
+
+
+def list_document(name: str) -> dict:
+    """The named list as a dict, or {} when it is missing or cannot be read.
+
+    Read with demisto.executeCommand rather than execute_command, for the reason
+    tenant_triage gives: a list the tenant does not have is not an error.
+    """
+    try:
+        res = demisto.executeCommand('getList', {'listName': name})
+    except Exception as e:  # noqa: BLE001
+        demisto.debug(f'{name} unreadable: {e}')
+        return {}
+    entry = res[0] if isinstance(res, list) and res and isinstance(res[0], dict) else {}
+    raw = entry.get('Contents')
+    if entry.get('Type') == ERROR_ENTRY_TYPE or not raw:
+        return {}
+    try:
+        doc = raw if isinstance(raw, dict) else json.loads(raw)
+    except (ValueError, TypeError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def minutes_of(entry: dict) -> int:
+    """Whole minutes from a value entry, or -1 when it holds none that can be used."""
+    try:
+        minutes = int(str(entry.get('time_minutes')).strip())
+    except (TypeError, ValueError):
+        return -1
+    return minutes if minutes >= 0 else -1
+
+
+def close_value() -> tuple:
+    """(minutes, category) an auto-triage close is credited with.
+
+    The tenant's value (SOCFWTenantConfig 'value', set with setValueTags) wins
+    over SOCActionTimeMap_V3, field by field, as it does for every action
+    SOCCommandWrapper records. With neither, a close records 0 minutes.
+    """
+    tenant_values = list_document(TENANT_CONFIG_LIST).get('value')
+    tenant = tenant_values.get(CLOSE_ACTION) if isinstance(tenant_values, dict) else None
+    shipped = list_document(TIME_MAP_LIST).get(CLOSE_ACTION)
+    entries = [entry for entry in (tenant, shipped) if isinstance(entry, dict)]
+    minutes = next((m for m in map(minutes_of, entries) if m >= 0), 0)
+    category = next((str(e['action_category']) for e in entries if e.get('action_category')), '')
+    return minutes, category
+
+
 def resolve_settings(args, overrides):
     """(threshold, window_hours, sources). threshold None means the score is off.
 
@@ -423,8 +485,9 @@ def main() -> None:
     rows = []
     closed_ok = []
     closed_fail = []
+    close_minutes, close_category = close_value()
 
-    def close_batch(selected):
+    def close_batch(selected: list) -> bool:
         """Close one page's passing cases, in-process, before the next fetch.
 
         Fetch and close share one wall-clock budget, and deep offset pagination
@@ -470,6 +533,11 @@ def main() -> None:
                 'shadow_mode_state': 'shadow' if dry_run else 'not_applicable',
                 'lifecycle': 'AUTO_TRIAGE',
                 'phase': 'triage',
+                'run_id': RUN_ID,
+                'vendor': CLOSE_VENDOR,
+                'vendor_command': CLOSE_COMMAND,
+                'action_time_minutes': close_minutes if success else 0,
+                'action_time_category': close_category,
                 'incident_id': incident_id,
                 'incident_domain': inc.get('incident_domain', ''),
                 'aggregated_score': str(inc.get('aggregated_score', '')),

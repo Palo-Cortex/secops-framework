@@ -69,6 +69,19 @@ config timeframe = 1h
 | Dashboard `SOCFW Framework Health - Command Errors` | Failed commands, failure reasons, minutes credited to failures |
 | Lifecycle dashboards | Read the same rows to show would-have-done against did |
 
+??? note "Actions with a shipped value, by `action_category`"
+    Every action in `SOCFrameworkActions_V3` has an entry. The minutes for each are in the `SOCActionTimeMap_V3` table on the
+    [pack overview](overview.md); a tenant changes its own with `!setValueTags`.
+
+    | `action_category` | Actions |
+    |---|---|
+    | `comms` | `soc-close-ticket`, `soc-create-ticket`, `soc-notify-user`, `soc-update-ticket` |
+    | `containment` | `soc-block-domain`, `soc-block-indicators`, `soc-block-network-indicator`, `soc-block-sender`, `soc-clear-sessions`, `soc-disable-user`, `soc-isolate-endpoint`, `soc-quarantine-email`, `soc-quarantine-files`, `soc-retract-email`, `soc-revoke-tokens` |
+    | `enrichment` | `soc-audit-inbox-rules`, `soc-detonate-file`, `soc-enrich-device-logons`, `soc-enrich-domain`, `soc-enrich-endpoint`, `soc-enrich-file`, `soc-enrich-ioc`, `soc-enrich-ip`, `soc-enrich-user`, `soc-enrich-user-manager`, `soc-file-exists`, `soc-get-email-clicks`, `soc-get-email-events`, `soc-get-email-forensics`, `soc-get-email-messages`, `soc-posture-verify-compliance`, `soc-posture-verify-drift`, `soc-posture-verify-misconfig`, `soc-sync-on-duty` |
+    | `eradication` | `soc-delete-file`, `soc-kill-process`, `soc-posture-correct-drift`, `soc-posture-remediate-compliance`, `soc-posture-remediate-misconfig`, `soc-remove-file`, `soc-remove-inbox-rules`, `soc-remove-persistence`, `soc-reset-password`, `soc-run-script`, `soc-search-and-delete-email` |
+    | `recovery` | `soc-deisolate-endpoint`, `soc-enable-user`, `soc-release-email`, `soc-unblock-sender` |
+    | `triage` | `soc-assign-case`, `soc-auto-triage-close`, `soc-auto-triage-skip`, `soc-close-issue`, `soc-close-issue-contained`, `soc-close-issue-unassessed`, `soc-raise-case-severity`, `soc-star-case` |
+
 ---
 
 Verified against **soc-optimization-unified 3.31.1** source · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Universal Command*

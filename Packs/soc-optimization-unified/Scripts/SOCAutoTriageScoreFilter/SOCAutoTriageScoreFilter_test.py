@@ -30,19 +30,23 @@ class Results:
 class Fake:
     """getList for SOCFWTenantConfig, one get_incidents page, closes and dataset rows."""
 
-    def __init__(self, tenant_config=None, cases=(), ai_flagged=(), xql_status="SUCCESS"):  # noqa: ANN001
-        """A tenant with an optional SOCFWTenantConfig, one page of cases and the AI verdicts the XQL returns."""
+    def __init__(self, tenant_config=None, cases=(), ai_flagged=(), xql_status="SUCCESS",  # noqa: ANN001
+                 time_map=None, failing_closes=()):
+        """A tenant with an optional SOCFWTenantConfig and time map, one page of cases and the AI verdicts."""
         self.tenant_config = tenant_config
+        self.time_map, self.failing_closes = time_map, set(failing_closes)
         self.cases = list(cases)
         self.ai_flagged, self.xql_status = list(ai_flagged), xql_status
         self.closed, self.rows = [], []
 
-    def raw(self, command, args):
+    def raw(self, command, args):  # noqa: ANN001, ANN201
+        """Answer demisto.executeCommand: getList for the tenant config or the time map."""
         if command == "getList":
-            if self.tenant_config is None:
-                return [{"Type": 4, "Contents": " - Item not found (8) on list [SOCFWTenantConfig] (2609)"}]
-            body = self.tenant_config if isinstance(self.tenant_config, str) else json.dumps(self.tenant_config)
-            return [{"Type": 1, "Contents": body}]
+            name = args["listName"]
+            held = self.time_map if name == "SOCActionTimeMap_V3" else self.tenant_config
+            if held is None:
+                return [{"Type": 4, "Contents": f" - Item not found (8) on list [{name}] (2609)"}]
+            return [{"Type": 1, "Contents": held if isinstance(held, str) else json.dumps(held)}]
         raise AssertionError(f"unexpected demisto.executeCommand {command}")
 
     def execute(self, command, args):  # noqa: ANN001, ANN201
@@ -58,6 +62,8 @@ class Fake:
             if args["uri"].endswith("get_query_results"):
                 return [{"response": {"reply": {"status": self.xql_status,
                                                 "results": {"data": self.ai_flagged}}}}]
+            if body["incident_id"] in self.failing_closes:
+                raise RuntimeError("update_incident refused")
             self.closed.append(body["incident_id"])
             return [{"response": {"reply": True}}]
         if command == "socfw-post-to-dataset":
@@ -259,3 +265,82 @@ def test_no_flagged_cases_leaves_triage_as_it_was() -> None:
     f = Fake(cases=CASES)
     run(f, score_threshold="40", window_hours="6")
     assert f.closed == ["1"]
+
+
+# ── the analyst time a close is credited with ───────────────────────────────
+
+TIME_MAP = {"id": "SOCActionTimeMap_V3", "soc-auto-triage-close": {"time_minutes": 10, "action_category": "triage"}}
+
+
+def test_a_close_row_carries_the_time_map_value() -> None:
+    """
+    Given: a time map that values an auto-triage close at 10 minutes, category triage
+    When: a live run closes a case
+    Then: the case's row carries those minutes and that category, and names the command that closed it
+    """
+    f = Fake(cases=CASES, time_map=TIME_MAP)
+    run(f, score_threshold="40", window_hours="6")
+    row = f.rows[0]
+    assert (row["action_time_minutes"], row["action_time_category"]) == (10, "triage")
+    assert (row["vendor"], row["vendor_command"]) == ("Core REST API", "core-api-post")
+
+
+def test_a_dry_run_row_carries_the_value_it_would_have_earned() -> None:
+    """
+    Given: the same time map
+    When: a dry run reports the cases it would close
+    Then: every row carries the minutes and category, as a Shadow Mode command row does
+    """
+    f = Fake(tenant_config={"triage": {"score_threshold": 100}}, cases=CASES, time_map=TIME_MAP)
+    run(f, score_threshold="40", window_hours="6", dry_run="true")
+    assert len(f.rows) == CLOSABLE_AT_100
+    assert {(r["action_time_minutes"], r["action_time_category"]) for r in f.rows} == {(10, "triage")}
+
+
+def test_a_tenant_value_wins_over_the_time_map() -> None:
+    """
+    Given: a tenant value of 4 minutes for the close, set with setValueTags, and no tenant category
+    When: a live run closes a case
+    Then: the row carries the tenant's minutes and the time map's category
+    """
+    tenant = {"value": {"soc-auto-triage-close": {"time_minutes": 4}}}
+    f = Fake(tenant_config=tenant, cases=CASES, time_map=TIME_MAP)
+    run(f, score_threshold="40", window_hours="6")
+    assert (f.rows[0]["action_time_minutes"], f.rows[0]["action_time_category"]) == (4, "triage")
+
+
+@pytest.mark.parametrize("time_map", [None, "not json", {"soc-auto-triage-close": {"time_minutes": "lots"}}])
+def test_no_usable_value_records_zero_and_still_closes(time_map: object) -> None:
+    """
+    Given: a time map that is missing, unreadable, or holds minutes that are not a number
+    When: a live run closes a case
+    Then: the case is still closed and its row records 0 minutes
+    """
+    f = Fake(cases=CASES, time_map=time_map)
+    run(f, score_threshold="40", window_hours="6")
+    assert f.closed == ["1"] and f.rows[0]["action_time_minutes"] == 0
+
+
+def test_a_close_that_failed_earns_no_time() -> None:
+    """
+    Given: a case the platform refuses to close
+    When: a live run tries to close it
+    Then: its row is an error and records 0 minutes
+    """
+    f = Fake(cases=CASES, time_map=TIME_MAP, failing_closes={"1"})
+    run(f, score_threshold="40", window_hours="6")
+    assert f.rows[0]["has_error"] is True and f.rows[0]["action_time_minutes"] == 0
+
+
+def test_two_dry_runs_report_a_case_under_one_key() -> None:
+    """
+    Given: a dry run that reports the same open case every time it runs
+    When: it runs twice
+    Then: both rows share incident, run id and command, so the dashboards count the case once
+    """
+    keys = set()
+    for _ in range(2):
+        f = Fake(cases=CASES, time_map=TIME_MAP)
+        run(f, score_threshold="40", window_hours="6", dry_run="true")
+        keys.add((f.rows[0]["incident_id"], f.rows[0]["run_id"], f.rows[0]["vendor_command"]))
+    assert len(keys) == 1 and all(part for part in next(iter(keys)))
