@@ -21,6 +21,7 @@ import pytest
 HERE = os.path.dirname(__file__)
 PACK = os.path.dirname(os.path.dirname(HERE))
 SHIPPED = os.path.join(PACK, "Lists", "SOCActionTimeMap_V3", "SOCActionTimeMap_V3_data.json")
+ACTIONS = os.path.join(PACK, "Lists", "SOCFrameworkActions_V3", "SOCFrameworkActions_V3_data.json")
 TENANT = "SOCFWTenantConfig"
 
 
@@ -284,8 +285,10 @@ def test_every_framework_action_has_a_shipped_value():
     When: an action is in the actions list
     Then: the time map gives it whole minutes of 0 or more, so it counts on the value dashboards
     """
-    actions = json.load(open(os.path.join(PACK, "Lists", "SOCFrameworkActions_V3", "SOCFrameworkActions_V3_data.json")))
-    ship = json.load(open(SHIPPED))
+    with open(ACTIONS) as actions_file:
+        actions = json.load(actions_file)
+    with open(SHIPPED) as shipped_file:
+        ship = json.load(shipped_file)
     names = {k for k, v in actions.items() if isinstance(v, dict)}
     assert sorted(names - set(ship)) == []
     minutes = {k: v.get("time_minutes") for k, v in ship.items() if isinstance(v, dict)}

@@ -39,7 +39,8 @@ class Fake:
         self.ai_flagged, self.xql_status = list(ai_flagged), xql_status
         self.closed, self.rows = [], []
 
-    def raw(self, command, args):
+    def raw(self, command, args):  # noqa: ANN001, ANN201
+        """Answer demisto.executeCommand: getList for the tenant config or the time map."""
         if command == "getList":
             name = args["listName"]
             held = self.time_map if name == "SOCActionTimeMap_V3" else self.tenant_config

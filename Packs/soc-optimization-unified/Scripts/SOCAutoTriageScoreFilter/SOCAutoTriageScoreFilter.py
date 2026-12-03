@@ -288,6 +288,9 @@ CLOSE_COMMAND = 'core-api-post'
 # reports the same open case every time it runs, so the run id is fixed: a case
 # counts once however many runs reported it.
 RUN_ID = 'auto_triage'
+# The entry type the platform gives a command that failed, such as getList on a
+# list the tenant does not have.
+ERROR_ENTRY_TYPE = 4
 
 
 def list_document(name: str) -> dict:
@@ -303,7 +306,7 @@ def list_document(name: str) -> dict:
         return {}
     entry = res[0] if isinstance(res, list) and res and isinstance(res[0], dict) else {}
     raw = entry.get('Contents')
-    if entry.get('Type') == 4 or not raw:
+    if entry.get('Type') == ERROR_ENTRY_TYPE or not raw:
         return {}
     try:
         doc = raw if isinstance(raw, dict) else json.loads(raw)
@@ -484,7 +487,7 @@ def main() -> None:
     closed_fail = []
     close_minutes, close_category = close_value()
 
-    def close_batch(selected):
+    def close_batch(selected: list) -> bool:
         """Close one page's passing cases, in-process, before the next fetch.
 
         Fetch and close share one wall-clock budget, and deep offset pagination
