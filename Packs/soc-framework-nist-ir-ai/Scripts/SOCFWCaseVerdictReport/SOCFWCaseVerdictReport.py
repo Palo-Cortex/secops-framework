@@ -686,7 +686,7 @@ def risk_counts(risks: object) -> dict:
             'entity_risk_unknown': sum(1 for r in rows if r.get('status') == 'unavailable')}
 
 
-def post_execution_row(row):
+def post_execution_row(row: dict) -> tuple[bool, str]:
     """Write the verdict row to xsiam_socfw_ir_execution_raw from this script.
 
     Verified on the tenant: socfw-post-to-dataset accepts the full row - 45 of
@@ -705,12 +705,20 @@ def post_execution_row(row):
                                      {'JSON': blob, 'using': EXECUTION_WRITER})
         if isinstance(res, list):
             res = res[0] if res else {}
-        said = str((res or {}).get('Contents') or '')
-        # Confirm from the response, not from the absence of an exception. The
-        # writer answers "Posted N event(s) to the HTTP Collector."
-        if 'post' not in said.lower() and 'event' not in said.lower():
-            return False, f'unconfirmed: {said[:80]}'
-        return True, f'{len(row)} fields, {len(blob)}B'
+        res = res if isinstance(res, dict) else {}
+        said = str(res.get('Contents') or '')
+        # An error entry is the writer saying the row did not go. Its text is
+        # not searched for a confirmation: "Failed to execute
+        # socfw-post-to-dataset" contains "post".
+        if res.get('Type') == entryTypes['error']:
+            return False, said[:100] or 'the writer returned an error entry with no text'
+        # The writer answers "Posted N event(s) to the HTTP Collector." It has
+        # also answered with empty contents while the row landed, so a missing
+        # confirmation is reported as that and not as a row that was not written.
+        size = f'{len(row)} fields, {len(blob)}B'
+        if 'posted' not in said.lower():
+            return True, f'{size}, sent with no confirmation from the writer'
+        return True, size
     except Exception as e:
         demisto.debug(f'SOCFWCaseVerdictReport: execution row post failed: {e}')
         return False, str(e)[:100]

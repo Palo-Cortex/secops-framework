@@ -57,12 +57,14 @@ class Tenant:
     """What the script reaches through executeCommand, recorded."""
 
     def __init__(self):
+        """Start with a tenant that answers every call with success."""
         self.calls = []        # (command, uri or None, body or args)
         self.entries = []      # investigation entries the reads return
         self.title = "Phishing along with 3 other issues"
         self.contract_reply = "34 leaves written"
         self.fail = set()      # uris that answer with an error entry
         self.row_reply = "Posted 1 event(s) to the HTTP Collector."
+        self.row_type = 1      # 4 when the dataset writer answers with an error entry
         self.search = {"data": [{"id": "9001"}]}
         self.context = {}
         self.results = []
@@ -74,7 +76,7 @@ class Tenant:
             return [{"Type": 1, "Contents": json.dumps(PHASE_CONTRACT)}]
         if cmd == "socfw-post-to-dataset":
             self.calls.append((cmd, None, json.loads(args["JSON"])))
-            return [{"Type": 1, "Contents": self.row_reply}]
+            return [{"Type": self.row_type, "Contents": self.row_reply}]
         uri, body = args["uri"], json.loads(args["body"])
         self.calls.append((cmd, uri, body))
         if uri in self.fail:
@@ -404,13 +406,22 @@ def test_a_prompt_must_carry_this_cases_evidence(prompt: str, problem: str) -> N
     assert vr.evidence_problem(prompt + "\nAnswer:\n{}", "42") == problem
 
 
-@pytest.mark.parametrize("reply,ok", [
-    ("Posted 1 event(s) to the HTTP Collector.", True),
-    ("", False),
+@pytest.mark.parametrize("entry_type,reply,posted,says", [
+    (1, "Posted 1 event(s) to the HTTP Collector.", True, "fields"),
+    (1, "", True, "no confirmation"),
+    (4, "Failed to execute socfw-post-to-dataset", False, "Failed to execute"),
 ])
-def test_the_row_counts_as_posted_only_on_the_writers_word(t, reply, ok):
-    t.row_reply = reply
-    assert vr.post_execution_row({"case_id": "42"})[0] is ok
+def test_only_an_error_from_the_writer_counts_as_a_row_not_written(t, entry_type, reply, posted, says) -> None:  # noqa: ANN001
+    """
+    Given the dataset writer's reply: its confirmation, nothing at all, or an error entry
+    When the row is posted
+    Then only the error counts as not written. On a production tenant the writer
+    answered with empty contents while the row landed, and the report raised a
+    false "LEDGER ROW NOT WRITTEN".
+    """
+    t.row_type, t.row_reply = entry_type, reply
+    ok, note = vr.post_execution_row({"case_id": "42"})
+    assert ok is posted and says in note
 
 
 # -- main ---------------------------------------------------------------------
@@ -480,7 +491,8 @@ def test_a_failed_model_call_is_named_as_the_cause(t, monkeypatch):
 
 
 def test_a_dropped_row_is_said_out_loud(t, monkeypatch):
-    t.row_reply = ""
+    """A row the writer refused is named in the JOB War Room entry."""
+    t.row_type, t.row_reply = 4, "Failed to execute socfw-post-to-dataset"
     _, out = run_main(t, monkeypatch, ai_output=json.dumps(ANSWER))
     assert "LEDGER ROW NOT WRITTEN" in out
 
