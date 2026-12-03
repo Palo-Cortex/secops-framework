@@ -162,6 +162,7 @@ def main() -> None:
     max_wait_minutes = float(demisto.args().get('max_wait_minutes') or 120)
     now_ms = int(datetime.utcnow().timestamp() * 1000)
     deferred_coverage = []
+    coverage_unchanged = []
 
     payloads = []
     uncontracted = []
@@ -198,6 +199,14 @@ def main() -> None:
             deferred_coverage.append({'case_id': cid, 'covered': cov_ok,
                                       'total': cov_total, 'pct': cov_pct,
                                       'age_minutes': round(age_min, 1)})
+            continue
+
+        # Picked again only because the last analysis missed some contracts
+        # (SOCFWCaseSelect sets recheck_covered). If no further contract has
+        # landed, the evidence is what was already analysed.
+        analysed_covered = cand.get('recheck_covered')
+        if analysed_covered is not None and cov_ok <= int(analysed_covered):
+            coverage_unchanged.append({'case_id': cid, 'covered': cov_ok, 'total': cov_total})
             continue
 
         case_shapes = sorted(shapes.get(cid, []),
@@ -335,6 +344,11 @@ def main() -> None:
             f'executing (returns next run; forced past {max_wait_minutes}m old)',
             deferred_coverage)
 
+    if coverage_unchanged:
+        readable += '\n\n' + tableToMarkdown(
+            'Skipped — already analysed, no new issues, and coverage has not risen since',
+            coverage_unchanged)
+
     if single_shape:
         readable += '\n\n' + tableToMarkdown(
             f'Skipped — fewer than {min_shapes} shapes and under {campaign_issues} '
@@ -363,6 +377,7 @@ def main() -> None:
         # count is what distinguishes "waiting for evidence" from "nothing to do".
         'cases_deferred_coverage': len(deferred_coverage),
         'min_coverage_pct': min_coverage_pct,
+        'cases_coverage_unchanged': len(coverage_unchanged),
         'cases_single_shape': len(single_shape),
         'skipped_unchanged': stats.get('skipped_unchanged'),
         'skipped_unchanged_on_case': stats.get('skipped_unchanged_on_case'),

@@ -453,3 +453,27 @@ def test_every_downstream_path_is_assigned(t, monkeypatch):
     out = t.results[-1]["readable_output"]
     assert "XQL: 3 queries, 0.0 charged, 0 rows" in out
     assert "Cleared raw aggregate context: PaloAltoNetworksXQL" in out
+
+
+# ── a case picked again only for coverage ────────────────────────────────────
+
+def test_a_coverage_recheck_with_no_new_contract_is_not_analysed_again(t, monkeypatch) -> None:  # noqa: ANN001
+    """
+    Given a case already analysed at 3 of 4 issues and picked again only for coverage
+    When still only 3 of its issues have a contract
+    Then no payload is built, so no analysis is spent on unchanged evidence
+    """
+    ctx = run(t, monkeypatch, [cand("1", created=now_ms(500), recheck_covered=3)],
+              shapes=[shape("1", "a", 2), shape("1", "b", 2)], cov=[coverage("1", 4, 3)])
+    assert ctx["SOCFramework.Case.Payloads"] == []
+    rows = ctx["SOCFramework.Case.ExecutionRows"]
+    assert rows[0]["cases_coverage_unchanged"] == 1 and len(rows) == 1
+    assert "coverage has not risen" in t.results[-1]["readable_output"]
+
+
+def test_a_coverage_recheck_is_analysed_once_another_contract_lands(t, monkeypatch) -> None:  # noqa: ANN001
+    """Coverage that rose since the last analysis is new evidence."""
+    ctx = run(t, monkeypatch, [cand("1", created=now_ms(500), recheck_covered=2)],
+              shapes=[shape("1", "a", 2), shape("1", "b", 2)], cov=[coverage("1", 4, 3)])
+    assert len(ctx["SOCFramework.Case.Payloads"]) == 1
+    assert ctx["SOCFramework.Case.ExecutionRows"][0]["cases_coverage_unchanged"] == 0

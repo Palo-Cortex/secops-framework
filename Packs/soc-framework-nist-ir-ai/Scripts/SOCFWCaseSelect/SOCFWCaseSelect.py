@@ -485,6 +485,15 @@ def main() -> None:
                 if wm is not None and not grew and incomplete:
                     recheck_coverage += 1
 
+                # A case with no new issue is here only because its last
+                # analysis missed some contracts. Whether any have landed since
+                # is not known until the coverage query runs, so the candidate
+                # carries what was covered then and SOCFWBuildCasePayload drops
+                # it if that has not risen. A case that never reaches full
+                # coverage would otherwise be analysed again on the same evidence.
+                seen = [r for r in (wm, record) if r is not None]
+                recheck = bool(seen) and not any(changes(r, alert_count)[0] for r in seen)
+
                 candidates.append({
                     'case_id': case_id,
                     'alert_count': alert_count,
@@ -499,6 +508,7 @@ def main() -> None:
                     'creation_time': inc.get('creation_time'),
                     'modification_time': inc.get('modification_time'),
                     'prior_watermark': watermark.get(case_id),
+                    **({'recheck_covered': max(r['covered_issues'] for r in seen)} if recheck else {}),
                 })
             except Exception as e:
                 demisto.debug(f'SOCFWCaseSelect: skipping malformed case: {e}')
@@ -570,8 +580,8 @@ def main() -> None:
     demisto.setContext('SOCFramework.Case.Candidates', candidates)
     demisto.setContext('SOCFramework.Case.CandidateFilter', candidate_filter)
     demisto.setContext('SOCFramework.Case.SelectStats', stats)
-    # The JOB's aggregate queries size their time frame from this key. A tenant
-    # window would otherwise select cases those queries cannot see.
+    # Recorded for the JOB. Its aggregate queries look back a fixed 7 days, so a
+    # case selected in any window is visible to them.
     demisto.setContext('SOCFramework.Case.Config.CaseWindowHours', str(window_hours))
 
     return_results(CommandResults(
