@@ -130,11 +130,11 @@ def main() -> None:
     """Collapse each candidate case into a payload, and write the payloads and the execution rows."""
     args = demisto.args()
     max_shapes = int(args.get('max_shapes') or 40)
-    # Noise is many issues of one shape - two hundred scan alerts from one
-    # address clears an issue-count floor and is worth nothing. Distinct shapes
-    # is the discriminator, and it is known here, before the expensive step. The
-    # aggregate has already been paid for; the AI call has not.
-    min_shapes = int(args.get('min_shapes') or 2)
+    # Distinct shapes a case needs before the AI call. 1 analyses every case that
+    # reaches here: a second issue of the same alert still gets a case verdict,
+    # which replaces the single-issue case note. Raising it skips small cases of
+    # one repeated alert as noise; campaign_issues still analyses large ones.
+    min_shapes = int(args.get('min_shapes') or 1)
     # Volume separates a campaign from noise. Both are single-shape - four
     # hundred phishing emails are one shape with a high count, and so are two
     # hundred scan alerts. Shape count alone would skip the campaign, which is

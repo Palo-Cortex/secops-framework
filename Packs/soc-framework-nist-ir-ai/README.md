@@ -233,7 +233,7 @@ Auto-close is **not** built yet — the assessment writes a verdict and does not
 | `CaseWindowHours` | 6 | Only consider cases modified within this window |
 | `CaseCases` | all | `all` analyses every case, starred or not; `unstarred` leaves starred cases to analysts. |
 | `CaseMinIssues` | 2 | Single-issue cases go to the per-category prompts instead |
-| `CaseMinShapes` | 2 | Repetition is not a chain |
+| `CaseMinShapes` | 1 | Every case of two or more issues gets a verdict; raise to skip small cases of one repeated alert |
 | `CaseCampaignIssues` | 20 | Above this, a single-shape case is a campaign and is analysed |
 | `CaseMinScore` | 0 | Optional `predicted_score` floor. 0 disables it |
 

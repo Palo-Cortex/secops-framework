@@ -220,9 +220,21 @@ def test_a_case_with_no_creation_time_below_full_coverage_is_deferred_every_run(
     assert ctx["SOCFramework.Case.ExecutionRows"][0]["cases_deferred_coverage"] == 1
 
 
+def test_a_second_issue_of_the_same_shape_gets_a_case_verdict(t, monkeypatch) -> None:  # noqa: ANN001
+    """
+    Given a case of two issues of one alert (the first had a single-issue case note)
+    When the payloads are built with the shipped settings
+    Then the case is analysed, so a case verdict takes over from the note
+    """
+    ctx = run(t, monkeypatch, [cand("1", alert_count=2)],
+              shapes=[shape("1", "URL Protect Hold", 2)], cov=[coverage("1", 2, 2)])
+    assert [p["ID"] for p in ctx["SOCFramework.Case.Payloads"]] == ["1"]
+    assert ctx["SOCFramework.Case.SingleShape"] == []
+
+
 def test_repetition_below_the_campaign_size_is_skipped(t, monkeypatch):
     ctx = run(t, monkeypatch, [cand("1")],
-              shapes=[shape("1", "Port scan", 19)], cov=[coverage("1", 19, 19)])
+              shapes=[shape("1", "Port scan", 19)], cov=[coverage("1", 19, 19)], min_shapes="2")
     assert ctx["SOCFramework.Case.Payloads"] == []
     assert ctx["SOCFramework.Case.SingleShape"] == [
         {"case_id": "1", "issues": 19, "shapes": 1, "top_shape": "Port scan"}]
@@ -237,7 +249,7 @@ def test_a_single_shape_campaign_is_analysed(t, monkeypatch):
 def test_the_top_shape_falls_back_to_the_issues_dataset_name(t, monkeypatch):
     ctx = run(t, monkeypatch, [cand("1")],
               shapes=[{"incident_id": "1", "xdm.issue.name": "X", "n": 1}],
-              cov=[coverage("1", 1, 1)])
+              cov=[coverage("1", 1, 1)], min_shapes="2")
     assert ctx["SOCFramework.Case.SingleShape"][0]["top_shape"] == "X"
 
 

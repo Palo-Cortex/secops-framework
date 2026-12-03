@@ -46,12 +46,12 @@ args:
   description: The candidate case objects emitted by SOCFWCaseSelect.
   isArray: true
 - name: min_shapes
-  description: Distinct alert shapes a case must contain to be analysed. Noise is
-    many issues of one shape - two hundred scan alerts from one address clears an
-    issue-count floor and is worth nothing, while a real case shows several distinct
-    shapes. Checked after the aggregate, which is cheap, and before the AI call,
-    which is not.
-  defaultValue: "2"
+  description: Distinct alert shapes a case must contain to be analysed. 1 analyses
+    every case of two or more issues, so a second issue of the same alert still gets
+    a case verdict. Raise it to skip small cases of one repeated alert as noise;
+    campaign_issues still analyses large ones. Checked after the aggregate and before
+    the AI call.
+  defaultValue: "1"
 - name: campaign_issues
   description: Issue count above which a single-shape case is analysed anyway. A
     campaign and a noise flood are both single-shape - four hundred phishing emails
