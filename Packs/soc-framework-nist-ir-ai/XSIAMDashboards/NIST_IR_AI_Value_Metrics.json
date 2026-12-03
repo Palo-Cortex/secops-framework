@@ -1,9 +1,9 @@
 {
     "id": "66abd262c1434ed8b18600cfac16b53f",
-    "name": "NIST IR - Value Metrics (AI)",
+    "name": "NIST IR AI - Value Metrics",
     "dashboards_data": [
         {
-            "name": "NIST IR - Value Metrics (AI)",
+            "name": "NIST IR AI - Value Metrics",
             "description": "Actions taken by XSIAM for the SOC",
             "status": "ENABLED",
             "layout": [
@@ -780,7 +780,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| alter avg_mttd_sec = coalesce(avg_mttd_sec, 0)\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -811,7 +811,7 @@
                                 "type": "Custom XQL",
                                 "width": 25,
                                 "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = coalesce(divide(secs, 60), 0)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -1804,7 +1804,7 @@
             "creation_time": 1785684000000,
             "description": "The point product's detection time (the issue's observation time) to the issue being created, in seconds, averaged over the issues the SOC Framework gave a verdict. Most of it is ingestion and correlation; Time to Ingest shows ingestion on its own. Point-product based, so never the headline number.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| alter avg_mttd_sec = coalesce(avg_mttd_sec, 0)\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -1845,7 +1845,7 @@
             "creation_time": 1785684000000,
             "description": "Issue created to the first containment action recorded in production, in minutes, averaged over the issues contained. Plan rows do not count. Same definition as the readout's containment time. An issue first reached a day or more after it was created (a playbook rerun) is left out.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = divide(secs, 60)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = coalesce(divide(secs, 60), 0)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },

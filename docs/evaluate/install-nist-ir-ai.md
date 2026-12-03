@@ -150,7 +150,7 @@ config timeframe = 1h
 ## Next
 
 - **Run a scenario** — replay a known attack and watch the assessment, the case verdict and the shadowed containment.
-- **Read the dashboards** — `NIST IR - Value Driver Metrics (AI)`, `NIST IR - Value Metrics (AI)` and `NIST IR - Value Metrics Shadow Mode (AI)`.
+- **Read the dashboards** — `NIST IR AI - Value Driver Metrics`, `NIST IR AI - Value Metrics` and `NIST IR AI - Value Metrics Shadow Mode`.
 - **Take NIST IR AI live** (Deploy to production) — close decision, elevate and emergency response, one actor and one action at a time.
 
 ---
