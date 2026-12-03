@@ -278,6 +278,20 @@ def test_the_shipped_list_reads_and_every_category_is_accepted():
     assert {v["action_category"] for v in ship.values() if isinstance(v, dict)} <= set(module.CATEGORIES)
 
 
+def test_every_framework_action_has_a_shipped_value():
+    """
+    Given: the shipped actions list and the shipped time map
+    When: an action is in the actions list
+    Then: the time map gives it whole minutes of 0 or more, so it counts on the value dashboards
+    """
+    actions = json.load(open(os.path.join(PACK, "Lists", "SOCFrameworkActions_V3", "SOCFrameworkActions_V3_data.json")))
+    ship = json.load(open(SHIPPED))
+    names = {k for k, v in actions.items() if isinstance(v, dict)}
+    assert sorted(names - set(ship)) == []
+    minutes = {k: v.get("time_minutes") for k, v in ship.items() if isinstance(v, dict)}
+    assert {k: m for k, m in minutes.items() if not isinstance(m, int) or m < 0} == {}
+
+
 def test_yml_matches_the_script():
     import yaml
     spec = yaml.safe_load(open(os.path.join(HERE, "setValueTags.yml")))

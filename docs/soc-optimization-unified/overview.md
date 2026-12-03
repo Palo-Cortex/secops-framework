@@ -139,7 +139,7 @@ Shipped defaults, read from each list's `_data.json`. Change them on the tenant 
     | `soc-notify-user` | `comms` |  |
     | `soc-block-domain` | `indicator` |  |
 
-??? note "`SOCActionTimeMap_V3` — 31 keys"
+??? note "`SOCActionTimeMap_V3` — 57 keys"
 
     Maps each SOC Framework Universal Command action to an estimated analyst time-to-complete (time_minutes) and action classification (action_category). Customer-editable — update time_minutes to refl...
 
@@ -176,6 +176,32 @@ Shipped defaults, read from each list's `_data.json`. Change them on the tenant 
     | `soc-search-and-delete-email` | `10 min, eradication` |  |
     | `soc-unblock-sender` | `10 min, recovery` |  |
     | `soc-block-domain` | `15 min, containment` |  |
+    | `soc-close-issue` | `3 min, triage` |  |
+    | `soc-close-issue-contained` | `3 min, triage` |  |
+    | `soc-close-issue-unassessed` | `3 min, triage` |  |
+    | `soc-star-case` | `1 min, triage` |  |
+    | `soc-raise-case-severity` | `1 min, triage` |  |
+    | `soc-assign-case` | `3 min, triage` |  |
+    | `soc-get-email-clicks` | `3 min, enrichment` |  |
+    | `soc-get-email-messages` | `3 min, enrichment` |  |
+    | `soc-get-email-forensics` | `3 min, enrichment` |  |
+    | `soc-enrich-device-logons` | `3 min, enrichment` |  |
+    | `soc-enrich-user-manager` | `3 min, enrichment` |  |
+    | `soc-detonate-file` | `10 min, enrichment` |  |
+    | `soc-sync-on-duty` | `0 min, enrichment` |  |
+    | `soc-block-indicators` | `15 min, containment` |  |
+    | `soc-block-network-indicator` | `15 min, containment` |  |
+    | `soc-delete-file` | `10 min, eradication` |  |
+    | `soc-release-email` | `10 min, recovery` |  |
+    | `soc-create-ticket` | `5 min, comms` |  |
+    | `soc-update-ticket` | `2 min, comms` |  |
+    | `soc-close-ticket` | `2 min, comms` |  |
+    | `soc-posture-verify-compliance` | `3 min, enrichment` |  |
+    | `soc-posture-verify-drift` | `3 min, enrichment` |  |
+    | `soc-posture-verify-misconfig` | `3 min, enrichment` |  |
+    | `soc-posture-remediate-compliance` | `15 min, eradication` |  |
+    | `soc-posture-correct-drift` | `15 min, eradication` |  |
+    | `soc-posture-remediate-misconfig` | `15 min, eradication` |  |
 
 ??? note "`SOCFWConfigModes` — 1 keys"
 
