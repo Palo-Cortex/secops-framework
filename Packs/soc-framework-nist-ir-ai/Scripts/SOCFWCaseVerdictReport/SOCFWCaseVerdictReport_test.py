@@ -615,3 +615,46 @@ def test_a_refused_note_mark_is_reported_on_the_row(t, monkeypatch) -> None:  # 
 def test_the_single_issue_note_is_superseded_by_the_case_verdict() -> None:
     """The note posted while the case held one issue is superseded when the first case verdict lands."""
     assert vr.is_verdict({"tags": [vr.ISSUE_NOTE_TAG], "contents": "issue note"}, "42")
+
+
+# ── entity risk in the verdict ──────────────────────────────────────────────
+
+RISK = [{"type": "user", "id": "gunter@skt.local", "status": "found", "risk_level": "HIGH", "norm_risk_score": 765},
+        {"type": "host", "id": "hobgoblin", "status": "found", "risk_level": "HIGH", "norm_risk_score": 990},
+        {"type": "user", "id": "frieda@skt.local", "status": "not_found"},
+        {"type": "host", "id": "bannik", "status": "unavailable", "why": "Forbidden"}]
+
+
+def test_the_risk_line_names_each_entity_with_its_level() -> None:
+    """Found shows level and score; no history and unknown say so in words."""
+    assert vr.risk_line(RISK) == ("gunter@skt.local HIGH 765 · hobgoblin HIGH 990 · "
+                                  "frieda@skt.local no history · bannik unknown")
+
+
+def test_no_lookups_means_no_risk_line() -> None:
+    """A case whose payload carries no entity_risk gets no line, not an empty one."""
+    assert vr.risk_line(None) is None and vr.risk_line([]) is None
+
+
+def test_a_tenant_without_the_risk_score_says_so_once() -> None:
+    """Every lookup unavailable reads as one line with the reason, not a list of unknowns."""
+    every = [dict(r, status="unavailable", why="Forbidden. Access was denied") for r in RISK]
+    assert vr.risk_line(every) == "unavailable on this tenant (Forbidden. Access was denied)"
+
+
+def test_the_verdict_and_row_carry_entity_risk(t, monkeypatch) -> None:  # noqa: ANN001
+    """
+    Given a case payload with entity risk
+    When the case verdict is reported
+    Then the War Room entry shows the risk line, and the row counts what was found, high and unknown
+    """
+    payload = json.dumps(dict(json.loads(PAYLOAD), entity_risk=RISK))
+    row, out = run_main(t, monkeypatch, ai_output=json.dumps(ANSWER), payload=payload)
+    assert "risk          gunter@skt.local HIGH 765" in out
+    assert (row["entity_risk_found"], row["entity_risk_high"], row["entity_risk_unknown"]) == (2, 2, 1)
+
+
+def test_a_payload_without_entity_risk_leaves_the_row_empty(t, monkeypatch) -> None:  # noqa: ANN001
+    """No lookups is not zero risk: the counts stay empty rather than reading 0."""
+    row, out = run_main(t, monkeypatch, ai_output=json.dumps(ANSWER))
+    assert row["entity_risk_found"] is None and "risk  " not in out
