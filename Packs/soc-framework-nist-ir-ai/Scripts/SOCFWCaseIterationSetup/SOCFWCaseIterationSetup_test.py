@@ -28,6 +28,7 @@ sys.modules["demistomock"] = demisto
 csp = types.ModuleType("CommonServerPython")
 csp.CommandResults = lambda **k: k
 csp.tableToMarkdown = lambda title, rows: json.dumps(rows)
+csp.entryTypes = {"error": 4, "note": 1}
 
 
 def _return_error(msg):
@@ -46,6 +47,9 @@ def _get(obj, path):
             return None
         obj = obj.get(part)
     return obj
+
+
+demisto.get = _get
 
 
 ACTIONS = {
@@ -234,3 +238,92 @@ def test_at_most_five_users_and_five_hosts() -> None:
 def test_odd_payloads_give_nothing_to_look_up(payload: dict) -> None:
     """A payload missing users or hosts, or holding odd values, means no lookups, never an error."""
     assert cis.risk_entities(payload) == []
+
+
+# ── entity risk: one lookup, three outcomes ─────────────────────────────────
+
+# The reply deathstar gave for SKT\gunter (2 Dec 2026), reasons cut to two.
+GUNTER = {"reply": {"type": "user", "id": "gunter@skt.local", "score": 135, "norm_risk_score": 765,
+                    "risk_level": "HIGH", "reasons": [
+                        {"date created": "2026-12-03", "points": 45, "severity": "SEV_030_MEDIUM",
+                         "status": "STATUS_010_NEW",
+                         "description": "✱ '[Email] gunter@skt.local - Initial Access: URL Protect Hold' along with 1 other issue"},
+                        {"date created": "2026-12-02", "points": 90, "severity": "SEV_040_HIGH",
+                         "status": "STATUS_025_RESOLVED",
+                         "description": "✱ '[Email] Gunter@SKT.LOCAL - Initial Access: Malicious Link Clicked' along with 52 other issues"}]}}
+# The body deathstar answered with for an id it does not know.
+NOT_FOUND = ('{"reply": {"err_code": 500, "err_msg": "An error occurred while processing XDR public API", '
+             '"err_extra": "id \'gunter\' was not found"}}')
+
+
+def api_reply(answer: object) -> object:
+    """What core-api-post hands back: the reply under response, an error entry for text, or a raise."""
+    if isinstance(answer, Exception):
+        raise answer
+    if isinstance(answer, str):
+        return [{"Type": 4, "Contents": f"Error in API call [500] - Internal Server Error\n{answer}"}]
+    return [{"Type": 1, "Contents": {"response": answer}}]
+
+
+class RiskApi:
+    """core-api-post answering get_risk_score per id; anything else is refused."""
+
+    def __init__(self, answers: dict) -> None:
+        """answers maps an id to a reply dict, an error body, or an exception."""
+        self.answers, self.asked = answers, []
+
+    def __call__(self, command: str, args: dict) -> object:
+        """Answer one call."""
+        body = json.loads(args["body"])
+        assert command == "core-api-post" and args["uri"] == "/public_api/v1/get_risk_score"
+        entity = body["request_data"]["id"]
+        self.asked.append(entity)
+        return api_reply(self.answers.get(entity, RuntimeError("no answer")))
+
+
+def test_a_found_entity_keeps_its_level_score_and_reasons() -> None:
+    """The level, the normalised score and each reason's case, points, severity and status."""
+    risk = cis.lookup_risk("user", "gunter@skt.local", RiskApi({"gunter@skt.local": GUNTER}))
+    assert risk["status"] == "found" and risk["risk_level"] == "HIGH" and risk["norm_risk_score"] == 765
+    assert risk["reasons"][1] == {"date": "2026-12-02", "points": 90, "severity": "SEV_040_HIGH",
+                                  "status": "STATUS_025_RESOLVED",
+                                  "case": "'[Email] Gunter@SKT.LOCAL - Initial Access: Malicious Link Clicked' "
+                                          "along with 52 other issues"}
+
+
+def test_an_id_the_tenant_does_not_know_is_not_found() -> None:
+    """The 500 'id ... was not found' means no history for this entity, not a broken call."""
+    assert cis.lookup_risk("user", "gunter", RiskApi({"gunter": NOT_FOUND}))["status"] == "not_found"
+
+
+@pytest.mark.parametrize("answer", [
+    "Forbidden. Access was denied to this resource. Insufficient permissions for the user",
+    '{"reply": {"err_code": 402, "err_msg": "license required"}}',
+    RuntimeError("timeout"),
+    {"reply": "not an object"},
+])
+def test_anything_else_is_unavailable_never_low(answer: object) -> None:
+    """No licence, no permission, a failure or an odd reply: the risk is unknown, and says why."""
+    risk = cis.lookup_risk("host", "hobgoblin", RiskApi({"hobgoblin": answer}))
+    assert risk["status"] == "unavailable" and risk["why"] and "risk_level" not in risk
+
+
+def test_at_most_five_reasons_travel() -> None:
+    """A user in thirty cases does not fill the payload with them."""
+    many = {"reply": dict(GUNTER["reply"], reasons=GUNTER["reply"]["reasons"] * 4)}
+    assert len(cis.lookup_risk("user", "g", RiskApi({"g": many}))["reasons"]) == 5
+
+
+def test_lookups_stop_at_the_first_unavailable_in_a_case() -> None:
+    """On a tenant without the licence a case costs one failed call, not ten."""
+    api = RiskApi({"a@x": "Forbidden", "b@x": GUNTER})
+    risks = cis.case_risk([("user", "a@x"), ("user", "b@x"), ("host", "h")], api)
+    assert api.asked == ["a@x"]
+    assert [r["status"] for r in risks] == ["unavailable", "unavailable", "unavailable"]
+    assert [r["id"] for r in risks] == ["a@x", "b@x", "h"]
+
+
+def test_a_not_found_entity_does_not_stop_the_others() -> None:
+    """One unknown identity says nothing about the rest."""
+    api = RiskApi({"a@x": NOT_FOUND, "b@x": GUNTER})
+    assert [r["status"] for r in cis.case_risk([("user", "a@x"), ("user", "b@x")], api)] == ["not_found", "found"]

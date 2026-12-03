@@ -163,6 +163,61 @@ def risk_entities(payload: dict) -> list[tuple[str, str]]:
     return out
 
 
+RISK_URI = '/public_api/v1/get_risk_score'
+MAX_RISK_REASONS = 5
+NOT_FOUND_MARK = 'was not found'
+
+
+def _reason(reason: dict) -> dict:
+    """One reason as the payload carries it: the case it came from, its points, severity and status."""
+    case = str(reason.get('description') or '')
+    return {'date': reason.get('date created'), 'points': reason.get('points'),
+            'severity': reason.get('severity'), 'status': reason.get('status'),
+            'case': case[1:].strip() if case.startswith('✱') else case}
+
+
+def lookup_risk(kind: str, entity: str, execute: object = None) -> dict:
+    """One entity's risk score: status found, not_found (no history) or unavailable (unknown, with why).
+
+    Through core-api-post, not getRiskyUsers/getRiskyHosts, which the playbook user is refused (403).
+    Without the licence the call is refused too; that reads as unavailable, never as low risk.
+    """
+    execute = execute or demisto.executeCommand
+    base = {'type': kind, 'id': entity}
+    try:
+        res = execute('core-api-post', {'uri': RISK_URI,
+                                        'body': json.dumps({'request_data': {'id': entity}})})
+    except Exception as e:
+        return dict(base, status='unavailable', why=f'call failed: {str(e)[:120]}')
+    entry = res[0] if isinstance(res, list) and res else res
+    contents = entry.get('Contents') if isinstance(entry, dict) else entry
+    if isinstance(entry, dict) and entry.get('Type') == entryTypes['error']:
+        text = str(contents)
+        if NOT_FOUND_MARK in text:
+            return dict(base, status='not_found')
+        return dict(base, status='unavailable', why=text[:160])
+    reply = demisto.get(contents, 'response.reply') if isinstance(contents, dict) else None
+    if not isinstance(reply, dict) or reply.get('risk_level') is None:
+        return dict(base, status='unavailable', why=f'unreadable reply: {str(contents)[:120]}')
+    reasons = [_reason(r) for r in (reply.get('reasons') or []) if isinstance(r, dict)]
+    return dict(base, status='found', risk_level=reply.get('risk_level'),
+                norm_risk_score=reply.get('norm_risk_score'), reasons=reasons[:MAX_RISK_REASONS])
+
+
+def case_risk(entities: list[tuple[str, str]], execute: object = None) -> list[dict]:
+    """Look up each entity; after the first unavailable the rest are unavailable for the same reason."""
+    out, stopped = [], None
+    for kind, entity in entities:
+        if stopped:
+            out.append({'type': kind, 'id': entity, 'status': 'unavailable', 'why': stopped})
+            continue
+        risk = lookup_risk(kind, entity, execute)
+        if risk['status'] == 'unavailable':
+            stopped = risk['why']
+        out.append(risk)
+    return out
+
+
 def main() -> None:
     """Write the current case's fields to context for the case analysis task, or stop if none resolved."""
     case = current_case(demisto.args().get('case'))
