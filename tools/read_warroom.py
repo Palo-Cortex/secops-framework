@@ -46,12 +46,14 @@ def entries_of(reply: object) -> list:
     return sorted(entries or [], key=lambda e: str(e.get("created") or ""))
 
 
-def entry_line(entry: dict) -> str:
-    """One entry as one line: time, type, note flag, user, tags and the start of its text."""
+def entry_line(entry: dict, full: bool = False) -> str:
+    """One entry as one line: time, type, note flag, user, tags and its text (the start only, unless full)."""
     contents = entry.get("contents")
     if not isinstance(contents, str):
         contents = entry.get("readableContents") or json.dumps(contents)
-    text = " ".join(str(contents).split())[:TEXT_CHARS]
+    text = " ".join(str(contents).split())
+    if not full:
+        text = text[:TEXT_CHARS]
     tags = ",".join(entry.get("tags") or []) or "-"
     return (f"{entry.get('created')} id={entry.get('id')} type={entry.get('type')} note={entry.get('note')} "
             f"user={entry.get('user') or '-'} tags={tags} | {text}")
@@ -63,6 +65,7 @@ def main() -> int:
     parser.add_argument("--case")
     parser.add_argument("--issue")
     parser.add_argument("--notes", action="store_true", help="only entries marked as notes")
+    parser.add_argument("--full", action="store_true", help="print each entry's whole text")
     args = parser.parse_args()
     try:
         path = investigation_path(args.case, args.issue)
@@ -73,7 +76,7 @@ def main() -> int:
     shown = [e for e in entries if e.get("note")] if args.notes else entries
     print(f"{path}: {len(entries)} entries, {len(shown)} shown")
     for entry in shown:
-        print(entry_line(entry))
+        print(entry_line(entry, args.full))
     return 0
 
 

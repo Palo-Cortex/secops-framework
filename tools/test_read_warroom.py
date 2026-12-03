@@ -50,3 +50,9 @@ def test_an_entry_with_no_user_or_note_says_so() -> None:
     """Absent is printed as absent, so an empty user is not mistaken for a missing field."""
     line = entry_line({"created": "t", "type": 1, "contents": {"x": 1}})
     assert "note=None" in line and "user=-" in line and '{"x": 1}' in line
+
+
+def test_full_prints_the_whole_text() -> None:
+    """--full keeps every character, so a link at the end of a long entry can be checked."""
+    entry = {"created": "t", "type": 1, "contents": "x" * 300 + " https://t/issue/9"}
+    assert entry_line(entry).endswith("x" * 10) and "https://t/issue/9" in entry_line(entry, full=True)
