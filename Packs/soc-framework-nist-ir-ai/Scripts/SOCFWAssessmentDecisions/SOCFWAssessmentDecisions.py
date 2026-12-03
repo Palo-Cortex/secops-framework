@@ -123,13 +123,10 @@ def already_posted(case_id: str, issue_id: str, execute: object = None) -> bool:
     return False
 
 
-def post_case_note(case_id: str, issue_id: str, rendered: str, link: str | None,
-                   execute: object = None) -> str:
+def post_case_note(case_id: str, issue_id: str, rendered: str, execute: object = None) -> str:
     """Write the note to the case War Room, tag it, and mark it as a note. '' or why not."""
     head = (f"📋 **Single-issue case** — the assessment of issue {issue_id} stands for this case. "
             "Case analysis takes over if another issue joins.")
-    if link:
-        head += f"  [Open the issue]({link})"
     inv = f"INCIDENT-{case_id}"
     written = api("/xsoar/public/v1/entry", {"investigationId": inv,
                                              "data": head + "\n\n" + rendered, "markdown": True}, execute)
@@ -150,8 +147,7 @@ def post_case_note(case_id: str, issue_id: str, rendered: str, link: str | None,
     return "written, but " + " and ".join(problems) if problems else ""
 
 
-def case_note(rendered: str, incident: dict | None = None, link: str | None = None,
-              execute: object = None) -> str:
+def case_note(rendered: str, incident: dict | None = None, execute: object = None) -> str:
     """Post the rendered assessment to a single-issue case. Returns a one-line outcome."""
     incident = incident if incident is not None else (demisto.incident() or {})
     issue_id = str(incident.get("id") or "")
@@ -167,7 +163,7 @@ def case_note(rendered: str, incident: dict | None = None, link: str | None = No
                     if count else f"case note skipped: case {case_id} could not be read")
         if already_posted(case_id, issue_id, execute):
             return f"case note already on case {case_id}"
-        problem = post_case_note(case_id, issue_id, rendered, link, execute)
+        problem = post_case_note(case_id, issue_id, rendered, execute)
     except Exception as e:  # noqa: BLE001 — never fail the issue playbook over the case note
         return f"case note not written to case {case_id}: {str(e)[:160]}"
     return f"case note on case {case_id}" + (f": {problem}" if problem else "")
@@ -177,12 +173,8 @@ def main() -> None:
     """Run the assessment steps, post the single-issue case note, and post every entry."""
     rendered = []
     entries, failed = run_steps(rendered=rendered)
-    try:
-        link = (demisto.demistoUrls() or {}).get("investigation")
-    except Exception:  # noqa: BLE001
-        link = None
     entries.append({"Type": entryTypes["note"], "ContentsFormat": formats["markdown"],
-                    "Contents": "↳ " + case_note(rendered[0] if rendered else "", link=link)})
+                    "Contents": "↳ " + case_note(rendered[0] if rendered else "")})
     if failed:
         demisto.error(f"SOCFWAssessmentDecisions: failed steps: {', '.join(failed)}")
     return_results(entries)

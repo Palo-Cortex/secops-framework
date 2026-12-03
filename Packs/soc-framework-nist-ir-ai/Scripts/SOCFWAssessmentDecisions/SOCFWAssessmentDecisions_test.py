@@ -133,14 +133,15 @@ ISSUE = {"id": "9001", "parentXDRIncident": "INCIDENT-77"}
 
 
 def test_a_single_issue_case_gets_the_assessment_as_a_tagged_note() -> None:
-    """A case holding only this issue gets the rendered assessment, a link to the issue, the tag and the note mark."""
+    """A case holding only this issue gets the rendered assessment, the tag and the note mark, and no link."""
     t = Tenant(issues=1)
-    out = m.case_note("🟠 ISSUE 9001 — SUSPICIOUS", ISSUE, "https://t/issue/9001", t)
+    out = m.case_note("🟠 ISSUE 9001 — SUSPICIOUS", ISSUE, execute=t)
     assert out == "case note on case 77"
     entry = t.sent("/entry")[0]
     assert entry["investigationId"] == "INCIDENT-77" and entry["markdown"] is True
     assert "issue 9001 " in entry["data"] and "🟠 ISSUE 9001" in entry["data"]
-    assert "https://t/issue/9001" in entry["data"]
+    # demistoUrls() gives a case page carrying the issue id, not the issue, so no link is posted.
+    assert "](" not in entry["data"]
     assert t.sent("/entry/tags")[0]["tags"] == [m.CASE_NOTE_TAG]
     assert t.sent("/entry/note")[0] == {"id": "e1@INCIDENT-77", "investigationId": "INCIDENT-77", "data": "true"}
 
@@ -148,35 +149,35 @@ def test_a_single_issue_case_gets_the_assessment_as_a_tagged_note() -> None:
 def test_a_case_with_more_issues_is_left_to_case_analysis() -> None:
     """Case analysis covers a case of several issues, so nothing is posted."""
     t = Tenant(issues=3)
-    assert "has 3 issues" in m.case_note("x", ISSUE, None, t)
+    assert "has 3 issues" in m.case_note("x", ISSUE, execute=t)
     assert not t.sent("/entry")
 
 
 def test_an_issue_without_a_case_posts_nothing() -> None:
     """An issue not yet grouped into a case makes no calls."""
     t = Tenant()
-    assert "no case yet" in m.case_note("x", {"id": "9001"}, None, t)
+    assert "no case yet" in m.case_note("x", {"id": "9001"}, execute=t)
     assert t.calls == []
 
 
 def test_a_rerun_does_not_post_twice() -> None:
     """The tag and the issue id already on the case mean a rerun posts nothing."""
     t = Tenant(entries=[{"tags": [m.CASE_NOTE_TAG], "contents": "📋 the assessment of issue 9001 stands"}])
-    assert "already on case 77" in m.case_note("x", ISSUE, None, t)
+    assert "already on case 77" in m.case_note("x", ISSUE, execute=t)
     assert not t.sent("/entry")
 
 
 def test_a_refused_note_mark_is_reported_not_raised() -> None:
     """The entry is written; a refused note mark is reported in the outcome line."""
     t = Tenant(fail=("/entry/note",))
-    out = m.case_note("x", ISSUE, None, t)
+    out = m.case_note("x", ISSUE, execute=t)
     assert out.startswith("case note on case 77: written, but not marked as a note")
 
 
 def test_a_failed_case_read_never_fails_the_playbook() -> None:
     """A failed case read becomes an outcome line, never an exception."""
     t = Tenant(fail=("get_incidents/",))
-    assert "not written to case 77" in m.case_note("x", ISSUE, None, t)
+    assert "not written to case 77" in m.case_note("x", ISSUE, execute=t)
 
 
 def test_the_render_steps_markdown_is_kept_for_the_case_note() -> None:
@@ -197,3 +198,30 @@ def test_a_render_returned_as_command_results_is_kept_for_the_case_note() -> Non
              "HumanReadable": "🔴 **ASSESSMENT** — MALICIOUS"}
     m.run_steps(lambda s, a: [entry] if s == "SOCFWRenderAssessment" else [], rendered)
     assert rendered == ["🔴 **ASSESSMENT** — MALICIOUS"]
+
+
+def test_the_note_main_posts_carries_the_assessment_and_no_link(monkeypatch) -> None:  # noqa: ANN001
+    """
+    Given demistoUrls() answering with a case page that carries the issue id, as it does on the tenant
+    When the playbook step runs on a single-issue case
+    Then the case note holds the rendered assessment and no link
+    """
+    tenant = Tenant(issues=1)
+
+    def execute(command: str, args: dict) -> list:
+        if command == "core-api-post":
+            return tenant(command, args)
+        if command == "SOCFWRenderAssessment":
+            return [{"Type": 1, "Contents": None, "HumanReadable": "🔴 **ASSESSMENT** — MALICIOUS"}]
+        return []
+
+    monkeypatch.setattr(m.demisto, "executeCommand", execute, raising=False)
+    monkeypatch.setattr(m.demisto, "incident", lambda: ISSUE, raising=False)
+    monkeypatch.setattr(m.demisto, "demistoUrls",
+                        lambda: {"investigation": "https://t/case/alerts_and_insights?caseId=9001"}, raising=False)
+    monkeypatch.setattr(m.demisto, "error", lambda *a: None, raising=False)
+    monkeypatch.setattr(m, "return_results", lambda *a: None, raising=False)
+    m.main()
+    data = tenant.sent("/entry")[0]["data"]
+    assert "🔴 **ASSESSMENT** — MALICIOUS" in data
+    assert "caseId=9001" not in data and "](" not in data
