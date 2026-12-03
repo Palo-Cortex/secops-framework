@@ -23,19 +23,20 @@ import urllib.request
 from run_readonly import RefusedError
 from tenant_env import tenant_credentials
 
-PLAIN_ID = re.compile(r"^[^\s]{1,256}$")
+PLAIN_ID = re.compile(r"[^\s]{1,256}")
+ARGS = 2  # the script name and one id
 
 
 def request_body(entity: str) -> dict:
     """The request for one user or endpoint id, refusing anything but one plain id."""
-    if not PLAIN_ID.match(entity or ""):
+    if not PLAIN_ID.fullmatch(entity or ""):
         raise RefusedError("give one user or endpoint id, no spaces, at most 256 characters")
     return {"request_data": {"id": entity}}
 
 
 def main() -> int:
     """Call the endpoint once and print the status and reply."""
-    if len(sys.argv) != 2:
+    if len(sys.argv) != ARGS:
         print(__doc__, file=sys.stderr)
         return 1
     try:
