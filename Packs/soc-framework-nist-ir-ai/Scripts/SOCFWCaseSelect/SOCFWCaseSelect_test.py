@@ -311,3 +311,29 @@ def test_the_reply_seen_inside_the_job_reads_as_empty():
     stats = ctx["SOCFramework.Case.SelectStats"]
     assert picked(ctx) == ["52254"]
     assert stats["case_reads_empty"] == 1 and "{'response': ''}" in stats["case_read_note"]
+
+
+def test_a_case_picked_again_only_for_coverage_says_what_was_covered() -> None:
+    """
+    Given a case analysed with 6 of its 8 issues contracted, and no new issue since
+    When it is selected again so late contracts can be read
+    Then the candidate carries the coverage already analysed, so the payload step
+    can drop it when no further contract has landed
+    """
+    ctx = run([case(52237, alert_count=8)], records={"52237": contract(8, covered=6, total=8)})
+    assert ctx["SOCFramework.Case.Candidates"][0]["recheck_covered"] == 6  # noqa: PLR2004
+
+
+def test_a_case_with_new_issues_is_analysed_whatever_its_coverage() -> None:
+    """New issues are a reason on their own, so the candidate is not marked as a coverage recheck."""
+    ctx = run([case(52237, alert_count=9)], records={"52237": contract(8, covered=6, total=8)})
+    assert "recheck_covered" not in ctx["SOCFramework.Case.Candidates"][0]
+
+
+def test_the_recheck_uses_the_highest_coverage_any_pass_recorded() -> None:
+    """The watermark and the case contract can disagree by a pass; the higher count is what was analysed."""
+    watermark = json.dumps([{"case_id": "52237", "analyses": 1, "attempts": 1, "analysed_issue_count": 8,
+                             "analysed_covered_issues": 7, "analysed_total_issues": 8}])
+    ctx = run([case(52237, alert_count=8)], records={"52237": contract(8, covered=6, total=8)},
+              watermark_rows=watermark)
+    assert ctx["SOCFramework.Case.Candidates"][0]["recheck_covered"] == 7  # noqa: PLR2004
