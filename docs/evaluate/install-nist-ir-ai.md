@@ -13,7 +13,7 @@ Add the NIST IR AI lifecycle on top of an installed framework: one pack through 
 - At least one evaluation data source is connected and its issues carry a category in `SOCProductCategoryMap_V3`. An uncategorised source falls through to `generic` and the assessment has nothing to read.
 - You can upload playbooks through the UI.
 
-Two parts of this lifecycle cannot ship in a pack: AI Prompts are created in the UI, and the two playbooks that call them carry an `aiTaskId` that only resolves on the tenant it was created on. Steps 2 to 4 exist for that reason, and step 4 repeats after every pack upgrade.
+Three parts of this lifecycle cannot ship in a pack: AI Prompts are created in the UI, the two playbooks that call them carry an `aiTaskId` that only resolves on the tenant it was created on, and a dashboard a pack installs can never be updated by it. Steps 2 to 4 exist for that reason, and step 4 repeats after every pack upgrade.
 
 ## 1. Install the pack
 
@@ -23,7 +23,7 @@ From the Playground:
 !SOCFWPackManager action=apply pack_id=soc-framework-nist-ir-ai
 ```
 
-This delivers the scripts, the two layouts and their rule, the three dashboards, the lists, and the `SOC Case Analysis` job definition (installed off). Confirm the scripts landed: Settings → Automations should list `SOCFWCollectIntel`, `SOCFWRenderAssessment`, `SOCFWPromoteAssessment`, `SOCFWCloseDecision`, `SOCFWCaseIterationSetup` and `SOCFWCaseVerdictReport`.
+This delivers the scripts, the two layouts and their rule, the lists, and the `SOC Case Analysis` job definition (installed off). Confirm the scripts landed: Settings → Automations should list `SOCFWCollectIntel`, `SOCFWRenderAssessment`, `SOCFWPromoteAssessment`, `SOCFWCloseDecision`, `SOCFWCaseIterationSetup` and `SOCFWCaseVerdictReport`.
 
 ## 2. Create the two AI Prompts
 
@@ -42,7 +42,7 @@ Every `SOCFWIssueAssessment` input is bound through `SetIfEmpty` with default `n
 
 > Do not lower the token ceilings. A reply that exceeds the ceiling is cut mid-string and arrives as unparseable JSON; both prompts have truncated at lower settings, and on the Thinking tier the model's reasoning draws on the same budget as its output. 16000 is the default for both. Structured output stays off because the schema is described in the prompt body.
 
-## 3. Install the two playbooks
+## 3. Install the two playbooks and the dashboards
 
 They carry `aiTask` tasks, so they are not in the pack. They are distributed with the lifecycle's AI content (Palo Alto Networks internal; not published in this repository) and installed with povkit: `povkit install <name>` with the NIST IR AI use case uploads them in this order:
 
@@ -50,6 +50,14 @@ They carry `aiTask` tasks, so they are not in the pack. They are distributed wit
 2. `EP_IR_NIST - AI`
 
 Order matters: `JOB - SOC Case Analysis`, installed with the pack, resolves `SOC Case Analysis Phase` as its sub-playbook.
+
+The three dashboards are not in the pack either. A pack can install a dashboard but cannot update or remove it afterwards, so they are distributed with the lifecycle's content and added through the dashboards API by the same `povkit install <name>`, which also updates them in place when they change: `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics` and `NIST IR - Value Metrics Shadow Mode`.
+
+A dashboard added through the API is Restricted, private to whoever it is shared with. Open each one to the SOC once: Dashboards & Reports → Dashboard Manager, right-click the dashboard, **Share** (or **Manage Access**), set **General access** to **Public**, **Save**. The tenant keeps the setting through later updates.
+
+**Expected:** the Dashboard Manager lists the three dashboards with Access `Public`.
+
+A tenant that installed `soc-framework-nist-ir-ai` 1.8.3 or earlier also has three older dashboards named `NIST IR AI - …`, which that version of the pack installed. They stay as first installed until the pack is uninstalled.
 
 ## 4. Bind each aiTask to its prompt
 
@@ -150,7 +158,7 @@ config timeframe = 1h
 ## Next
 
 - **Run a scenario** — replay a known attack and watch the assessment, the case verdict and the shadowed containment.
-- **Read the dashboards** — `NIST IR AI - Value Driver Metrics`, `NIST IR AI - Value Metrics` and `NIST IR AI - Value Metrics Shadow Mode`.
+- **Read the dashboards** — `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics` and `NIST IR - Value Metrics Shadow Mode`.
 - **Take NIST IR AI live** (Deploy to production) — close decision, elevate and emergency response, one actor and one action at a time.
 
 ---

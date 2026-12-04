@@ -53,7 +53,7 @@ The `!SOCFWConfig command=status` table is the quickest second check and needs n
 |---|---|
 | Dataset `xsiam_socfw_ir_execution_raw` | `execution_mode` on every `command` row, so any metric can be split shadow vs production |
 | War Room | One entry per shadowed action stating what it would have done and against which target |
-| Lifecycle dashboards (for NIST IR AI: `NIST IR AI - Value Metrics Shadow Mode` and `NIST IR AI - Value Metrics`) | Each lifecycle's dashboards read `execution_mode` from the same dataset to show would-have-done against did |
+| Lifecycle dashboards (for NIST IR AI: `NIST IR - Value Metrics Shadow Mode` and `NIST IR - Value Metrics`) | Each lifecycle's dashboards read `execution_mode` from the same dataset to show would-have-done against did |
 
 ## Why it is per actor
 

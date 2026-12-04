@@ -62,7 +62,7 @@ config timeframe = 1h
 | Issue War Room | The verdict entry on line one, then the story and closure blockers |
 | Issue layout | Served only to issues whose `playbookId` is `EP_IR_NIST - AI`, so the layout follows the rule |
 | Dataset `xsiam_socfw_ir_execution_raw` | `ai_reasoning`, then one decision row each from emergency, elevate and close |
-| Dashboards `NIST IR - … (AI)` | Time to detect and investigate per issue; what the decisions would have done against what they did |
+| Dashboards `NIST IR - …` | Time to detect and investigate per issue; what the decisions would have done against what they did |
 
 ---
 
