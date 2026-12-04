@@ -111,6 +111,10 @@ correlation_rules:
       // Exclude resolved alerts
       | filter status != "resolved"
 
+      // Informational alerts raise no issue. Graph severities arrive lowercase.
+      | alter severity_norm = lowercase(coalesce(severity, ""))
+      | filter severity_norm != "informational"
+
       // MITRE helpers
       | alter
           cat_norm  = replace(replace(replace(replace(lowercase(category), " ", ""), "-", ""), "_", ""), ".", ""),
@@ -158,6 +162,13 @@ correlation_rules:
       // Tactic alias — drives user_defined_category. Falls back to the
       // vendor's own category when it is not an ATT&CK tactic.
       | alter tactic = coalesce(mitre_tactic, category)
+
+      // A Low issue joins no case and starts no playbook, so a Low alert in one of
+      // these tactics is raised to Medium and its description says so.
+      | alter socfw_raise_tactic = if(mitre_tactic = "Execution", "yes", mitre_tactic = "Command and Control", "yes", mitre_tactic = "Credential Access", "yes", mitre_tactic = "Lateral Movement", "yes", mitre_tactic = "Discovery", "yes", mitre_tactic = "Persistence", "yes", "no")
+      | alter socfw_promote = if(severity_norm = "low", socfw_raise_tactic, "no")
+      | alter severity = if(socfw_promote = "yes", "medium", severity)
+      | alter severity_note = if(socfw_promote = "yes", " | Original severity: Low (severity raised by SOCFW)", "")
 
       // XSIAM MITRE Normalization
       | alter
@@ -279,6 +290,7 @@ correlation_rules:
               " | ",
               coalesce(arrayindex(mitreTechniques -> [], 0), arraystring(mitreTechniques -> [], ","), title)
           )
+      | alter description = concat(description, severity_note)
 
       // ============================================================
       // CANONICAL CORE NORMALIZATION

@@ -111,6 +111,9 @@ xql_query: |
 
   | filter status != "resolved"
 
+  | alter severity_norm = lowercase(coalesce(severity, ""))
+  | filter severity_norm != "informational"
+
   | alter
       cat_norm  = replace(replace(replace(replace(lowercase(category), " ", ""), "-", ""), "_", ""), ".", ""),
       mitre_str = lowercase(coalesce(mitreTechniques, ""))
@@ -151,6 +154,11 @@ xql_query: |
           null)
 
   | alter tactic = coalesce(mitre_tactic, category)
+
+  | alter socfw_raise_tactic = if(mitre_tactic = "Execution", "yes", mitre_tactic = "Command and Control", "yes", mitre_tactic = "Credential Access", "yes", mitre_tactic = "Lateral Movement", "yes", mitre_tactic = "Discovery", "yes", mitre_tactic = "Persistence", "yes", "no")
+  | alter socfw_promote = if(severity_norm = "low", socfw_raise_tactic, "no")
+  | alter severity = if(socfw_promote = "yes", "medium", severity)
+  | alter severity_note = if(socfw_promote = "yes", " | Original severity: Low (severity raised by SOCFW)", "")
 
   | alter
       mitre_technique       = mitreTechniques,
@@ -242,6 +250,7 @@ xql_query: |
           " | ",
           coalesce(arrayindex(mitreTechniques -> [], 0), arraystring(mitreTechniques -> [], ","), title)
       )
+  | alter description = concat(description, severity_note)
 
   | alter
           vendor                              = vendor_name,
