@@ -310,7 +310,7 @@
                                 "type": "Custom XQL",
                                 "width": 30,
                                 "height": 400,
-                                "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = divide(avg_lag_ms, 1000)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
+                                "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = coalesce(divide(avg_lag_ms, 1000), 0)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -842,7 +842,7 @@
             "creation_time": 1776770373957,
             "description": "Average delay (seconds) from event capture (_time) to alert record creation (alert_arrival_timestamp), across all DS-tagged sources.",
             "data": {
-                "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = divide(avg_lag_ms, 1000)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
+                "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = coalesce(divide(avg_lag_ms, 1000), 0)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
