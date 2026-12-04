@@ -61,7 +61,7 @@ config timeframe = 7d
 | Issue War Room and the layout's Assessment tab | Verdict, story, closure blockers; the feedback buttons record whether the analyst agreed |
 | Dataset rows `ai_reasoning` | One per assessment, joinable to the decision rows that read it |
 | Dataset rows `ai_feedback` | Analyst agreement, by verdict and confidence, which is how the prompt is tuned |
-| Dashboards `NIST IR - … (AI)` | Time to investigate per issue, and the would-close and would-star counts the decisions derive from this assessment |
+| Dashboards `NIST IR - …` | Time to investigate per issue, and the would-close and would-star counts the decisions derive from this assessment |
 
 ---
 
