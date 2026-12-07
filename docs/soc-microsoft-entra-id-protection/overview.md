@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | ID | `soc-microsoft-entra-id-protection` |
-| Version | `1.0.1` |
+| Version | `1.0.2` |
 | Category | Identity |
 | Pack Path | `Packs/soc-microsoft-entra-id-protection` |
 | Manifest | [`Packs/soc-microsoft-entra-id-protection/xsoar_config.json`](https://github.com/Palo-Cortex/secops-framework/blob/main/Packs/soc-microsoft-entra-id-protection/xsoar_config.json) |
@@ -30,4 +30,4 @@ Additional custom packs the installer pulls in alongside this pack.
 
 | Pack | System | Source |
 |---|---|---|
-| `soc-microsoft-entra-id-protection.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-microsoft-entra-id-protection-v1.0.1/soc-microsoft-entra-id-protection-v1.0.1.zip) |
+| `soc-microsoft-entra-id-protection.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-microsoft-entra-id-protection-v1.0.2/soc-microsoft-entra-id-protection-v1.0.2.zip) |
