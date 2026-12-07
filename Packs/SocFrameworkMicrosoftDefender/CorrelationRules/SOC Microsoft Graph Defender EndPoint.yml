@@ -190,6 +190,7 @@ xql_query: |
 
   | alter
       evidence_file_name   = fileEvidence -> fileDetails.fileName,
+      evidence_file_path   = fileEvidence -> fileDetails.filePath,
       evidence_file_sha256 = fileEvidence -> fileDetails.sha256
 
   | alter
@@ -278,7 +279,7 @@ xql_query: |
           causality_actor_process_image_path  = evidence_parent_process_path,
           causality_actor_process_image_sha256 = evidence_parent_process_sha256,
           action_file_name                    = evidence_file_name,
-          action_file_path                    = null,
+          action_file_path                    = evidence_file_path,
           action_file_sha256                  = evidence_file_sha256,
           action_local_ip                     = evidence_local_ipv4,
           action_remote_ip                    = evidence_remote_ipv4
@@ -360,4 +361,4 @@ xql_query: |
   | alter original_user_name = user_name
   | alter user_name = if(user_name contains "$", user_name, coalesce(idr_email, idr_upn, user_name))
   | fields
-      _time, incidentId, productName, vendor_name, product_name, title, description, severity, tactic, alert_name, category, alertWebUrl, providerAlertId, detectorId, mitreTechniques, mitre_str, cat_norm, mitre_tactic, mitre_tactic_id, mitre_technique, mitre_technique_id, cid, initiator_sha256, cgo_sha256, target_process_sha256, file_sha256, remote_ip, source_user, user_principal, causality_synth, evidence_mailbox_address, evidence_user_upn, evidence_user_userSid, evidence_process_name, evidence_process_path, evidence_process_command_line, evidence_process_signer, evidence_process_sha256, evidence_process_pid, evidence_parent_process_name, evidence_parent_process_path, evidence_parent_process_sha256, evidence_parent_process_pid, evidence_file_name, evidence_file_sha256, evidence_device_hostname, evidence_device_ntdomain, evidence_device_os, evidence_device_agentid, evidence_local_ipv4, evidence_remote_ipv4, evidence_remote_ipv6, evidence_device_externalip, evidence_parent_process_signer, evidence_process_starttime, evidence_process_action, *
+      _time, incidentId, productName, vendor_name, product_name, title, description, severity, tactic, alert_name, category, alertWebUrl, providerAlertId, detectorId, mitreTechniques, mitre_str, cat_norm, mitre_tactic, mitre_tactic_id, mitre_technique, mitre_technique_id, cid, initiator_sha256, cgo_sha256, target_process_sha256, file_sha256, remote_ip, source_user, user_principal, causality_synth, evidence_mailbox_address, evidence_user_upn, evidence_user_userSid, evidence_process_name, evidence_process_path, evidence_process_command_line, evidence_process_signer, evidence_process_sha256, evidence_process_pid, evidence_parent_process_name, evidence_parent_process_path, evidence_parent_process_sha256, evidence_parent_process_pid, evidence_file_name, evidence_file_path, evidence_file_sha256, evidence_device_hostname, evidence_device_ntdomain, evidence_device_os, evidence_device_agentid, evidence_local_ipv4, evidence_remote_ipv4, evidence_remote_ipv6, evidence_device_externalip, evidence_parent_process_signer, evidence_process_starttime, evidence_process_action, *
