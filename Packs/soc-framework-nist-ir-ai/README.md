@@ -53,6 +53,7 @@ Requires `soc-optimization-unified`, which carries the universal command and the
 | `SOCFWAssessmentFeedback` | Records an analyst's judgement of the assessment to the dataset |
 | `SOCFWFeedbackWrong`, `SOCFWFeedbackMissingContext` | Layout button handlers |
 | `SOCFramework NIST IR AI` layout rule | Serves the AI layout to issues that ran the AI entry point |
+| `SOCFramework Default` layout rule | Serves the default issue layout to every other issue; the exact complement of the AI rule, so rule order does not matter |
 | AI Prompt `SOCFWIssueAssessment` | Issue-scope prompt; created on the tenant from the prompt master. Not installed by the pack |
 | AI Prompt `SOCFWCaseAnalysis` | Case-scope prompt; created on the tenant from the prompt master. Not installed by the pack |
 
