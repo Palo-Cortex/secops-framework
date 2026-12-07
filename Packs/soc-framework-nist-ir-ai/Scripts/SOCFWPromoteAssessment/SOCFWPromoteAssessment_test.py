@@ -123,9 +123,17 @@ def test_story_and_blockers_are_flattened_to_one_string_each():
 
 # ── what main writes ──────────────────────────────────────────────────────────
 
-def run(raw, args=None):
+# The rows of the last run, for a run that stops on return_error before it returns.
+LAST = {}
+
+
+def run(raw, args=None, endpoint=None):
+    """Run main on a reply, optionally with SOCFramework.Endpoint context; return context writes, rows, results."""
     ctx = {"Assessment": {"AI": raw}, "SOCFramework": {"Product": {"category": "email"}}}
+    if endpoint is not None:
+        ctx["SOCFramework"]["Endpoint"] = endpoint
     set_calls, rows, results = [], [], []
+    LAST["rows"] = rows
     demisto.args = lambda: dict(args or {})
     demisto.context = lambda: ctx
     demisto.incident = lambda: {"id": "1101", "name": "phish"}
@@ -167,3 +175,40 @@ def test_a_truncated_reply_says_so_on_the_issue():
     _, rows, results = run('{"verdict": "suspicious", "confidence": "medium", "story": ["cut')
     assert rows[0]["truncated"] is True
     assert "truncated" in results[0]["readable_output"]
+
+
+# ── the vendor's own disposition, beside the AI's claim ───────────────────────
+
+BLOCKED = "Prevention, process was blocked from execution."
+
+
+def test_the_vendor_disposition_rides_on_the_row_beside_already_contained() -> None:
+    """The AI's claim and the product's own disposition sit on one row, so they can be compared."""
+    reply = dict(GOOD, already_contained=True)
+    _, rows, _ = run(json.dumps(reply), endpoint={"alert_action": BLOCKED})
+    (row,) = rows
+    assert row["already_contained"] is True and row["alert_action"] == BLOCKED
+
+
+def test_the_vendor_disposition_is_a_fact_not_a_verdict_field() -> None:
+    """The disposition is input the AI was given: not promoted into Assessment.*, not counted."""
+    set_calls, rows, _ = run(json.dumps(GOOD), endpoint={"alert_action": BLOCKED})
+    assert rows[0]["verdict_field_count"] == run(json.dumps(GOOD))[1][0]["verdict_field_count"]
+    assert all(not k.endswith("alert_action") for k, _ in set_calls)
+
+
+def test_no_disposition_leaves_the_column_off_rather_than_blank() -> None:
+    """No disposition reads as null in XQL, never as an empty string."""
+    for endpoint in (None, {}, {"alert_action": ""}, {"alert_action": "  "}, {"alert_action": []}):
+        _, rows, _ = run(json.dumps(GOOD), endpoint=endpoint)
+        assert "alert_action" not in rows[0], endpoint
+
+
+def test_the_disposition_is_kept_when_the_ai_returned_nothing_or_garbage() -> None:
+    """What the vendor reported does not depend on the AI answering."""
+    _, rows, _ = run(None, endpoint={"alert_action": BLOCKED})
+    assert rows[0]["reasoning_status"] == "no_output" and rows[0]["alert_action"] == BLOCKED
+    with pytest.raises(Stop):
+        run("I could not assess this issue.", endpoint={"alert_action": BLOCKED})
+    (row,) = LAST["rows"]
+    assert row["reasoning_status"] == "parse_error" and row["alert_action"] == BLOCKED

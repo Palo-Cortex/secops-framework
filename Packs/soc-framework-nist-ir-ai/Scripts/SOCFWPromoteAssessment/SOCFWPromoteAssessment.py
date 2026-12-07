@@ -65,6 +65,32 @@ def reasoning(assessment):
     return out
 
 
+# What the vendor itself reported, read from normalized context and written
+# beside the AI's claim on every row, whatever the AI returned. A row that says
+# already_contained can then be checked against the product's own disposition
+# without reopening the issue. Row column -> context path. These are facts the
+# AI was given, not verdict fields: they are not promoted and not counted.
+VENDOR_FIELDS = {
+    "alert_action": "SOCFramework.Endpoint.alert_action",
+}
+
+
+def vendor_facts(context: dict) -> dict:
+    """The vendor's disposition for the row; a field with no value is left off.
+
+    Leaving it off rather than writing "" means a missing disposition reads as
+    null on the row, so isnull() is the one test for "the vendor reported
+    none". The normalize map writes these keys flat, as one string.
+    """
+    out = {}
+    for column, path in VENDOR_FIELDS.items():
+        value = demisto.get(context, path)
+        text = str(value).strip() if value not in (None, [], {}) else ""
+        if text:
+            out[column] = text
+    return out
+
+
 # Set when a reply only parsed after repairing invalid escapes, so the war-room
 # note can say so. Query-side nothing changes: the row still reads "promoted".
 _ESCAPES_REPAIRED = False
@@ -178,7 +204,8 @@ def _load(raw):
     return None
 
 
-def _emit_reasoning_row(status, obj, source_key, phase, error=None, raw_prefix=None):
+def _emit_reasoning_row(status: str, obj: object, source_key: str, phase: str,
+                        error: str | None = None, raw_prefix: str | None = None) -> None:
     """Write one ai_reasoning row. Telemetry must never fail the phase."""
     payload = {
         "event_type": "ai_reasoning",
@@ -198,6 +225,7 @@ def _emit_reasoning_row(status, obj, source_key, phase, error=None, raw_prefix=N
             payload[f] = obj[f]
     payload.update(reasoning(obj))
     payload["verdict_field_count"] = sum(1 for f in VERDICT_FIELDS if f in payload)
+    payload.update(vendor_facts(demisto.context()))
     # A failed parse carries no fields, so the reason is the only thing that makes
     # the row useful; the prefix distinguishes a fence from a preamble.
     if error:
