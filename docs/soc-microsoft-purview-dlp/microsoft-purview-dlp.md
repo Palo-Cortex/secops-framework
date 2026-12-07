@@ -156,6 +156,9 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         "Low"
     )
 
+// Informational alerts raise no issue.
+| filter severity != "Informational"
+
 // MITRE — same derivation as the Defender contracts
 | alter cat_norm = replace(replace(replace(replace(lowercase(category), " ", ""), "-", ""), "_", ""), ".", "")
 
@@ -201,6 +204,13 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 // Tactic alias — drives user_defined_category. Falls back to the
 // vendor's own category when it is not an ATT&CK tactic.
 | alter tactic = coalesce(mitre_tactic, category)
+
+// A Low issue joins no case and starts no playbook, so a Low alert in one of
+// these tactics is raised to Medium and its description says so.
+| alter socfw_raise_tactic = if(mitre_tactic = "Execution", "yes", mitre_tactic = "Command and Control", "yes", mitre_tactic = "Credential Access", "yes", mitre_tactic = "Lateral Movement", "yes", mitre_tactic = "Discovery", "yes", mitre_tactic = "Persistence", "yes", "no")
+| alter socfw_promote = if(severity = "Low", socfw_raise_tactic, "no")
+| alter severity = if(socfw_promote = "yes", "Medium", severity)
+| alter severity_note = if(socfw_promote = "yes", " | Original severity: Low (severity raised by SOCFW)", "")
 
 | alter
     mitre_technique_first = arrayindex(mitreTechniques -> [], 0),
@@ -275,6 +285,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         " | Subject: ",   coalesce(dlp_subject, ""),
         " | Severity: ",  coalesce(severity, "Unknown")
     )
+| alter alert_description = concat(alert_description, severity_note)
 
 // ============================================================
 // CANONICAL CORE NORMALIZATION
