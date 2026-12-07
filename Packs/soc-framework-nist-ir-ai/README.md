@@ -46,6 +46,7 @@ Requires `soc-optimization-unified`, which carries the universal command and the
 | `SOCFWCollectIntel` | Gathers the reputation context roots into one key for the issue prompt |
 | `SOCFWRenderAssessment` | Renders the issue verdict as a War Room entry |
 | `SOCFramework NIST IR AI Layout` | Issue layout for the AI lifecycle |
+| `SOCFramework Default Issue Layout` | Issue layout for issues the framework has not run on: the issue fields an XDR alert shows, with Run lifecycle, Contain and Undo Containment |
 | `SOCFWDisplayAssessment` | Renders the assessment in the layout's Assessment section |
 | `SOCFWDisplayAlertDetail` | Renders what fired — detection, MITRE, process, target, network, email |
 | `SOCFWDisplayIdentityDevice` | Renders who and where — primary entity, user, sign-in source, endpoint, scope |
