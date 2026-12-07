@@ -219,3 +219,24 @@ def test_the_issue_name_is_unchanged() -> None:
         "alert_prefix", "alert_subject", '" | "', 'coalesce(tactic, "Detection")', '" | "',
         'coalesce(arrayindex(mitreTechniques -> [], 0), arraystring(mitreTechniques -> [], ","), title)',
     ]
+
+
+# ---- File path ----
+# An issue exclusion matches issue fields only, so a scanner or other
+# environment-specific file path can be tuned out only if the rule puts the
+# path on the issue. Defender's file evidence carries it in fileDetails.filePath.
+
+
+def test_the_file_path_comes_from_the_file_evidence() -> None:
+    """action_file_path is the file evidence's path, not empty."""
+    xql = live_xql()
+    assert re.search(r"\bevidence_file_path\s*= fileEvidence -> fileDetails\.filePath\b", xql)
+    assert re.search(r"\baction_file_path\s*= evidence_file_path,", xql)
+    assert not re.search(r"\baction_file_path\s*= null\b", xql)
+
+
+def test_the_file_path_reaches_the_issue() -> None:
+    """Both issue fields that carry the file path are mapped from action_file_path."""
+    fields = rule()["alert_fields"]
+    assert fields["action_file_path"] == "action_file_path"
+    assert fields["filepath"] == "action_file_path"

@@ -254,6 +254,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 // File evidence (target file)
 | alter
     evidence_file_name   = fileEvidence -> fileDetails.fileName,
+    evidence_file_path   = fileEvidence -> fileDetails.filePath,
     evidence_file_sha256 = fileEvidence -> fileDetails.sha256
 
 // Device evidence
@@ -379,7 +380,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         causality_actor_process_image_path  = evidence_parent_process_path,
         causality_actor_process_image_sha256 = evidence_parent_process_sha256,
         action_file_name                    = evidence_file_name,
-        action_file_path                    = null,
+        action_file_path                    = evidence_file_path,
         action_file_sha256                  = evidence_file_sha256,
         action_local_ip                     = evidence_local_ipv4,
         action_remote_ip                    = evidence_remote_ipv4
