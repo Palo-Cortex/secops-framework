@@ -125,3 +125,127 @@ def test_the_technique_has_no_json_quotes() -> None:
     """The first technique is a plain string in the issue name."""
     plain = r'mitre_technique_first = replace\(arrayindex\(mitreTechniques -> \[\], 0\), "\\"", ""\)'
     assert re.search(plain, live_xql())
+
+
+# ---- Low and Informational alerts ----
+# A Low or Informational issue from a correlation rule joins no case and starts
+# no playbook. Informational alerts are dropped. A Low alert whose ATT&CK tactic
+# is one a hands-on attacker shows early is raised to Medium, and its
+# description says so. Most Entra ID Protection detections are
+# Initial Access, which is not raised, so a Low one of those stays Low.
+
+RAISED = ("Execution", "Command and Control", "Credential Access", "Lateral Movement", "Discovery", "Persistence")
+NOT_RAISED = ("Reconnaissance", "Resource Development", "Initial Access", "Privilege Escalation",
+              "Defense Evasion", "Collection", "Exfiltration", "Impact", None)
+NOTE = "\nOriginal severity: Low (severity raised by SOCFW)"
+POLICY_STAGES = ("| filter severity", "| alter socfw_raise_tactic = ", "| alter socfw_promote = ",
+                 "| alter severity = if(socfw_promote", "| alter severity_note = ",
+                 "| alter alert_description = concat(alert_description")
+
+
+def stage(prefix: str) -> str:
+    """The one-line stage of the live query that starts with prefix, without the prefix."""
+    lines = [line.strip() for line in live_xql().splitlines() if line.strip().startswith(prefix)]
+    assert len(lines) == 1, (prefix, lines)
+    return lines[0][len(prefix):]
+
+
+def _if(*args: object) -> object:
+    """XQL if(): condition, value pairs, then the default."""
+    for cond, value in zip(args[:-1:2], args[1:-1:2], strict=True):
+        if cond:
+            return value
+    return args[-1]
+
+
+def evaluate(expr: str, row: dict) -> object:
+    """Evaluate a simple XQL expression (if, concat, coalesce, lowercase, =, !=, null) on row."""
+    py = re.sub(r"(?<![!<>=])=(?!=)", "==", expr)
+    py = re.sub(r"\bnull\b", "None", py)
+    for fn in ("if", "concat", "coalesce", "lowercase"):
+        py = re.sub(r"\b%s\(" % fn, "_%s(" % fn, py)
+    env = {
+        "_if": _if,
+        "_concat": lambda *p: "".join("" if x is None else str(x) for x in p),
+        "_coalesce": lambda *v: next((x for x in v if x is not None), None),
+        "_lowercase": lambda s: None if s is None else str(s).lower(),
+    }
+    return eval(py, env, dict(row))  # noqa: S307 - the expression is the rule's own text
+
+
+def normalised(severity: object) -> object:
+    """The severity as the rule's first severity step names it (Graph sends lowercase)."""
+    block = re.search(r"\| alter severity = if\(\n(.*?)\n\s*\)\n", live_xql(), flags=re.S).group(1)
+    return evaluate("if(" + " ".join(block.split()) + ")", {"severity": severity})
+
+
+def run(severity: object, tactic: object, description: str = "An alert.") -> dict | None:
+    """The alert as the rule raises it, or None when the rule drops it."""
+    r = {"severity": normalised(severity), "mitre_tactic": tactic, "alert_description": description}
+    if not evaluate("severity" + stage("| filter severity"), r):
+        return None
+    r["socfw_raise_tactic"] = evaluate(stage("| alter socfw_raise_tactic = "), r)
+    r["socfw_promote"] = evaluate(stage("| alter socfw_promote = "), r)
+    r["severity"] = evaluate("if(socfw_promote" + stage("| alter severity = if(socfw_promote"), r)
+    r["severity_note"] = evaluate(stage("| alter severity_note = "), r)
+    r["alert_description"] = evaluate(
+        "concat(alert_description" + stage("| alter alert_description = concat(alert_description"), r)
+    return r
+
+
+def test_informational_alerts_are_dropped() -> None:
+    """An Informational alert raises no issue, whatever its tactic."""
+    for tactic in RAISED + NOT_RAISED:
+        assert run("informational", tactic) is None, tactic
+
+
+def test_low_alerts_in_a_raised_tactic_become_medium() -> None:
+    """A Low alert in a raised tactic is Medium and its description ends with the original severity."""
+    for tactic in RAISED:
+        out = run("low", tactic)
+        assert out and out["severity"] == "Medium", tactic
+        assert out["alert_description"] == "An alert." + NOTE, tactic
+
+
+def test_other_low_alerts_stay_low() -> None:
+    """A Low alert in any other tactic, or in none, keeps its severity and its description."""
+    for tactic in NOT_RAISED:
+        out = run("low", tactic)
+        assert out and out["severity"] == "Low", tactic
+        assert out["alert_description"] == "An alert.", tactic
+
+
+def test_medium_and_above_are_unchanged() -> None:
+    """Medium and High alerts keep their severity and description."""
+    for severity, name in (("medium", "Medium"), ("high", "High")):
+        for tactic in RAISED + NOT_RAISED:
+            out = run(severity, tactic)
+            assert out and out["severity"] == name, (severity, tactic)
+            assert out["alert_description"] == "An alert.", (severity, tactic)
+
+
+def test_the_severity_steps_are_in_order() -> None:
+    """The drop sits with the filters; the raise follows the tactic and precedes the description mapping."""
+    xql = live_xql()
+    assert xql.index('lowercase(severity) = "informational", "Informational"') < xql.index("| filter severity")
+    assert xql.index("| filter severity") < xql.index("| alter tactic = coalesce(mitre_tactic, category)")
+    assert xql.index("| alter tactic = coalesce(mitre_tactic, category)") < xql.index("| alter socfw_raise_tactic")
+    note = xql.index("| alter alert_description = concat(alert_description")
+    assert xql.index("| alter alert_description = concat(\n") < note < xql.index("originalalertid ")
+
+
+def test_the_severity_steps_use_only_functions_the_rule_already_runs() -> None:
+    """A real-time rule can go silent on a new function, so these steps use only ones it already runs."""
+    for prefix in POLICY_STAGES:
+        text = re.sub(r'"[^"]*"', '""', stage(prefix))
+        assert set(re.findall(r"\b([a-z_]+)\(", text)) <= {"if", "concat"}, prefix
+        assert not re.search(r"\b(in|or|and|contains)\b|~=", text), prefix
+
+
+def test_the_issue_name_is_unchanged() -> None:
+    """The issue name is built as before: analysts' filters and starring are built on it."""
+    name = re.search(r"\| alter alert_name = concat\((.*?)\n\s*\)\n", live_xql(), flags=re.S).group(1)
+    assert [part.strip() for part in name.split(",\n")] == [
+        '"[Identity] "', 'coalesce(acting_user, "Unknown User")', '" | "',
+        'coalesce(tactic, "Detection")', '" | "', "coalesce(mitre_technique_first, title)",
+    ]
