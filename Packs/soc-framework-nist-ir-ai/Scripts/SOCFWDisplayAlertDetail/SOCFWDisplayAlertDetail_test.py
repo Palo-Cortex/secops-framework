@@ -65,17 +65,19 @@ def test_list_values_are_joined(monkeypatch):
 
 
 @pytest.mark.parametrize("artifacts", [{}, {"Process": {"Name": "", "PID": None}, "Email": {"To": []}}])
-def test_no_contract_points_at_the_category_map(monkeypatch, artifacts):
+def test_no_contract_points_at_the_category_map(monkeypatch, artifacts) -> None:
+    """Artifacts present but empty is a thin contract: point at the category map."""
     html = render(monkeypatch, artifacts)
     assert "No normalized contract for this alert" in html and "SOCProductCategoryMap_V3" in html
 
 
-def test_attacker_text_in_the_artifacts_is_escaped(monkeypatch):
+def test_attacker_text_in_the_artifacts_is_escaped(monkeypatch) -> None:
+    """Artifact text never reaches the layout as markup."""
     html = render(monkeypatch, {"Email": {"Subject": "Invoice <b>due</b> & overdue"}})
     assert "Invoice &lt;b&gt;due&lt;/b&gt; &amp; overdue" in html
 
 
-def test_an_issue_the_framework_never_ran_on_says_to_run_the_lifecycle_first(monkeypatch):
+def test_an_issue_the_framework_never_ran_on_says_to_run_the_lifecycle_first(monkeypatch) -> None:
     """No Artifacts at all means the lifecycle never normalized the issue, not that its source has no category."""
     html = render(monkeypatch, None)
     assert "Run the lifecycle first" in html

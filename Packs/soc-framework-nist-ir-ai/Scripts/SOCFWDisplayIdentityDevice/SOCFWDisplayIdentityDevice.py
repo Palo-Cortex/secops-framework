@@ -215,7 +215,8 @@ def _not_run(ctx: dict) -> bool:
     return demisto.get(ctx, "SOCFramework.Artifacts") is None
 
 
-def main():
+def main() -> None:
+    """Draw who and where from the contract, or say the lifecycle has not run yet."""
     ctx = demisto.context()
     if _not_run(ctx):
         demisto.results({"ContentsFormat": formats["html"], "Type": entryTypes["note"],

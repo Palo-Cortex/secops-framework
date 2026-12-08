@@ -133,11 +133,12 @@ def test_a_vendor_path_the_server_rejects_does_not_take_the_panel_down(monkeypat
     assert "bob" in out[-1]["Contents"]
 
 
-def test_nothing_resolved_says_so(monkeypatch):
+def test_nothing_resolved_says_so(monkeypatch) -> None:
+    """Artifacts present but nothing resolved says so."""
     assert "No identity or device context resolved" in render(monkeypatch, Tenant(art()))
 
 
-def test_an_issue_the_framework_never_ran_on_says_to_run_the_lifecycle_first(monkeypatch):
+def test_an_issue_the_framework_never_ran_on_says_to_run_the_lifecycle_first(monkeypatch) -> None:
     """No Artifacts means the lifecycle never ran: say so, and make no vendor lookups."""
     tn = Tenant({})
     html = render(monkeypatch, tn)
