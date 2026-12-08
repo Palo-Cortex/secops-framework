@@ -46,14 +46,14 @@ Requires `soc-optimization-unified`, which carries the universal command and the
 | `SOCFWCollectIntel` | Gathers the reputation context roots into one key for the issue prompt |
 | `SOCFWRenderAssessment` | Renders the issue verdict as a War Room entry |
 | `SOCFramework NIST IR AI Layout` | Issue layout for the AI lifecycle |
-| `SOCFramework Default Issue Layout` | Issue layout for issues the framework has not run on: the issue fields an XDR alert shows, with Run lifecycle, Contain and Undo Containment |
+| `NIST IR Default Issue Layout` | Issue layout for Security issues the AI layout does not take: the issue fields an XDR alert shows, with Run lifecycle, Contain and Undo Containment |
 | `SOCFWDisplayAssessment` | Renders the assessment in the layout's Assessment section |
 | `SOCFWDisplayAlertDetail` | Renders what fired — detection, MITRE, process, target, network, email |
 | `SOCFWDisplayIdentityDevice` | Renders who and where — primary entity, user, sign-in source, endpoint, scope |
 | `SOCFWAssessmentFeedback` | Records an analyst's judgement of the assessment to the dataset |
 | `SOCFWFeedbackWrong`, `SOCFWFeedbackMissingContext` | Layout button handlers |
-| `SOCFramework NIST IR AI` layout rule | Serves the AI layout to issues that ran the AI entry point |
-| `SOCFramework Default` layout rule | Serves the default issue layout to every other issue; the exact complement of the AI rule, so rule order does not matter |
+| `NIST IR AI` layout rule | Rule 1. Serves the AI layout to Security issues that are starred, Medium or higher, or from an XDR detection method |
+| `NIST IR Default` layout rule | Rule 2, below rule 1. Serves the default issue layout to any Security issue |
 | AI Prompt `SOCFWIssueAssessment` | Issue-scope prompt; created on the tenant from the prompt master. Not installed by the pack |
 | AI Prompt `SOCFWCaseAnalysis` | Case-scope prompt; created on the tenant from the prompt master. Not installed by the pack |
 
@@ -105,7 +105,12 @@ Create this before binding in step 5.
 
 A pack upgrade replaces this playbook with the shipped placeholder, so re-check the binding after any upgrade and re-bind if needed. Nothing else is lost: the JOB, the entry point and all thresholds upgrade normally.
 
-**6. Check the layout rule.** The pack ships `SOCFramework NIST IR AI`, which serves `SOCFramework NIST IR AI Layout` to any issue whose `playbookId` is `EP_IR_NIST - AI`. Issues on the deterministic entry point keep the standard NIST IR layout, so the rule is self-scoping and reverts with the trigger.
+**6. Check the layout rules.** The pack ships two, and they only work in this order, since the tenant uses the first rule that matches:
+
+1. `NIST IR AI` serves `SOCFramework NIST IR AI Layout` to Security issues that are starred, Medium or higher, or from an XDR detection method (XDR Analytics, XDR Analytics BIOC, XDR BIOC, XDR IOC).
+2. `NIST IR Default` serves `NIST IR Default Issue Layout` to any Security issue, so it gets what rule 1 leaves: the issue fields an XDR alert shows, with Run lifecycle, Contain and Undo Containment.
+
+Check the order in Settings → Configurations → Object Setup → Issues → Layout Rules after an install, and drag `NIST IR AI` above `NIST IR Default` if it is not. Issues in other domains match neither rule and keep their own layouts.
 
 The AI layout has two tabs rather than three:
 

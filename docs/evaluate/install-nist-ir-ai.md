@@ -138,7 +138,7 @@ It runs every 10 minutes with *trigger new instance while running* off. Keep the
 
 ## 7. Verify
 
-The automation rule and the layout rule are set by hand and the framework cannot install or inspect them today, so `!SOCFWHealthCheck` says nothing about them. Steps 1 to 3 are the only checks for those two settings.
+The automation rule is set by hand. The layout rules install with the pack, but the framework cannot inspect either today, so `!SOCFWHealthCheck` says nothing about them. Steps 1 to 3 are the only checks for those settings.
 
 1. Open both uploaded playbooks: no missing-component warning, and the two tasks show their prompt names.
 2. Run `EP_IR_NIST - AI` on one issue from the Playbooks page. The issue's War Room shows the rendered verdict, and context holds `Assessment.AI`.
