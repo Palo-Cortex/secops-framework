@@ -64,8 +64,25 @@ def _block(title, body, color="#0288d1"):
     )
 
 
-def main():
+# No Artifacts at all means the lifecycle never normalized this issue, which the
+# default issue layout serves. Saying "nothing resolved" there would read as a
+# finding; it is not one.
+NOT_RUN = ("<div style='padding:4px;'><div style='color:#888;font-style:italic;padding:8px;'>"
+           "The framework has not run on this issue yet. Run the lifecycle first.</div></div>")
+
+
+def _not_run(ctx: dict) -> bool:
+    """True when the lifecycle never normalized this issue."""
+    return demisto.get(ctx, "SOCFramework.Artifacts") is None
+
+
+def main() -> None:
+    """Draw what fired from the contract, or say the lifecycle has not run yet."""
     ctx = demisto.context()
+    if _not_run(ctx):
+        demisto.results({"ContentsFormat": formats["html"], "Type": entryTypes["note"],
+                         "Contents": NOT_RUN})
+        return
     out = ""
 
     out += _block("Detection", "".join(

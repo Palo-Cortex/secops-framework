@@ -185,13 +185,26 @@ def entity_for(entry, ctx):
     return ""
 
 
-def main():
+def main() -> None:
+    """Render the phase's action buttons, or say the lifecycle has not run yet."""
     args = demisto.args()
     phase = (args.get("phase") or "containment").lower()
+    heading = ("Undo containment" if phase == "recovery"
+               else "{} actions".format(phase.title()))
+    ctx = demisto.context() or {}
+
+    # No artifacts means the lifecycle never normalized this issue, not that it
+    # has nothing to act on. Say so rather than list every action as missing
+    # its arguments.
+    if resolve(ctx, "SOCFramework.Artifacts") is None:
+        return_results(CommandResults(readable_output="\n".join([
+            "### {}".format(heading),
+            "",
+            "_The framework has not run on this issue yet. Run the lifecycle first._"])))
+        return
 
     actions = get_list(ACTIONS_LIST) or {}
     classes = get_list(CLASS_LIST) or {}
-    ctx = demisto.context() or {}
     states = module_states()
 
     category = str(resolve(ctx, "SOCFramework.Product.category") or "").lower()
@@ -212,8 +225,6 @@ def main():
         else:
             blocked.append((label, why))
 
-    heading = ("Undo containment" if phase == "recovery"
-               else "{} actions".format(phase.title()))
     lines = ["### {}".format(heading),
              "",
              "_Only actions with a reachable vendor and complete arguments are "

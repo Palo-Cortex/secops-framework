@@ -100,6 +100,27 @@ def test_nothing_offered_says_so():
     assert "_Nothing to contain on this issue._" in run(ctx())
 
 
+# ── no framework context: the lifecycle never ran on this issue ───────────────
+
+def test_an_issue_the_framework_never_ran_on_says_to_run_the_lifecycle_first() -> None:
+    """No framework context at all: the analyst is told to run the lifecycle, and offered nothing."""
+    out = run({})
+    assert "_The framework has not run on this issue yet. Run the lifecycle first._" in out
+    assert offered(out) == []
+
+
+def test_without_context_nothing_is_listed_as_not_available() -> None:
+    """Every action would read "needs EndPointID" - noise that hides the real reason."""
+    assert "**Not available**" not in run({}, phase="recovery")
+
+
+def test_context_with_no_artifacts_is_not_mistaken_for_an_empty_result() -> None:
+    """Product classification alone is not a normalized issue; absent artifacts are not empty ones."""
+    out = run({"SOCFramework": {"Product": dict(XDR_AGENT, category="endpoint")}})
+    assert "Run the lifecycle first" in out
+    assert "Nothing to contain" not in out
+
+
 # ── which vendor: the data source's response integration, as the wrapper routes ──
 
 def test_a_falcon_issue_routes_endpoint_actions_to_crowdstrike_and_indicators_to_core():
