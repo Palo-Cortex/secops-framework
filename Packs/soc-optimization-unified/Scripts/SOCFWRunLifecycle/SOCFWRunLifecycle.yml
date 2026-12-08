@@ -1,0 +1,40 @@
+commonfields:
+  id: SOCFWRunLifecycle
+  version: -1
+name: SOCFWRunLifecycle
+script: ''
+type: python
+tags:
+- SOC
+- SOC_Framework_Unified
+comment: |-
+  Starts the lifecycle entry playbook on the issue the button is clicked on.
+
+  Low and Informational issues never start a playbook, so they carry no
+  framework context and the action buttons have nothing to act on. This runs
+  behind the Run lifecycle button on the SOCFramework Default Issue Layout.
+  Once the playbook runs, the lifecycle's own layout rule takes over.
+
+  The playbook is read from the "Lifecycle" section of
+  SOCOptimizationConfig_V3 ({"Lifecycle": {"playbook": "<name>"}}); without
+  it, EP_IR_NIST - AI. An issue already on that playbook is left alone.
+args: []
+scripttarget: 0
+timeout: 5m0s
+subtype: python3
+pswd: ""
+runonce: false
+dockerimage: demisto/python3:3.12.13.7444307
+runas: DBotWeakRole
+engineinfo: {}
+mainengineinfo: {}
+restrictioncenter: {}
+signature: ""
+fromversion: 6.10.0
+marketplaces:
+- marketplacev2
+supportedModules:
+- X1
+- X3
+- X5
+system: false
