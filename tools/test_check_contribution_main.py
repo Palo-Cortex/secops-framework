@@ -30,7 +30,8 @@ import check_contribution as cc  # noqa: E402
 
 GOLDEN = HERE / "fixtures" / "check_contribution_main_golden.json"
 UPDATE = os.environ.get("SOCFW_UPDATE_GOLDEN") == "1"
-OPTIONAL_TOOLS = ("correlation_rule_preflight.py", "check_issue_field_targets.py", "playbook_condition_lint.py")
+OPTIONAL_TOOLS = ("correlation_rule_preflight.py", "check_rule_xql_practices.py", "check_issue_field_targets.py",
+                  "playbook_condition_lint.py")
 
 
 def s(*argv: str, **spec: object) -> dict:
@@ -72,7 +73,8 @@ SCENARIOS = {
     "sdk_errors_empty": s(sdk_errors=""),
     "pack_prep_fails_ci": s("--ci", fail=["pack_prep.py"]),
     "every_per_pack_check_fails": s(packs=["soc-alpha", "soc-beta"], diff=TWO_PACKS,
-                                    fail=["correlation_rule_preflight", "check_issue_field_targets",
+                                    fail=["correlation_rule_preflight", "check_rule_xql_practices",
+                                          "check_issue_field_targets",
                                           "playbook_condition_lint", "check_contracts", "run_pack_tests",
                                           "check_readme_coverage.py Packs/soc-beta"]),
     # Framework-wide checks
