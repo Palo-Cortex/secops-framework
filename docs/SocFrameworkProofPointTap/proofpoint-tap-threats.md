@@ -341,6 +341,22 @@ Issue-field assignments emitted by the correlation rule. The Description column 
     campaign_id  = arrayindex(regextract(arraystring(arraymap(json_extract_array(threatsInfoMap_str, "$."), json_extract_scalar("@element", "$.campaignID")), ","), "[^,]+"), 0),
     threat_actor = arrayindex(regextract(arraystring(arraymap(json_extract_array(threatsInfoMap_str, "$."), json_extract_scalar("@element", "$.actors[0].name")), ","), "[^,]+"), 0)
 
+// Proofpoint sends no MITRE fields. The tactic is always Initial Access; the
+// technique follows threatType. An attachment wins over a link (the order the
+// severity tiering uses); a click is on a link (threat_types is "url" for
+// clicks). Text-only threats (BEC, impostor, TOAD) keep the parent technique
+// because the data does not say which kind they are.
+| alter mitre_technique_id = if(
+    arrayindex(regextract(threat_types, "attachment"), 0) != null, "T1566.001",
+    arrayindex(regextract(threat_types, "url"), 0) != null, "T1566.002",
+    "T1566"
+  )
+| alter mitre_technique_name = if(
+    mitre_technique_id = "T1566.001", "Phishing: Spearphishing Attachment",
+    mitre_technique_id = "T1566.002", "Phishing: Spearphishing Link",
+    "Phishing"
+  )
+
 // What the threat is, for the description, so the analyst can judge the alert
 // without opening the raw event.
 | alter clean_subject = replex(coalesce(subject, "No Subject"), "[\r\n]+", " ")
@@ -440,8 +456,8 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         severity                            = alert_severity,
         mitretacticid                       = "TA0001",
         mitretacticname                     = "Initial Access",
-        mitretechniqueid                    = "T1566",
-        mitretechniquename                  = "Phishing",
+        mitretechniqueid                    = mitre_technique_id,
+        mitretechniquename                  = mitre_technique_name,
         agent_hostname                      = null,
         agent_id                            = null,
         agent_device_domain                 = null,

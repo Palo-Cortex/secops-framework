@@ -221,6 +221,17 @@ xql_query: |
       campaign_id  = arrayindex(regextract(arraystring(arraymap(json_extract_array(threatsInfoMap_str, "$."), json_extract_scalar("@element", "$.campaignID")), ","), "[^,]+"), 0),
       threat_actor = arrayindex(regextract(arraystring(arraymap(json_extract_array(threatsInfoMap_str, "$."), json_extract_scalar("@element", "$.actors[0].name")), ","), "[^,]+"), 0)
 
+  | alter mitre_technique_id = if(
+      arrayindex(regextract(threat_types, "attachment"), 0) != null, "T1566.001",
+      arrayindex(regextract(threat_types, "url"), 0) != null, "T1566.002",
+      "T1566"
+    )
+  | alter mitre_technique_name = if(
+      mitre_technique_id = "T1566.001", "Phishing: Spearphishing Attachment",
+      mitre_technique_id = "T1566.002", "Phishing: Spearphishing Link",
+      "Phishing"
+    )
+
   | alter clean_subject = replex(coalesce(subject, "No Subject"), "[\r\n]+", " ")
   | alter threat_summary = concat(
       " | Classification: ", coalesce(classification_all, ""),
@@ -278,8 +289,8 @@ xql_query: |
           severity                            = alert_severity,
           mitretacticid                       = "TA0001",
           mitretacticname                     = "Initial Access",
-          mitretechniqueid                    = "T1566",
-          mitretechniquename                  = "Phishing",
+          mitretechniqueid                    = mitre_technique_id,
+          mitretechniquename                  = mitre_technique_name,
           agent_hostname                      = null,
           agent_id                            = null,
           agent_device_domain                 = null,

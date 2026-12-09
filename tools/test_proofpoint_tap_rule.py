@@ -114,3 +114,31 @@ def test_description_leaves_out_the_scores() -> None:
     fields = rule()["alert_fields"]
     assert fields["socfwemailphishscore"] == "phishScore"
     assert fields["socfwemailmalwarescore"] == "malwareScore"
+
+
+def test_tactic_stays_initial_access() -> None:
+    """Proofpoint sends no MITRE fields; every alert is Initial Access."""
+    xql = live_xql()
+    assert re.search(r'mitretacticid\s*=\s*"TA0001"', xql)
+    assert re.search(r'mitretacticname\s*=\s*"Initial Access"', xql)
+
+
+def test_technique_follows_the_threat_type() -> None:
+    """The technique comes from threatType: attachment first, then a link, else Phishing.
+
+    A click is on a link, and the rule already sets its threat type to "url".
+    Text-only threats (BEC, impostor, TOAD) keep the parent technique: the data
+    does not say which kind they are.
+    """
+    xql = live_xql()
+    branch = re.search(r"mitre_technique_id\s*=\s*if\((.*?)\)\n", xql, re.S)
+    assert branch, "no mitre_technique_id derivation"
+    body = branch.group(1)
+    attachment = body.index('"attachment"')
+    url = body.index('"url"')
+    assert attachment < url, "an attachment must win over a link"
+    assert '"T1566.001"' in body and '"T1566.002"' in body and '"T1566"' in body
+    assert re.search(r'mitretechniqueid\s*=\s*mitre_technique_id', xql)
+    assert re.search(r'mitretechniquename\s*=\s*mitre_technique_name', xql)
+    for name in ("Phishing: Spearphishing Attachment", "Phishing: Spearphishing Link", '"Phishing"'):
+        assert name in xql, name
