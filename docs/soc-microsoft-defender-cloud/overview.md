@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | ID | `soc-microsoft-defender-cloud` |
-| Version | `1.0.0` |
+| Version | `1.0.1` |
 | Category | Cloud IR |
 | Pack Path | `Packs/soc-microsoft-defender-cloud` |
 | Manifest | [`Packs/soc-microsoft-defender-cloud/xsoar_config.json`](https://github.com/Palo-Cortex/secops-framework/blob/main/Packs/soc-microsoft-defender-cloud/xsoar_config.json) |
@@ -30,4 +30,4 @@ Additional custom packs the installer pulls in alongside this pack.
 
 | Pack | System | Source |
 |---|---|---|
-| `soc-microsoft-defender-cloud.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-microsoft-defender-cloud-v1.0.0/soc-microsoft-defender-cloud-v1.0.0.zip) |
+| `soc-microsoft-defender-cloud.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-microsoft-defender-cloud-v1.0.1/soc-microsoft-defender-cloud-v1.0.1.zip) |
