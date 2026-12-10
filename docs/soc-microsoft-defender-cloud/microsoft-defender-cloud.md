@@ -120,13 +120,13 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 #### Pre-Alter XQL
 
 ```xql
-// Vendor / product (required for SOCProductCategoryMap routing)
-| alter vendor_name = "Microsoft", product_name = productName
-
 // ---- Scope: Defender for Cloud alerts that aren't resolved. They arrive
 //      as serviceSource = unknownFutureValue, so scope on productName.
 | filter productName = "Microsoft Defender for Cloud"
 | filter status != "resolved"
+
+// Vendor / product (required for SOCProductCategoryMap routing)
+| alter vendor_name = "Microsoft", product_name = productName
 
 // Severity: Graph severities are lowercase
 | alter severity = if(
