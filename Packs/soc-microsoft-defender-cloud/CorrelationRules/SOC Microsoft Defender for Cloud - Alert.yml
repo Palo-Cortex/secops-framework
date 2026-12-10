@@ -78,10 +78,10 @@ user_defined_category: tactic
 user_defined_severity: severity
 xql_query: |
   dataset = msft_graph_security_alerts_raw
-  | alter vendor_name = "Microsoft", product_name = productName
-
   | filter productName = "Microsoft Defender for Cloud"
   | filter status != "resolved"
+
+  | alter vendor_name = "Microsoft", product_name = productName
 
   | alter severity = if(
           lowercase(severity) = "high",   "High",
