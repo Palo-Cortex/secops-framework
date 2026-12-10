@@ -15,6 +15,8 @@ name: SOC Packs — PR Gate
 #                          reason in shadow_mode_policy.json (read-only/enrichment only).
 #                          Blocks the entire downstream chain on any violation.
 # Job 5  · validate       — demisto-sdk normalize + validate
+# Job 5b · gate           — tools/check_contribution.py --no-upload --ci: the same
+#                          checks a contributor runs locally, minus the tenant upload
 # Job 6  · preflight      — xsoar_config.json format + doc URL checks
 # Job 7  · prerelease     — build zip + upload as PR prerelease tag
 #                          e.g. SocFrameworkProofPointTap-v1.1.1-pr647
@@ -528,10 +530,38 @@ jobs:
           done
           exit $FAILED
 
+  # ── JOB 5b: THE LOCAL GATE, IN CI ──────────────────────────────
+  # tools/check_contribution.py is the gate contributors run before a PR.
+  # Running it here (without the upload) keeps CI and the local gate one set
+  # of checks: anything added to check_contribution runs on every PR.
+  # Tenant-only steps skip themselves when no tenant credentials are set.
+  gate:
+    name: Gate — check_contribution (no upload)
+    needs: [detect]
+    if: needs.detect.outputs.has_content == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch base branch
+        run: git fetch origin main
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: pip install "demisto-sdk==${DEMISTO_SDK_VERSION}" pyyaml pytest
+
+      - name: Run check_contribution.py --no-upload --ci
+        run: python3 tools/check_contribution.py --no-upload --ci --base origin/main
+
   # ── JOB 6: PREFLIGHT xsoar_config.json ──────────────────────────
   preflight:
     name: Preflight — xsoar_config.json
-    needs: [detect, json-integrity, shadow-mode, validate, tests]
+    needs: [detect, json-integrity, shadow-mode, validate, tests, gate]
     if: needs.detect.outputs.has_content == 'true'
     runs-on: ubuntu-latest
     steps:
