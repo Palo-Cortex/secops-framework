@@ -38,7 +38,8 @@ these with an XSIAM **issue exclusion**, not by editing the rule:
 
 - Match on the **File Path** (and the host, if the tool runs on a few known hosts).
 - Confirm the folder holds only that tool's files before excluding it.
-- Excluded issues are not saved: don't exclude anything you need a record of.
+- An exclusion stops the issue from being created. The alert stays in `msft_graph_security_alerts_raw`
+  and can still be searched.
 
 ---
 

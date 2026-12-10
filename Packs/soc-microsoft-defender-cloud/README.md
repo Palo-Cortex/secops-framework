@@ -25,7 +25,8 @@ selects them by `productName = "Microsoft Defender for Cloud"`.
 
 Use XSIAM **issue exclusions**, not changes to the rule. The rule puts the file path, file name, SHA256
 and host on the issue, so an exclusion can match, for example, a vulnerability scanner's install
-folder. Excluded issues are not saved: don't exclude anything you need a record of.
+folder. An exclusion stops the issue from being created; the alert stays in
+`msft_graph_security_alerts_raw` and can still be searched.
 
 ## Prerequisites
 
