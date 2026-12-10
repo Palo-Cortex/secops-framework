@@ -1,0 +1,388 @@
+# ============================================================================
+# Microsoft Defender for Cloud — Microsoft Graph Security Alerts
+# Vendor pack mapping (one file per data source)
+# ============================================================================
+# Product-scoped contract on msft_graph_security_alerts_raw. Partition:
+#   MDE   : productName in ("Microsoft Defender for Endpoint", "Microsoft Defender XDR")
+#   MDI   : serviceSource = "microsoftDefenderForIdentity"
+#   MDO   : serviceSource = "microsoftDefenderForOffice365"
+#   AADIP : serviceSource = "azureAdIdentityProtection"
+#   DLP   : serviceSource = "dataLossPrevention"
+#   MDC   : productName = "Microsoft Defender for Cloud"
+# Defender for Cloud reaches the dataset as serviceSource = unknownFutureValue,
+# so it is scoped on productName.
+#
+# Grounded in a production tenant profile (Dec 2026, 30 days, aggregate): 42
+# alerts, 41 High agentless disk-scan malware detections (category
+# SuspiciousActivity / InitialAccess) and 1 Low scan-cap notice. Every High was
+# a vulnerability scanner's own files in its install folder: that noise is
+# tuned with an XSIAM issue exclusion on the file path, not in this rule, so
+# the file path is mapped to an issue field.
+#
+# Category Cloud IR: handled by NIST IR (the incident response pattern fits).
+# ============================================================================
+vendor: microsoft-defender
+product: Defender for Cloud
+data_source: msft_graph_security_alerts_raw
+category: Cloud
+pack: soc-microsoft-defender-cloud
+
+raw_schema:
+
+  id:                    {type: string, is_array: false}
+  title:                 {type: string, is_array: false}
+  description:           {type: string, is_array: false}
+  category:              {type: string, is_array: false}
+  severity:              {type: string, is_array: false}
+  status:                {type: string, is_array: false}
+  serviceSource:         {type: string, is_array: false}
+  detectionSource:       {type: string, is_array: false}
+  productName:           {type: string, is_array: false}
+  providerAlertId:       {type: string, is_array: false}
+  alertWebUrl:           {type: string, is_array: false}
+  incidentId:            {type: string, is_array: false}
+  tenantId:              {type: string, is_array: false}
+  firstActivityDateTime: {type: string, is_array: false}
+  lastActivityDateTime:  {type: string, is_array: false}
+  mitreTechniques:       {type: json,   is_array: true}
+  evidence:              {type: json,   is_array: true,
+                          json_subfields: ["@odata.type",
+                                           fileDetails, detectionStatus, mdeDeviceId,
+                                           hostName, deviceDnsName, vmMetadata,
+                                           resourceId, resourceName, resourceType,
+                                           userAccount, ipAddress]}
+
+
+correlation_rules:
+  - subtype: passthrough
+    fromversion: "6.10.0"
+    global_rule_id: 'SOC Microsoft Defender for Cloud - Alert'
+    name: 'SOC Microsoft Defender for Cloud - Alert'
+    description: >-
+      Creates an XSIAM alert for each Microsoft Defender for Cloud alert in the
+      Microsoft Graph Security feed (productName = Microsoft Defender for
+      Cloud) that isn't resolved or Informational. Takes the resource from the
+      device or Azure resource evidence and the file from the file evidence,
+      raises Low to Medium in the early-attacker tactics, says when an
+      agentless disk scan found a file (not executed), and groups with the
+      other Graph alerts of the same Microsoft incident.
+    tags:
+      - SOCFramework
+      - Passthrough
+      - Cloud
+      - MicrosoftDefenderForCloud
+
+    schema_constants:
+      rule_id: 0
+      alert_category: User Defined
+      alert_domain: DOMAIN_SECURITY
+      action: ALERTS
+      execution_mode: REAL_TIME
+      mapping_strategy: CUSTOM
+      user_defined_category: tactic
+      user_defined_severity: severity
+      is_enabled: true
+      drilldown_query_timeframe: ALERT
+      severity: User Defined
+
+    # Ships REAL_TIME. The schedule used when CIE enrichment is switched on
+    # lives in cie_schedule below.
+    crontab: null
+    search_window: null
+    simple_schedule: null
+    alert_name: '$alert_name'
+    alert_description: '$alert_description'
+
+    suppression:
+      enabled: true
+      duration: 1 hours
+      fields: [providerAlertId]
+      notes: |
+        providerAlertId is Graph's per-alert unique id. Hourly suppression
+        absorbs back-to-back polls of the same alert.
+
+    identity: true
+    cie_join: upn_email
+    # The join cannot run REAL_TIME. These values fill the enable instructions
+    # in the emitted rule's commented-out CIE block.
+    cie_schedule:
+      crontab: '*/10 * * * *'
+      search_window: 20 minutes
+      simple_schedule: 10 minutes
+
+    pre_alter: |
+      // Vendor / product (required for SOCProductCategoryMap routing)
+      | alter vendor_name = "Microsoft", product_name = productName
+
+      // ---- Scope: Defender for Cloud alerts that aren't resolved. They arrive
+      //      as serviceSource = unknownFutureValue, so scope on productName.
+      | filter productName = "Microsoft Defender for Cloud"
+      | filter status != "resolved"
+
+      // Severity: Graph severities are lowercase
+      | alter severity = if(
+              lowercase(severity) = "high",   "High",
+              lowercase(severity) = "medium", "Medium",
+              lowercase(severity) = "low",    "Low",
+              lowercase(severity) = "informational", "Informational",
+              "Low"
+          )
+
+      // Informational alerts raise no issue.
+      | filter severity != "Informational"
+
+      // MITRE — same derivation as the other Graph contracts
+      | alter cat_norm = replace(replace(replace(replace(lowercase(category), " ", ""), "-", ""), "_", ""), ".", "")
+
+      // MITRE tactic. Graph sends it on each alert in `category`, in camelCase
+      // ("InitialAccess"). Translate it to the ATT&CK name and ID. Categories
+      // that are not ATT&CK tactics (SuspiciousActivity, Malware, ...) leave
+      // both empty.
+      | alter
+          mitre_tactic = if(
+              cat_norm = "reconnaissance",      "Reconnaissance",
+              cat_norm = "resourcedevelopment", "Resource Development",
+              cat_norm = "initialaccess",       "Initial Access",
+              cat_norm = "execution",           "Execution",
+              cat_norm = "persistence",         "Persistence",
+              cat_norm = "privilegeescalation", "Privilege Escalation",
+              cat_norm = "defenseevasion",      "Defense Evasion",
+              cat_norm = "credentialaccess",    "Credential Access",
+              cat_norm = "discovery",           "Discovery",
+              cat_norm = "lateralmovement",     "Lateral Movement",
+              cat_norm = "collection",          "Collection",
+              cat_norm = "commandandcontrol",   "Command and Control",
+              cat_norm = "exfiltration",        "Exfiltration",
+              cat_norm = "impact",              "Impact",
+              null)
+      | alter
+          mitre_tactic_id = if(
+              mitre_tactic = "Reconnaissance",       "TA0043",
+              mitre_tactic = "Resource Development", "TA0042",
+              mitre_tactic = "Initial Access",       "TA0001",
+              mitre_tactic = "Execution",            "TA0002",
+              mitre_tactic = "Persistence",          "TA0003",
+              mitre_tactic = "Privilege Escalation", "TA0004",
+              mitre_tactic = "Defense Evasion",      "TA0005",
+              mitre_tactic = "Credential Access",    "TA0006",
+              mitre_tactic = "Discovery",            "TA0007",
+              mitre_tactic = "Lateral Movement",     "TA0008",
+              mitre_tactic = "Collection",           "TA0009",
+              mitre_tactic = "Command and Control",  "TA0011",
+              mitre_tactic = "Exfiltration",         "TA0010",
+              mitre_tactic = "Impact",               "TA0040",
+              null)
+
+      // Tactic alias — drives user_defined_category. Falls back to the
+      // vendor's own category when it is not an ATT&CK tactic.
+      | alter tactic = coalesce(mitre_tactic, category)
+
+      // A Low issue joins no case and starts no playbook, so a Low alert in one of
+      // these tactics is raised to Medium and its description says so.
+      | alter socfw_raise_tactic = if(mitre_tactic = "Execution", "yes", mitre_tactic = "Command and Control", "yes", mitre_tactic = "Credential Access", "yes", mitre_tactic = "Lateral Movement", "yes", mitre_tactic = "Discovery", "yes", mitre_tactic = "Persistence", "yes", "no")
+      | alter socfw_promote = if(severity = "Low", socfw_raise_tactic, "no")
+      | alter severity = if(socfw_promote = "yes", "Medium", severity)
+      | alter severity_note = if(socfw_promote = "yes", " | Original severity: Low (severity raised by SOCFW)", "")
+
+      | alter
+          mitre_technique_first = replace(arrayindex(mitreTechniques -> [], 0), "\"", ""),
+          mitre_technique_str   = arraystring(mitreTechniques -> [], ",")
+
+      // ---- Evidence: first element of each type
+      | alter
+          deviceEvidence  = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "deviceEvidence"), 0),
+          azureEvidence   = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "azureResourceEvidence"), 0),
+          fileEvidence    = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "fileEvidence"), 0),
+          userEvidence    = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "userEvidence"), 0),
+          ipEvidence      = arrayindex(arrayfilter(evidence -> [], "@element" -> ["@odata.type"] contains "ipEvidence"), 0)
+
+      | alter
+          device_host         = deviceEvidence -> hostName,
+          device_dns          = deviceEvidence -> deviceDnsName,
+          device_id           = deviceEvidence -> mdeDeviceId,
+          device_vm_resource  = deviceEvidence -> vmMetadata.resourceId,
+          azure_resource_name = azureEvidence -> resourceName,
+          azure_resource_id   = azureEvidence -> resourceId,
+          azure_resource_type = azureEvidence -> resourceType
+
+      | alter
+          cloud_file_name   = fileEvidence -> fileDetails.fileName,
+          cloud_file_path   = fileEvidence -> fileDetails.filePath,
+          cloud_file_sha256 = fileEvidence -> fileDetails.sha256,
+          cloud_file_status = fileEvidence -> detectionStatus
+
+      | alter
+          evidence_user_upn     = userEvidence -> userAccount.userPrincipalName,
+          evidence_user_sam     = userEvidence -> userAccount.accountName,
+          evidence_user_display = userEvidence -> userAccount.displayName,
+          evidence_ip           = ipEvidence -> ipAddress
+
+      // ---- The resource: the VM's host name, else the Azure resource's name
+      | alter cloud_host = coalesce(device_host, device_dns, azure_resource_name)
+      | alter cloud_resource_id = coalesce(azure_resource_id, device_vm_resource)
+
+      // ---- Identity: a user only when the evidence names one
+      | alter acting_user = lowercase(evidence_user_upn)
+      | alter user_principal = acting_user
+      | alter user_name      = coalesce(acting_user, evidence_user_sam)
+      | alter display_name   = evidence_user_display
+      | alter actor_effective_username = acting_user
+
+      // Cross-rule grouping: same synthetic causality as the other Graph rules
+      | alter causality_synth = if(incidentId != null, concat("msgraph-incident-", to_string(incidentId)), null)
+
+      // "(Agentless)" means a disk-snapshot scan found the file. Nothing ran.
+      | alter scan_note = if(title contains "(Agentless)", " | Found by an agentless disk scan: the file was on disk; no execution was observed.", "")
+
+      // Title: [Cloud] {resource} - {tactic or category}: {title}
+      | alter alert_name = concat(
+              "[Cloud] ",
+              coalesce(cloud_host, "Unknown Resource"),
+              " - ",
+              coalesce(tactic, "Alert"),
+              ": ",
+              coalesce(title, "Defender for Cloud alert")
+          )
+
+      | alter alert_description = concat(
+              coalesce(description, "Microsoft Defender for Cloud alert"),
+              " | Resource: ", coalesce(cloud_host, "-"),
+              " | Resource ID: ", coalesce(cloud_resource_id, "-"),
+              " | File: ", coalesce(cloud_file_path, "-"), " ", coalesce(cloud_file_name, ""),
+              " | Severity: ", coalesce(severity, "Unknown"),
+              scan_note
+          )
+      | alter alert_description = concat(alert_description, severity_note)
+
+      // ============================================================
+      // CANONICAL CORE NORMALIZATION
+      // ============================================================
+      | alter
+              vendor                               = vendor_name,
+              product                              = product_name,
+              originalalertid                      = providerAlertId,
+              originalalertname                    = alert_name,
+              originalalertsource                  = productName,
+              externallink                         = alertWebUrl,
+              severity                             = severity,
+              mitretacticid                        = mitre_tactic_id,
+              mitretacticname                      = mitre_tactic,
+              mitretechniqueid                     = mitre_technique_first,
+              mitretechniquename                   = mitre_technique_str,
+              agent_hostname                       = cloud_host,
+              agent_id                             = device_id,
+              agent_device_domain                  = null,
+              actor_process_image_name             = null,
+              actor_process_image_path             = null,
+              actor_process_image_sha256           = null,
+              actor_process_command_line           = null,
+              actor_process_os_pid                 = null,
+              causality_actor_process_image_name   = null,
+              causality_actor_process_image_path   = null,
+              causality_actor_process_image_sha256 = null,
+              action_file_name                     = cloud_file_name,
+              action_file_path                     = cloud_file_path,
+              action_file_sha256                   = cloud_file_sha256,
+              action_local_ip                      = null,
+              action_remote_ip                     = evidence_ip
+
+    final_projection:
+      - _time
+      - incidentId
+      - productName
+      - vendor_name
+      - product_name
+      - title
+      - description
+      - severity
+      - status
+      - tactic
+      - category
+      - alertWebUrl
+      - providerAlertId
+      - mitreTechniques
+      - mitre_tactic
+      - mitre_tactic_id
+      - mitre_technique_first
+      - mitre_technique_str
+      - acting_user
+      - user_principal
+      - user_name
+      - display_name
+      - evidence_user_upn
+      - evidence_user_sam
+      - evidence_ip
+      - causality_synth
+      - cloud_host
+      - cloud_resource_id
+      - azure_resource_type
+      - cloud_file_name
+      - cloud_file_path
+      - cloud_file_sha256
+      - cloud_file_status
+      - alert_name
+      - alert_description
+      - '*'
+
+    alert_fields:
+
+      # === CANONICAL CORE ===
+      - {issue_field: vendor, source: vendor, bucket: computed}
+      - {issue_field: product, source: product, bucket: computed}
+      - {issue_field: originalalertid, source: originalalertid, bucket: computed}
+      - {issue_field: originalalertname, source: originalalertname, bucket: computed}
+      - {issue_field: originalalertsource, source: originalalertsource, bucket: computed}
+      - {issue_field: externallink, source: externallink, bucket: computed}
+      - {issue_field: alert_description, source: alert_description, bucket: computed}
+      - {issue_field: severity, source: severity, bucket: computed}
+      - {issue_field: mitretacticid, source: mitretacticid, bucket: computed}
+      - {issue_field: mitretacticname, source: mitretacticname, bucket: computed}
+      - {issue_field: mitretechniqueid, source: mitretechniqueid, bucket: computed}
+      - {issue_field: mitretechniquename, source: mitretechniquename, bucket: computed}
+      - {issue_field: agent_hostname, source: agent_hostname, bucket: computed}
+      - {issue_field: agent_id, source: agent_id, bucket: computed}
+      - {issue_field: actor_effective_username, source: actor_effective_username, bucket: computed}
+      - {issue_field: action_file_name, source: action_file_name, bucket: computed}
+      - {issue_field: action_file_path, source: action_file_path, bucket: computed}
+      - {issue_field: action_file_sha256, source: action_file_sha256, bucket: computed}
+      - {issue_field: action_remote_ip, source: action_remote_ip, bucket: computed}
+
+      # === Grouping pivots / cliName aliases ===
+      - {issue_field: user_principal,               source: user_principal,   bucket: computed}
+      - {issue_field: userid,                       source: user_principal,   bucket: computed}
+      - {issue_field: samaccountname,               source: evidence_user_sam, bucket: computed}
+      - {issue_field: username,                     source: actor_effective_username, bucket: computed}
+      - {issue_field: causality_actor_causality_id, source: causality_synth,  bucket: computed}
+      - {issue_field: xdmsourceprocesscausalityid,  source: causality_synth,  bucket: computed}
+      - {issue_field: hostname,                     source: agent_hostname,   bucket: computed}
+      - {issue_field: agentid,                      source: agent_id,         bucket: computed}
+      - {issue_field: filename,                     source: action_file_name, bucket: computed}
+      - {issue_field: filepath,                     source: action_file_path, bucket: computed}
+      - {issue_field: filesha256,                   source: action_file_sha256, bucket: computed}
+      - {issue_field: socfwidentityuserdisplayname, source: idr_display_name, bucket: cie}
+
+      - {issue_field: alert_name, source: alert_name, bucket: computed}
+
+    mitre_defs: {}
+
+    investigation_query_link: |-
+      // Other Graph alerts from the same Microsoft incident
+      dataset = msft_graph_security_alerts_raw
+      | filter incidentId = $incidentId
+      | fields _time, productName, serviceSource, title, severity, status
+
+    contributes:
+      - User
+      - User.UPN
+      - User.SAM
+      - User.DisplayName
+      - Endpoint.Hostname
+      - Endpoint.AgentID
+      - Target.File
+      - Target.Path
+      - Target.SHA256
+      - Network.RemoteIP
+      - MITRE.Tactic
+      - MITRE.TacticID
+      - MITRE.Technique
+      - MITRE.TechniqueID
