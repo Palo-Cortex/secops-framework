@@ -17,6 +17,9 @@ WORKFLOW
                                  files against known platform gotchas that the
                                  SDK does not catch (empty mitre_defs, missing
                                  null fields, empty .py files, MITRE mappings).
+  2.2. check_rule_xql_practices  A changed correlation rule may not gain
+                                 XQL-practice findings over its version on
+                                 the base branch; a new rule has none.
   2.5. playbook_condition_lint   Validate playbook YAML for patterns that parse
                                  cleanly but silently fail at runtime — broken
                                  ${X / Y} context interpolations and
@@ -398,6 +401,24 @@ def _optional_steps(pack: Path, base: str, ci_mode: bool) -> list[StepResult]:
                 "  • 'alert_category: User Defined' (not 'OTHER')\n"
                 "Re-run after editing:\n"
                 f"  python3 tools/correlation_rule_preflight.py {pack}"
+            ),
+        ))
+
+    # A changed rule may not gain XQL-practice findings (alter before the first
+    # filter, repeated JSON extraction, dedup before fields and so on). Rules on
+    # main keep their findings until someone changes them; a new rule has none.
+    xql_practices = Path("tools/check_rule_xql_practices.py")
+    if xql_practices.exists():
+        results.append(run_step(
+            f"rule XQL practices — {pack.name}",
+            [sys.executable, str(xql_practices), str(pack), "--base", base],
+            ci_mode,
+            remediation=(
+                "The output above names the rule and the finding it gained. Fix the\n"
+                "vendor contract (schemas/vendors/<vendor>/<contract>.yaml), emit the\n"
+                "rule again and gate again. Every finding of every rule:\n"
+                "  python3 tools/check_rule_xql_practices.py --all\n"
+                "What each finding means: docs/contributing/xql-practices-for-rules.md"
             ),
         ))
 
