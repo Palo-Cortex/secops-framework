@@ -222,6 +222,11 @@ a computed column, or normalizes a value. The contract's pipeline ends with
 the **canonical core normalization** block, which every vendor pack must
 emit:
 
+The order of the stages is checked by the gate: in a new or changed rule the
+gate filters come first, above the vendor and product line. The example below
+is an older rule and still has them second. See
+[XQL practices for rules](xql-practices-for-rules.md).
+
 ```yaml
 pre_alter: |
   // Vendor / product (required for SOCProductCategoryMap routing)
