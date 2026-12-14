@@ -887,7 +887,7 @@ def explained(action="soc-isolate-endpoint", status="shadow", why="simulated (sh
     """The explanation block for one action, as one string."""
     assessment = kw.pop("assessment", LAB_ASSESSMENT)
     f = lab_facts(assessment=assessment, **kw)
-    return "\n".join(er.explain(action, status, why, ACTIONS, {}, f, assessment))
+    return "\n".join(er.explain((action, status, why), ACTIONS, {}, f, assessment))
 
 
 def test_the_explanation_gives_the_reason_from_what_was_known_and_names_what_is_not_known():
@@ -964,8 +964,9 @@ def test_the_kind_of_containment_and_its_rollback_come_from_the_actions_list(act
 
 def test_the_report_leads_with_the_explanation_and_keeps_the_table():
     """The War Room entry opens with the explanation; the outcome table and policy trail follow."""
-    block = er.explain("soc-isolate-endpoint", "shadow", "simulated (shadow mode)", ACTIONS, {},
-                       lab_facts(), LAB_ASSESSMENT)
-    md = er._report("endpoint_execution", [("soc-isolate-endpoint", "shadow", "simulated (shadow mode)")],
-                    "", "not_attempted", "not closed", "\n- match", block)
-    assert md.index("#### Isolate ws-01") < md.index("| Action | Outcome |")
+    result = ("soc-isolate-endpoint", "shadow", "simulated (shadow mode)")
+    block = er.explain(result, ACTIONS, {}, lab_facts(), LAB_ASSESSMENT)
+    report = er._report("endpoint_execution", [result], "", "not_attempted", "not closed", "\n- match")
+    md = er.with_explanation(report, block)
+    assert md.startswith("### ") and md.index("#### Isolate ws-01") < md.index("| Action | Outcome |")
+    assert er.with_explanation(report, []) == report

@@ -198,7 +198,8 @@ def merge_policies(section, tenant_cfg):
     return out
 
 
-def facts_for(assessment, ctx, incident):
+def facts_for(assessment: dict, ctx: dict, incident: dict) -> dict:
+    """What the policies and the explanation read: the assessment's decision and the issue's own fields."""
     custom = incident.get("CustomFields") or {}
     rule_id = incident.get("ruleid") or incident.get("ruleId") or custom.get("ruleid")
     return {
@@ -986,9 +987,10 @@ def _outcome(status: str, why: str) -> str:
     return f"Not run: {why}."
 
 
-def explain(action: str, status: str, why: str, rows: dict, settings: dict, f: dict, assessment: dict) -> list[str]:
-    """The explanation of one action: what was seen, what the product did, what is not known,
-    why this action, the confidence path and outcome, the rollback, and what is left to do."""
+def explain(result: tuple, rows: dict, settings: dict, f: dict, assessment: dict) -> list[str]:
+    """The explanation of one action from its (action, outcome, why): what was seen, what the product did,
+    what is not known, why this action, the confidence path and outcome, the rollback, and what is left to do."""
+    action, status, why = result
     row = rows.get(action) if isinstance(rows.get(action), dict) else {}
     scope = row.get("entity_scope")
     kind, rollback = _kind_and_rollback(action, row)
@@ -1005,7 +1007,7 @@ def explain(action: str, status: str, why: str, rows: dict, settings: dict, f: d
           f"- **What the product did:** {product_did(scope, f)}",
           f"- **Not yet known:** {story.get('NEXT CHECK') or 'The assessment named nothing to check.'}",
           f"- **Why this action:** {' '.join(part for part in reason if part)}",
-          f"- **Confidence path:** {confidence}. {story.get('VERDICT', '')} {_outcome(status, why)}".replace("  ", " "),
+          f"- **Confidence path:** {' '.join(x for x in (confidence + '.', story.get('VERDICT'), _outcome(status, why)) if x)}",
           f"- **Rollback:** {rollback}"]
     word = ACTION_WORD.get(action, "")
     left = [str(b).strip() for b in (assessment or {}).get("closure_blockers") or [] if str(b).strip()
@@ -1015,11 +1017,16 @@ def explain(action: str, status: str, why: str, rows: dict, settings: dict, f: d
     return md + [""]
 
 
+def with_explanation(report_md: str, explanation: list[str]) -> str:
+    """The War Room entry with the explanation placed under its heading, ahead of the outcome table."""
+    heading, _, rest = report_md.partition("\n\n")
+    return "\n".join([heading, ""] + explanation) + rest if explanation else report_md
+
+
 def _report(names: str, results: list[tuple], escalation: str, close_status: str, close_why: str,
-            trail_md: str, explanation: list[str] | None = None) -> str:
-    """The War Room entry: why each action, then each action's outcome, the escalation, the close, and the policy trail."""
-    md = [f"### 🚨 Emergency response — {names}", ""] + list(explanation or [])
-    md += ["| Action | Outcome | |", "|---|---|---|"]
+            trail_md: str) -> str:
+    """The War Room table: each action's outcome, the escalation, the close, and the policy trail."""
+    md = [f"### 🚨 Emergency response — {names}", "", "| Action | Outcome | |", "|---|---|---|"]
     md += [f"| {a} | {ICON.get(s, '')} {s} | {w} |" for a, s, w in results]
     if escalation:
         md += ["", f"**Escalated** for a person to contain: {escalation}."]
@@ -1100,12 +1107,12 @@ def main() -> None:
     demisto.setContext("SOCFramework.Emergency.closed", close_status == "executed")
     demisto.setContext("SOCFramework.Emergency.escalated", bool(needs_person))
     explanation, explained = [], set()
-    for action, status, why in results:
-        if action not in explained:
-            explained.add(action)
-            explanation += explain(action, status, why, rows, settings, f, assessment)
-    return_results(CommandResults(readable_output=_report(names, results, escalation, close_status,
-                                                          close_why, trail_md, explanation)))
+    for result in results:
+        if result[0] not in explained:
+            explained.add(result[0])
+            explanation += explain(result, rows, settings, f, assessment)
+    report = _report(names, results, escalation, close_status, close_why, trail_md)
+    return_results(CommandResults(readable_output=with_explanation(report, explanation)))
     return None
 
 
