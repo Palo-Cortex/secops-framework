@@ -36,7 +36,9 @@ LAB_CHANGE_COMMANDS = ("SOCFWConfig", "SOCCommandWrapper")
 
 
 def check_lab_change(command: str) -> None:
-    """Refuse anything but one SOCFWConfig or SOCCommandWrapper command; a wrapper call must name its action and actor."""
+    """Refuse anything but one SOCFWConfig or SOCCommandWrapper command.
+
+    A wrapper call must name its action and its actor."""
     if "\n" in command or "\r" in command:
         raise RefusedError("one command per run; it holds more than one line")
     if not command.startswith("!"):
