@@ -24,7 +24,7 @@ Two more modes set the analyst's **Contain** and **Undo Containment** buttons an
 | Mode | What the analyst's buttons do |
 |---|---|
 | `contain_by_analysts` | Run for real for the containment actions that can be undone: isolate endpoint, disable user, quarantine email and block sender, each with its undo, plus clear sessions and revoke tokens |
-| `contain_observe` | Record what they would do and run nothing. This puts back what `contain_by_analysts` changed |
+| `contain_by_analysts_off` | Record what they would do and run nothing. This puts back what `contain_by_analysts` changed |
 
 `!SOCFWConfig command=mode` and `command=status` report the two separately: the mode the tenant matches, and the mode the analyst's buttons match.
 

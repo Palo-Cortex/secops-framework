@@ -1054,7 +1054,7 @@ def shadow_of(t, action, actor):
     return ((t.config() or {}).get("shadow") or {}).get(action, {}).get(actor)
 
 
-ANALYST_MODES = {"contain_by_analysts", "contain_observe"}
+ANALYST_MODES = {"contain_by_analysts", "contain_by_analysts_off"}
 ANALYST_SWITCHES = [(a, r) for a, actors in MODES["modes"]["contain_by_analysts"]["shadow"].items() for r in actors]
 
 
@@ -1496,7 +1496,7 @@ def test_contain_by_analysts_covers_only_actions_that_can_be_undone_and_their_un
     assert sorted(ACTIONS[a]["reversed_by"] for a in contain if a not in wears_off) == sorted(undo)
     assert wears_off <= set(contain)
     assert all(not ACTIONS[a].get("destroys_evidence") for a in contain)
-    observe = MODES["modes"]["contain_observe"]["shadow"]
+    observe = MODES["modes"]["contain_by_analysts_off"]["shadow"]
     assert set(observe) == set(live) and all(v == {"analyst": True} for v in observe.values())
 
 
@@ -1511,7 +1511,7 @@ def test_contain_by_analysts_is_a_dry_run_that_names_what_it_changes_and_what_it
     assert "soc-isolate-endpoint (analyst)" in r.readable_output
     assert "soc-star-case" not in r.readable_output and "Auto Triage V3 JOB |" not in r.readable_output
     assert "Not changed: starring, closing, assignment, automatic containment and the JOBs" in r.readable_output
-    assert "mode=contain_observe" in r.readable_output
+    assert "mode=contain_by_analysts_off" in r.readable_output
     assert "The analyst's buttons matched: default" in r.readable_output
     assert "This tenant matched" not in r.readable_output
 
@@ -1556,19 +1556,19 @@ def test_a_queue_mode_and_default_leave_the_analyst_buttons_as_they_are():
     assert run(t, command="mode").outputs["analyst"] == "contain_by_analysts"
 
 
-def test_contain_observe_puts_the_analyst_buttons_back_in_shadow_and_nothing_else():
+def test_contain_by_analysts_off_puts_the_analyst_buttons_back_in_shadow_and_nothing_else():
     """The way back: analyst switches to shadow, everything else untouched."""
     t = mode_tenant()
     run(t, command="mode", mode="pov", owner="ana@example.com", apply="yes")
     run(t, command="mode", mode="contain_by_analysts", apply="yes")
     before = {s: shadow_of(t, *s) for s in SWITCHES}
-    r = run(t, command="mode", mode="contain_observe", apply="yes")
+    r = run(t, command="mode", mode="contain_by_analysts_off", apply="yes")
     assert all(c["to"] == "shadow" for c in r.outputs["changes"])
     for action, actor in ANALYST_SWITCHES:
         assert shadow_of(t, action, actor) is True
     assert {s: shadow_of(t, *s) for s in SWITCHES} == before and t.jobs["Auto Triage V3"]["scheduled"] is True
     listing = run(t, command="mode").outputs
-    assert listing["current"] == "pov" and listing["analyst"] == "contain_observe"
+    assert listing["current"] == "pov" and listing["analyst"] == "contain_by_analysts_off"
 
 
 def test_one_analyst_button_changed_by_hand_reads_as_custom_for_analysts_only():
@@ -1585,7 +1585,7 @@ def test_an_analyst_setting_no_mode_names_is_never_touched():
     """An analyst switch outside the modes list survives both analyst modes."""
     t = mode_tenant({"shadow": {"soc-kill-process": {"analyst": False}}})
     run(t, command="mode", mode="contain_by_analysts", apply="yes")
-    run(t, command="mode", mode="contain_observe", apply="yes")
+    run(t, command="mode", mode="contain_by_analysts_off", apply="yes")
     assert shadow_of(t, "soc-kill-process", "analyst") is False
 
 
