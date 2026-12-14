@@ -198,7 +198,8 @@ def merge_policies(section, tenant_cfg):
     return out
 
 
-def facts_for(assessment, ctx, incident):
+def facts_for(assessment: dict, ctx: dict, incident: dict) -> dict:
+    """The facts the policies and the protect settings are judged on, read from the assessment and the issue."""
     custom = incident.get("CustomFields") or {}
     rule_id = incident.get("ruleid") or incident.get("ruleId") or custom.get("ruleid")
     return {
@@ -217,8 +218,10 @@ def facts_for(assessment, ctx, incident):
                                "SOCFramework.Artifacts.Endpoint.OS", "SOCFramework.Endpoint.os")),
         "reported_role": str(demisto.get(ctx, "SOCFramework.Endpoint.role") or "").strip().lower(),
         "containment_status": str(demisto.get(ctx, "SOCFramework.Endpoint.containment_status") or "").strip().lower(),
+        # User.Name is the only key an on-premises account (domain\user, no UPN) is sure to arrive in.
         "accounts": _values(ctx, "SOCFramework.Artifacts.Identity.User.UPN", "SOCFramework.Artifacts.Identity.User.Email",
-                            "SOCFramework.Artifacts.Identity.User.SAM", "SOCFramework.Primary.User"),
+                            "SOCFramework.Artifacts.Identity.User.SAM", "SOCFramework.Artifacts.Identity.User.Name",
+                            "SOCFramework.Primary.User"),
         "tactics": [t.lower() for t in _values(custom, "mitretacticid", "mitretacticname")],
         "reputation": reputation(ctx),
     }
