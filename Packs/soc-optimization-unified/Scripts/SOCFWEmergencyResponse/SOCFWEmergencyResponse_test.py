@@ -445,6 +445,17 @@ def test_a_protected_account_is_never_contained():
     assert er.STAR_ACTION in t.dispatched(er.TRIAGE_ACTOR)
 
 
+def test_a_protected_account_known_only_by_its_user_name_is_never_contained() -> None:
+    """An on-premises account has no UPN: the issue names it only as User.Name, and protect still holds it."""
+    tenant = {"emergency": {"protect": ["account:gunter"]}}
+    t = Tenant(a(), tenant=tenant)
+    t.ctx["SOCFramework"]["Artifacts"]["Identity"]["User"] = {"Name": "skt\\gunter"}
+    t.run()
+    assert t.dispatched(er.ACTOR) == []
+    assert set(t.statuses().values()) == {"blocked"}
+    assert er.STAR_ACTION in t.dispatched(er.TRIAGE_ACTOR)
+
+
 def test_host_settings_do_not_touch_account_actions():
     tenant = {"emergency": {"containable_roles": ["server"]}}
     assert Tenant(a(), tenant=tenant).run().dispatched(er.ACTOR) == IDENTITY
