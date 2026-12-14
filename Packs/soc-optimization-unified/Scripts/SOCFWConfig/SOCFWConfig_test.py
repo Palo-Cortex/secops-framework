@@ -150,7 +150,8 @@ def test_status_lists_mutating_actions_only_by_default():
     assert "read-only actions" in r.readable_output
 
 
-def test_status_shows_customer_values_and_what_is_missing():
+def test_status_shows_customer_values_and_what_is_missing() -> None:
+    """Status lists every customer value an action leaves empty, its value, and the actions that use it."""
     t = Tenant(**{NEW: {"Zscaler": {"category-id": "CAT-1"}}})
     r = run(t, command="status")
     values = {(v["vendor"], v["arg"]): v for v in r.outputs["values"]}
