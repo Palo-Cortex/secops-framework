@@ -1007,7 +1007,8 @@ def explain(result: tuple, rows: dict, settings: dict, f: dict, assessment: dict
           f"- **What the product did:** {product_did(scope, f)}",
           f"- **Not yet known:** {story.get('NEXT CHECK') or 'The assessment named nothing to check.'}",
           f"- **Why this action:** {' '.join(part for part in reason if part)}",
-          f"- **Confidence path:** {' '.join(x for x in (confidence + '.', story.get('VERDICT'), _outcome(status, why)) if x)}",
+          "- **Confidence path:** " + " ".join(
+              part for part in (confidence + ".", story.get("VERDICT"), _outcome(status, why)) if part),
           f"- **Rollback:** {rollback}"]
     word = ACTION_WORD.get(action, "")
     left = [str(b).strip() for b in (assessment or {}).get("closure_blockers") or [] if str(b).strip()
