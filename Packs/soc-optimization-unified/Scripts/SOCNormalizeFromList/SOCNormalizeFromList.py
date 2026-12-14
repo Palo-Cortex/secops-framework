@@ -40,6 +40,13 @@ OUTPUTS
   SOCFramework.<target> writes per the list contract
   SOCFramework.NormalizeFromList — execution summary (counts)
 
+MAPPING ROW OPTIONS
+  lower: true     text is written in lower case
+  rejects: [...]  patterns for values that must never be written to this target,
+                  such as a placeholder where an account belongs. A pattern must
+                  match the whole value, in any letter case. The row is skipped
+                  and counted under skipped.rejected.
+
 CONTRACT VS BEHAVIOR
   This script reads the list as ground truth. To change normalization behavior,
   edit schemas/soc-framework/soc-optimization-unified/SOCFrameworkNormalizeMap_V3.yaml
@@ -262,13 +269,33 @@ def build_field_surface(incident, parent_fields=None):
     return surface
 
 
-def apply_mappings(section, custom_fields, writes, skipped):
+def without_rejected(val: object, patterns: list) -> object:
+    """The value with every text the row's patterns reject taken out.
+
+    A pattern must match the whole text, in any letter case. A list keeps the
+    values that are not rejected. Anything that is not text is left as it is.
+    """
+    def rejected(v: object) -> bool:
+        return isinstance(v, str) and any(re.fullmatch(p, v.strip(), re.IGNORECASE) for p in patterns)
+
+    if isinstance(val, list):
+        return [v for v in val if not rejected(v)]
+    return None if rejected(val) else val
+
+
+def apply_mappings(section: dict, custom_fields: dict, writes: dict, skipped: dict) -> None:
+    """Write each mapping row's issue field to its target, skipping empty and rejected values."""
     for m in section.get("mappings", []) or []:
         target, source = m["target"], m["issue_field"]
         val = read_source(custom_fields, source)
         if is_empty(val):
             skipped["empty"].append({"target": target, "source": source})
             continue
+        if m.get("rejects"):
+            val = without_rejected(val, m["rejects"])
+            if is_empty(val):
+                skipped["rejected"].append({"target": target, "source": source})
+                continue
         if m.get("lower") and isinstance(val, str):
             val = val.lower()
         writes[target] = val
@@ -314,7 +341,8 @@ def apply_mirrors(section, writes, skipped):
 # Entry point
 # ---------------------------------------------------------------------------
 
-def main():
+def main() -> None:
+    """Normalize the issue's fields into the contract for its category, and report what was written and skipped."""
     args = demisto.args() or {}
     category = (args.get("category") or "").strip()
     if not category:
@@ -350,7 +378,7 @@ def main():
         custom_fields = build_field_surface(incident, parent_fields)
 
         writes = {}
-        skipped = {"empty": [], "filtered": []}
+        skipped = {"empty": [], "filtered": [], "rejected": []}
 
         apply_mappings(section, custom_fields, writes, skipped)
         apply_stamps(section, normalization_source, writes, skipped)
@@ -404,8 +432,10 @@ def main():
             "writes_applied": len(writes),
             "skipped_empty_count": len(skipped["empty"]),
             "skipped_filtered_count": len(skipped["filtered"]),
+            "skipped_rejected_count": len(skipped["rejected"]),
             "skipped_empty": skipped["empty"],
             "skipped_filtered": skipped["filtered"],
+            "skipped_rejected": skipped["rejected"],
         }
 
         fb = "  _(fell back to generic)_" if fellback else ""
@@ -414,6 +444,7 @@ def main():
             f"- writes applied: **{len(writes)}**\n"
             f"- skipped (empty source): {len(skipped['empty'])}\n"
             f"- skipped (filtered/branched): {len(skipped['filtered'])}\n"
+            f"- skipped (rejected by the contract): {len(skipped['rejected'])}\n"
             f"- list: `{list_name}`"
         )
 
