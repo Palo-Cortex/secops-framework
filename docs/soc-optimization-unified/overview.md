@@ -205,11 +205,11 @@ Shipped defaults, read from each list's `_data.json`. Change them on the tenant 
 
 ??? note "`SOCFWConfigModes` — 1 keys"
 
-    Each mode sets every switch listed here, so changing modes leaves nothing behind. Apply one with !SOCFWConfig command=mode mode=<name> owner=<email> apply=yes; mode=default removes these settings a...
+    Two kinds of mode. A mode that names only the analyst actor sets the analyst's buttons and leaves every other switch and the JOBs alone. Every other mode sets every non-analyst switch listed here a...
 
     | Key | Shipped default | Description |
     |---|---|---|
-    | `modes` | 4 keys |  |
+    | `modes` | 6 keys |  |
 
 ??? note "`SOCFWFeatureFlags` — 6 keys"
 
