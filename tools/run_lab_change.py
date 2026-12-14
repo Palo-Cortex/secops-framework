@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Run one SOC Framework command that changes a lab tenant, and print what it returns.
+"""Run one War Room command on a test tenant, and print what it returns.
 
-For testing on a lab tenant when its owner has said the tester may apply changes
-there. run_readonly.py stays the tool for looking; this one runs the two commands
-a test needs to change something, and nothing else:
+For building and testing on a test tenant whose owner has said the tester may
+change it. run_readonly.py stays the tool for looking where nothing may change;
+this one runs any single command: a SOC Framework command, a vendor command or
+a built-in.
 
-  SOCFWConfig        with or without apply=yes (modes, shadow switches, JOBs, values)
-  SOCCommandWrapper  one Universal Command, as a named actor, as a layout button runs it
-
-A vendor command, a built-in that writes (setList, closeInvestigation) and any
-other script are refused before any call is made. povkit exec refuses a
-production tenant, so this never runs there.
+What keeps it safe is where it runs, not a list of commands: povkit exec hands
+this tool a key only for a tenant marked as a test tenant, never a PoV or a
+production tenant. A Universal Command must still name its action and its
+actor, so the run records what was asked and by whom.
 
     povkit exec <lab tenant> -- python3 tools/run_lab_change.py '!SOCFWConfig command=mode mode=pov apply=yes'
     povkit exec <lab tenant> -- python3 tools/run_lab_change.py --issue 12345 \\
@@ -32,11 +31,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from run_readonly import ERROR_ENTRY, RefusedError, call, entry_text, pick_spare_issue  # noqa: E402
 
-LAB_CHANGE_COMMANDS = ("SOCFWConfig", "SOCCommandWrapper")
-
-
 def check_lab_change(command: str) -> None:
-    """Refuse anything but one SOCFWConfig or SOCCommandWrapper command.
+    """Refuse anything but one well-formed command.
 
     A wrapper call must name its action and its actor."""
     if "\n" in command or "\r" in command:
@@ -47,8 +43,6 @@ def check_lab_change(command: str) -> None:
         name, *arguments = shlex.split(command[1:])
     except ValueError as e:
         raise RefusedError(f"could not read the command's arguments: {e}") from None
-    if name not in LAB_CHANGE_COMMANDS:
-        raise RefusedError(f"{name} is not one of the commands this tool runs ({', '.join(LAB_CHANGE_COMMANDS)})")
     if name == "SOCCommandWrapper":
         given = {argument.partition("=")[0].strip() for argument in arguments}
         for needed in ("action", "Action_Actor"):

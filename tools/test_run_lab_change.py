@@ -1,4 +1,4 @@
-"""Tests for run_lab_change: which tenant-changing commands it runs, and what it refuses before any call."""
+"""Tests for run_lab_change: it runs one command on a test tenant, and what it refuses before any call."""
 
 import os
 import sys
@@ -16,29 +16,29 @@ from run_readonly import RefusedError  # noqa: E402
     "!SOCFWConfig command=status",
     "!SOCCommandWrapper action=soc-isolate-endpoint Action_Actor=analyst",
     "!SOCCommandWrapper action=soc-deisolate-endpoint Action_Actor=analyst",
+    "!core-action-status-get action_id=30",
+    "!core-get-endpoints hostname=labhost",
+    "!setList listName=SOCFWTenantConfig listData={}",
 ])
-def test_framework_commands_are_allowed(command):
+def test_any_single_command_is_allowed(command):
     """
-    Given a SOC Framework command, with or without apply=yes
+    Given one War Room command: a SOC Framework command, a vendor command or a built-in
     When it is checked
-    Then it is allowed
+    Then it is allowed, because the tool only ever runs on a test tenant
     """
     check_lab_change(command)
 
 
 @pytest.mark.parametrize("command, reason", [
-    ("!setList listName=SOCFWTenantConfig listData={}", "setList is not one of"),
-    ("!core-isolate-endpoint endpoint_id=abc", "core-isolate-endpoint is not one of"),
-    ("!closeInvestigation", "closeInvestigation is not one of"),
     ("SOCFWConfig command=status", "a command starts with !"),
     ("!SOCFWConfig command=status\n!setList listName=x", "more than one line"),
     ('!SOCFWConfig command="unclosed', "could not read the command's arguments"),
     ("!SOCCommandWrapper action=soc-isolate-endpoint", "Action_Actor"),
     ("!SOCCommandWrapper Action_Actor=analyst", "action="),
 ])
-def test_everything_else_is_refused_with_the_reason(command, reason):
+def test_a_malformed_command_is_refused_with_the_reason(command, reason):
     """
-    Given a vendor command, a built-in that writes, a malformed command, or a wrapper call that does not say who acts
+    Given a malformed command, more than one command, or a wrapper call that does not say who acts
     When it is checked
     Then it is refused before any call, and the reason names what is wrong
     """
