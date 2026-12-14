@@ -341,7 +341,8 @@ def apply_mirrors(section, writes, skipped):
 # Entry point
 # ---------------------------------------------------------------------------
 
-def main():
+def main() -> None:
+    """Normalize the issue's fields into the contract for its category, and report what was written and skipped."""
     args = demisto.args() or {}
     category = (args.get("category") or "").strip()
     if not category:
