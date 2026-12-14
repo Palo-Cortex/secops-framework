@@ -98,8 +98,8 @@ categories:
       - { target: Artifacts.FilePath, issue_field: 'filepath.[0]', shape: structured, role: legacy_alias, source_origin: native }
       - { target: Artifacts.Hash, issue_field: 'filesha256.[0]', shape: structured, role: legacy_alias, source_origin: native }
       - { target: Artifacts.User, issue_field: 'username.[0]', shape: structured, role: legacy_alias, source_origin: native }
-      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['n/a', 'nt authority\\.*'] }
-      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['n/a', 'nt authority\\.*'] }
+      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['n/a', 'nt authority\\.*', '[^@]*'] }
+      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['n/a', 'nt authority\\.*', '[^@]*'] }
       - { target: Artifacts.Identity.User.UPN, issue_field: user_principal, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['n/a', 'nt authority\\.*'] }
       - { target: Artifacts.Identity.User.Name, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['n/a', 'nt authority\\.*'] }
@@ -242,8 +242,8 @@ categories:
       - { target: Artifacts.Network.DNS.Query, issue_field: dnsqueryname, shape: structured, role: canonical, source_origin: native, reason: Domain of the threat URL (the TAP rule writes it to dns_query_name); what soc-block-domain blocks }
       - { target: Primary.User, issue_field: username, shape: flat, role: canonical, source_origin: native }
       - { target: Artifacts.Identity.User.Email, issue_field: emailrecipient, shape: structured, role: canonical, source_origin: native, lower: true }
-      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
-      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
+      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
+      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
       - { target: Artifacts.Identity.User.UPN, issue_field: user_principal, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
@@ -342,8 +342,8 @@ categories:
       - { target: Artifacts.MITRE.TechniqueID, issue_field: mitretechniqueid, shape: structured, role: canonical, source_origin: native }
       - { target: Identity.user_principal, issue_field: user_principal, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Identity.sam_account_name, issue_field: samaccountname, shape: structured, role: canonical, source_origin: native }
-      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
-      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
+      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
+      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
       - { target: Artifacts.Identity.User.UPN, issue_field: user_principal, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
@@ -458,8 +458,8 @@ categories:
       - { target: Artifacts.MITRE.TacticID, issue_field: mitretacticid, shape: structured, role: canonical, source_origin: native }
       - { target: Artifacts.MITRE.Technique, issue_field: mitretechniquename, shape: structured, role: canonical, source_origin: native }
       - { target: Artifacts.MITRE.TechniqueID, issue_field: mitretechniqueid, shape: structured, role: canonical, source_origin: native }
-      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
-      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
+      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
+      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
       - { target: Artifacts.Identity.User.UPN, issue_field: user_principal, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
@@ -562,8 +562,8 @@ categories:
       - { target: Cloud.source_ip, issue_field: sourceip, shape: flat, role: canonical, source_origin: native }
       - { target: Cloud.user_agent, issue_field: useragent, shape: flat, role: canonical, source_origin: native }
       - { target: Cloud.risk_score, issue_field: userrisk, shape: flat, role: canonical, source_origin: native }
-      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
-      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
+      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
+      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
       - { target: Artifacts.Identity.User.UPN, issue_field: user_principal, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
@@ -643,8 +643,8 @@ categories:
       - { target: Generic.technique, issue_field: mitretechniquename, shape: flat, role: canonical, source_origin: native }
       - { target: Generic.alert_name, issue_field: name, shape: flat, role: canonical, source_origin: native, dedup_key: true, dedup_match: text }
       - { target: Generic.alert_source, issue_field: sourcebrand, shape: flat, role: canonical, source_origin: native }
-      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
-      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
+      - { target: Artifacts.Identity.User.UPN, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
+      - { target: Artifacts.Identity.User.UPN, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true, rejects: ['[^@]*'] }
       - { target: Artifacts.Identity.User.UPN, issue_field: user_principal, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: username, shape: structured, role: canonical, source_origin: native, lower: true }
       - { target: Artifacts.Identity.User.Name, issue_field: 'username.[0]', shape: structured, role: canonical, source_origin: native, lower: true }
