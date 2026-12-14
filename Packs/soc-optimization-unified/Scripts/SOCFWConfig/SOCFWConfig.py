@@ -2039,19 +2039,19 @@ def mode_jobs(modes):
 ANALYST_ACTOR = "analyst"
 
 
-def _is_analyst_mode(m):
+def _is_analyst_mode(m: dict) -> bool:
     """A mode that names only the analyst's buttons. It leaves every other switch and the JOBs alone."""
     actors = {actor for per_action in (m.get("shadow") or {}).values() for actor in per_action}
     return actors == {ANALYST_ACTOR}
 
 
-def split_modes(modes):
+def split_modes(modes: dict) -> tuple[dict, dict]:
     """(the modes that set automation and the JOBs, the modes that set the analyst's buttons)."""
     analyst = {n: m for n, m in modes.items() if _is_analyst_mode(m)}
     return {n: m for n, m in modes.items() if n not in analyst}, analyst
 
 
-def modes_like(modes, name):
+def modes_like(modes: dict, name: str) -> dict:
     """The modes of the same kind as this one. Applying a mode sets and clears only what its kind names."""
     automation, analyst = split_modes(modes)
     return analyst if name in analyst else automation
@@ -2106,7 +2106,7 @@ def matching_mode(cfg, modes, jobs):
     return None
 
 
-def _mode_cell(m, action, actor):
+def _mode_cell(m: dict, action: str, actor: str) -> str:
     """What one mode does to one switch; a dash where the mode leaves it alone."""
     value = (m.get("shadow") or {}).get(action, {}).get(actor)
     return "—" if value is None else _state(value)
