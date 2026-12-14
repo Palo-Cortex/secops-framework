@@ -1054,16 +1054,27 @@ def shadow_of(t, action, actor):
     return ((t.config() or {}).get("shadow") or {}).get(action, {}).get(actor)
 
 
-def test_modes_list_is_complete_and_every_mode_sets_every_switch():
+ANALYST_MODES = {"contain_by_analysts", "contain_observe"}
+ANALYST_SWITCHES = [(a, r) for a, actors in MODES["modes"]["contain_by_analysts"]["shadow"].items() for r in actors]
+
+
+def test_modes_list_is_complete_and_every_mode_sets_every_switch_of_its_kind():
     names = set(MODES["modes"])
-    assert names == {"pov", "star_and_triage", "contain_identity_and_hosts", "contain_all"}
+    assert names == {"pov", "star_and_triage", "contain_identity_and_hosts", "contain_all"} | ANALYST_MODES
     for name, m in MODES["modes"].items():
         got = [(a, r) for a, actors in m["shadow"].items() for r in actors]
+        assert m["description"], name
+        if name in ANALYST_MODES:
+            assert sorted(got) == sorted(ANALYST_SWITCHES), name
+            assert "jobs" not in m, name
+            continue
         assert sorted(got) == sorted(SWITCHES), name
-        assert m["jobs"]["Auto Triage V3"] == "on" and m["description"]
+        assert m["jobs"]["Auto Triage V3"] == "on"
         assert set(m["jobs"]) == {"Auto Triage V3", "SOCFW Analyst Assignment"}, name
-    for action, actor in SWITCHES:
+    for action, actor in SWITCHES + ANALYST_SWITCHES:
         assert action in ACTIONS and ACTIONS[action]["phase"] not in ("enrichment", "investigation")
+    assert not [r for _, r in SWITCHES if r == "analyst"]
+    assert {r for _, r in ANALYST_SWITCHES} == {"analyst"}
 
 
 def test_listing_shows_every_mode_and_that_a_fresh_tenant_matches_default():
@@ -1467,3 +1478,109 @@ def test_close_malformed_section_is_never_overwritten(cfg, message):
     with pytest.raises(RuntimeError, match=message):
         run(t, command="close", report_mailboxes="phish@example.com", apply="yes")
     assert t.config() == cfg
+
+
+
+# ── analyst modes: the analyst's Contain and Undo buttons, and nothing else ──
+
+def test_contain_by_analysts_covers_only_actions_that_can_be_undone_and_their_undo():
+    live = MODES["modes"]["contain_by_analysts"]["shadow"]
+    assert all(v == {"analyst": False} for v in live.values())
+    contain = [a for a in live if ACTIONS[a]["phase"] == "containment"]
+    undo = [a for a in live if ACTIONS[a]["phase"] == "recovery"]
+    assert sorted(contain + undo) == sorted(live)
+    # Sessions and tokens come back when the user signs in again; every other action names its undo.
+    wears_off = {"soc-clear-sessions", "soc-revoke-tokens"}
+    assert sorted(ACTIONS[a]["reversed_by"] for a in contain if a not in wears_off) == sorted(undo)
+    assert wears_off <= set(contain)
+    assert all(not ACTIONS[a].get("destroys_evidence") for a in contain)
+    observe = MODES["modes"]["contain_observe"]["shadow"]
+    assert set(observe) == set(live) and all(v == {"analyst": True} for v in observe.values())
+
+
+def test_contain_by_analysts_is_a_dry_run_that_names_what_it_changes_and_what_it_leaves():
+    t = mode_tenant(owner="ana@example.com")
+    r = run(t, command="mode", mode="contain_by_analysts")
+    assert r.outputs["dry_run"] and r.outputs["changed"] and t.writes() == []
+    assert [(c["action"], c["actor"]) for c in r.outputs["changes"]] == ANALYST_SWITCHES
+    assert all(c["to"] == "live" for c in r.outputs["changes"])
+    assert r.outputs["jobs"] == []
+    assert "soc-isolate-endpoint (analyst)" in r.readable_output
+    assert "soc-star-case" not in r.readable_output and "Auto Triage V3 JOB |" not in r.readable_output
+    assert "Not changed: starring, closing, assignment, automatic containment and the JOBs" in r.readable_output
+    assert "mode=contain_observe" in r.readable_output
+
+
+def test_contain_by_analysts_on_a_pov_tenant_changes_the_analyst_buttons_and_nothing_else():
+    t = mode_tenant()
+    run(t, command="mode", mode="pov", owner="ana@example.com", apply="yes")
+    before = {s: shadow_of(t, *s) for s in SWITCHES}
+    jobs_before = json.loads(json.dumps(t.jobs))
+    r = run(t, command="mode", mode="contain_by_analysts", apply="yes")
+    assert r.outputs["applied"] and r.outputs["recorded"]
+    assert {s: shadow_of(t, *s) for s in SWITCHES} == before
+    assert t.jobs == jobs_before
+    for action, actor in ANALYST_SWITCHES:
+        assert shadow_of(t, action, actor) is False
+    status = run(t, command="status").outputs
+    assert status["mode"] == "pov" and status["analyst_mode"] == "contain_by_analysts"
+    listing = run(t, command="mode")
+    assert listing.outputs["current"] == "pov" and listing.outputs["analyst"] == "contain_by_analysts"
+
+
+def test_contain_by_analysts_on_a_fresh_tenant_leaves_auto_triage_off_and_needs_no_owner():
+    t = mode_tenant()
+    r = run(t, command="mode", mode="contain_by_analysts", apply="yes")
+    assert r.outputs["applied"] and r.outputs["notes"] == []
+    assert t.jobs["Auto Triage V3"]["scheduled"] is False
+    assert set(t.config()["shadow"]) == {a for a, _ in ANALYST_SWITCHES}
+    listing = run(t, command="mode").outputs
+    assert listing["current"] == "default" and listing["analyst"] == "contain_by_analysts"
+
+
+def test_a_queue_mode_and_default_leave_the_analyst_buttons_as_they_are():
+    t = mode_tenant(owner="ana@example.com")
+    run(t, command="mode", mode="contain_by_analysts", apply="yes")
+    for name in ("pov", "contain_all", "default"):
+        run(t, command="mode", mode=name, apply="yes")
+        for action, actor in ANALYST_SWITCHES:
+            assert shadow_of(t, action, actor) is False, name
+    assert run(t, command="mode").outputs["analyst"] == "contain_by_analysts"
+
+
+def test_contain_observe_puts_the_analyst_buttons_back_in_shadow_and_nothing_else():
+    t = mode_tenant()
+    run(t, command="mode", mode="pov", owner="ana@example.com", apply="yes")
+    run(t, command="mode", mode="contain_by_analysts", apply="yes")
+    before = {s: shadow_of(t, *s) for s in SWITCHES}
+    r = run(t, command="mode", mode="contain_observe", apply="yes")
+    assert all(c["to"] == "shadow" for c in r.outputs["changes"])
+    for action, actor in ANALYST_SWITCHES:
+        assert shadow_of(t, action, actor) is True
+    assert {s: shadow_of(t, *s) for s in SWITCHES} == before and t.jobs["Auto Triage V3"]["scheduled"] is True
+    listing = run(t, command="mode").outputs
+    assert listing["current"] == "pov" and listing["analyst"] == "contain_observe"
+
+
+def test_one_analyst_button_changed_by_hand_reads_as_custom_for_analysts_only():
+    t = mode_tenant()
+    run(t, command="mode", mode="pov", owner="ana@example.com", apply="yes")
+    run(t, command="mode", mode="contain_by_analysts", apply="yes")
+    run(t, command="shadow", action="soc-disable-user", actor=["analyst"], value="on", apply="yes")
+    listing = run(t, command="mode").outputs
+    assert listing["current"] == "pov" and listing["analyst"] == "custom"
+
+
+def test_an_analyst_setting_no_mode_names_is_never_touched():
+    t = mode_tenant({"shadow": {"soc-kill-process": {"analyst": False}}})
+    run(t, command="mode", mode="contain_by_analysts", apply="yes")
+    run(t, command="mode", mode="contain_observe", apply="yes")
+    assert shadow_of(t, "soc-kill-process", "analyst") is False
+
+
+def test_repeating_an_analyst_mode_is_a_no_op():
+    t = mode_tenant()
+    run(t, command="mode", mode="contain_by_analysts", apply="yes")
+    before = len(t.writes())
+    r = run(t, command="mode", mode="contain_by_analysts", apply="yes")
+    assert not r.outputs["changed"] and len(t.writes()) == before and "nothing to change" in r.readable_output
