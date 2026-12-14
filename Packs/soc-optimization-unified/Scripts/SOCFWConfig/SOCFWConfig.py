@@ -2112,7 +2112,8 @@ def _mode_cell(m: dict, action: str, actor: str) -> str:
     return "—" if value is None else _state(value)
 
 
-def _mode_listing(modes, cfg, actions, jobs):
+def _mode_listing(modes: dict, cfg: dict, actions: dict, jobs: dict | None) -> list[str]:
+    """The table of every mode against this tenant, then each mode's description."""
     names = list(modes)
     md = ["### SOC Framework modes", "", "| Setting | " + " | ".join(names) + " | This tenant |",
           "|---|" + "---|" * (len(names) + 1)]
