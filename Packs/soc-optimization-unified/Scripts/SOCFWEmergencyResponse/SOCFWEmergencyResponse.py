@@ -199,7 +199,7 @@ def merge_policies(section, tenant_cfg):
 
 
 def facts_for(assessment: dict, ctx: dict, incident: dict) -> dict:
-    """What the policies and the protect settings are judged on: the assessment, the product, the host and the accounts."""
+    """The facts the policies and the protect settings are judged on, read from the assessment and the issue."""
     custom = incident.get("CustomFields") or {}
     rule_id = incident.get("ruleid") or incident.get("ruleId") or custom.get("ruleid")
     return {
