@@ -11,6 +11,9 @@ class _Demisto:
     def debug(self, *a, **kw):
         pass
 
+    def error(self, *a, **kw):
+        pass
+
 
 builtins.demisto = _Demisto()
 builtins.return_error = lambda m: (_ for _ in ()).throw(RuntimeError(m))
@@ -121,18 +124,14 @@ def test_a_row_without_rejects_writes_as_before():
     assert mapped({}, {"f": "n/a"})[0] == {"T": "n/a"}
 
 
-def test_a_run_counts_what_it_rejected(monkeypatch):
-    """
-    Given a contract with one row that rejects a placeholder, and an issue that carries it
-    When the script runs
-    Then the run ends ok, writes nothing for that target, and reports one rejected row
-    """
+def run_with(monkeypatch, patterns: list) -> tuple[dict, list]:
+    """Run the script on an issue whose account is a placeholder, with one row that rejects these patterns."""
     import json
 
     import SOCNormalizeFromList as script  # noqa: N813
 
     contract = {"lifecycle": "nist_ir", "categories": {"endpoint": {"mappings": [
-        {"target": "Artifacts.Identity.User.Name", "issue_field": "username.[0]", "rejects": [PLACEHOLDER]}]}}}
+        {"target": "Artifacts.Identity.User.Name", "issue_field": "username.[0]", "rejects": patterns}]}}}
     written, results = {}, []
 
     class _Run(_Demisto):
@@ -152,10 +151,29 @@ def test_a_run_counts_what_it_rejected(monkeypatch):
     monkeypatch.setattr(script, "return_results", results.append, raising=False)
     monkeypatch.setattr(script, "CommandResults", lambda **kw: kw, raising=False)
     script.main()
+    return written, results
 
+
+def test_a_run_counts_what_it_rejected(monkeypatch):
+    """
+    Given a contract with one row that rejects a placeholder, and an issue that carries it
+    When the script runs
+    Then the run ends ok, writes nothing for that target, and reports one rejected row
+    """
+    written, results = run_with(monkeypatch, [PLACEHOLDER])
     summary = results[-1]["outputs"]
     assert summary["status"] == "ok"
     assert summary["skipped_rejected_count"] == 1
     assert summary["skipped_rejected"] == [{"target": "Artifacts.Identity.User.Name", "source": "username.[0]"}]
     assert "SOCFramework.Artifacts.Identity.User.Name" not in written
     assert "skipped (rejected by the contract): 1" in results[-1]["readable_output"]
+
+
+def test_a_pattern_that_cannot_be_read_writes_nothing(monkeypatch):
+    """
+    Given a contract row whose pattern is not a valid pattern
+    When the script runs
+    Then the value it could not check is not written
+    """
+    written, _ = run_with(monkeypatch, ["("])
+    assert "SOCFramework.Artifacts.Identity.User.Name" not in written
