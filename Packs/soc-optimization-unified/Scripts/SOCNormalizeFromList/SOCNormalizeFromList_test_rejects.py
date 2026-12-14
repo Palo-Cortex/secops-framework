@@ -129,7 +129,7 @@ def test_a_run_counts_what_it_rejected(monkeypatch):
     """
     import json
 
-    import SOCNormalizeFromList as script
+    import SOCNormalizeFromList as script  # noqa: N813
 
     contract = {"lifecycle": "nist_ir", "categories": {"endpoint": {"mappings": [
         {"target": "Artifacts.Identity.User.Name", "issue_field": "username.[0]", "rejects": [PLACEHOLDER]}]}}}
@@ -142,10 +142,10 @@ def test_a_run_counts_what_it_rejected(monkeypatch):
         def incident(self):
             return {"CustomFields": {"username": ["N/A"]}}
 
-        def executeCommand(self, *a, **kw):
+        def executeCommand(self, *a, **kw):  # noqa: N802
             return [{"Type": 1, "Contents": json.dumps(contract)}]
 
-        def setContext(self, key, value):
+        def setContext(self, key, value):  # noqa: N802
             written[key] = value
 
     monkeypatch.setattr(script, "demisto", _Run(), raising=False)

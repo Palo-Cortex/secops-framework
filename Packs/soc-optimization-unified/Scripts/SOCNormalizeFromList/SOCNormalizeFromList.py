@@ -269,13 +269,13 @@ def build_field_surface(incident, parent_fields=None):
     return surface
 
 
-def without_rejected(val, patterns):
+def without_rejected(val: object, patterns: list) -> object:
     """The value with every text the row's patterns reject taken out.
 
     A pattern must match the whole text, in any letter case. A list keeps the
     values that are not rejected. Anything that is not text is left as it is.
     """
-    def rejected(v):
+    def rejected(v: object) -> bool:
         return isinstance(v, str) and any(re.fullmatch(p, v.strip(), re.IGNORECASE) for p in patterns)
 
     if isinstance(val, list):
@@ -283,7 +283,8 @@ def without_rejected(val, patterns):
     return None if rejected(val) else val
 
 
-def apply_mappings(section, custom_fields, writes, skipped):
+def apply_mappings(section: dict, custom_fields: dict, writes: dict, skipped: dict) -> None:
+    """Write each mapping row's issue field to its target, skipping empty and rejected values."""
     for m in section.get("mappings", []) or []:
         target, source = m["target"], m["issue_field"]
         val = read_source(custom_fields, source)
