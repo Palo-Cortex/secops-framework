@@ -217,6 +217,8 @@ def facts_for(assessment, ctx, incident):
                                "SOCFramework.Artifacts.Endpoint.OS", "SOCFramework.Endpoint.os")),
         "reported_role": str(demisto.get(ctx, "SOCFramework.Endpoint.role") or "").strip().lower(),
         "containment_status": str(demisto.get(ctx, "SOCFramework.Endpoint.containment_status") or "").strip().lower(),
+        "product_action": str(demisto.get(ctx, "SOCFramework.Endpoint.alert_action") or custom.get("action")
+                              or incident.get("action") or "").strip().lower(),
         "accounts": _values(ctx, "SOCFramework.Artifacts.Identity.User.UPN", "SOCFramework.Artifacts.Identity.User.Email",
                             "SOCFramework.Artifacts.Identity.User.SAM", "SOCFramework.Primary.User"),
         "tactics": [t.lower() for t in _values(custom, "mitretacticid", "mitretacticname")],
@@ -881,10 +883,143 @@ def _close(section: dict, contained: bool, results: list[tuple], rows: dict, nam
     return status, why
 
 
+# ── the explanation ──────────────────────────────────────────────────────────
+# Each action is explained from what the framework held when it decided: the
+# assessment's own lines, the issue's fields and the actions list. Nothing is
+# added from outside, and what the assessment did not say is stated as missing.
+
+# What the action is called for a reader, with {target} filled from the issue.
+ACTION_LABEL = {
+    "soc-isolate-endpoint": "Isolate {target}",
+    "soc-clear-sessions": "End the sessions of {target}",
+    "soc-revoke-tokens": "Revoke the tokens of {target}",
+    "soc-retract-email": "Retract the message",
+    "soc-block-domain": "Block the domain",
+    "soc-block-network-indicator": "Block the address",
+}
+
+# Why this action and not a smaller one. One sentence a SOC lead would say out loud.
+WHY_ACTION = {
+    "soc-isolate-endpoint": "Isolating the host prevents lateral movement while the open questions are checked. "
+                            "Ending the process alone would leave the host free to reach other systems.",
+    "soc-clear-sessions": "Ending the account's sessions stops a stolen session from being used. "
+                          "The account stays enabled, so the person can sign in again.",
+    "soc-revoke-tokens": "Revoking the account's tokens stops a stolen token from being used. "
+                         "The account stays enabled, so the person can sign in again.",
+    "soc-retract-email": "Removing the message stops anyone else from opening it.",
+    "soc-block-domain": "Blocking the domain stops every host from reaching it, not only this one.",
+    "soc-block-network-indicator": "Blocking the address stops every host from reaching it, not only this one.",
+}
+
+# What the situation is, by how far the assessment says it got.
+SITUATION = {
+    "executed": "Malicious code has run and nothing has stopped it.",
+    "delivered": "A malicious message was delivered and nothing has removed it.",
+}
+
+# Actions that wear off without an undo: the person signs in again.
+SELF_HEALING = ("soc-clear-sessions", "soc-revoke-tokens")
+
+# The word that marks an assessment's to-do item as this action, so a step just taken is not listed as left.
+ACTION_WORD = {"soc-isolate-endpoint": "isolat", "soc-clear-sessions": "session", "soc-revoke-tokens": "token",
+               "soc-retract-email": "retract", "soc-block-domain": "block", "soc-block-network-indicator": "block"}
+
+STORY_LABELS = ("WHAT FIRED", "EXPOSURE", "VERDICT", "NEXT CHECK")
+
+
+def story_lines(assessment: dict) -> dict:
+    """The assessment's labelled lines, by label, with the label removed. A line it did not write is absent."""
+    lines = {}
+    for line in (assessment or {}).get("story") or []:
+        label, sep, text = str(line).partition(":")
+        if sep and label.strip().upper() in STORY_LABELS and text.strip():
+            lines[label.strip().upper()] = text.strip()
+    return lines
+
+
+def product_did(action_scope: str, f: dict) -> str:
+    """What the reporting product did about it, from the issue's own action and the host's containment state."""
+    said = f.get("product_action") or ""
+    if any(word in said for word in ("block", "prevent", "quarantin")):
+        did = "Blocked it."
+    elif any(word in said for word in ("report", "detect")):
+        did = "Reported it. It did not block it."
+    else:
+        did = "The issue does not say what the product did."
+    if action_scope == HOST_SCOPE and f.get("containment_status"):
+        contained = f["containment_status"] in CONTAINED_STATES
+        did += " The host is already contained." if contained else " The host is not contained."
+    return did
+
+
+def _target(scope: str, f: dict) -> str:
+    """The host or account the action is about, as the issue names it."""
+    names = f["hostnames"] if scope == HOST_SCOPE else f["accounts"] if scope == IDENTITY_SCOPE else []
+    return names[0] if names else ("the host" if scope == HOST_SCOPE else "the account")
+
+
+def _kind_and_rollback(action: str, row: dict) -> tuple[str, str]:
+    """(kind of containment, how it is rolled back), read from the actions list."""
+    undo = row.get("reversed_by")
+    if undo:
+        what = "the host" if row.get("entity_scope") == HOST_SCOPE else "it"
+        return "reversible containment", f"Undo Containment releases {what} (`{undo}`)."
+    if action in SELF_HEALING:
+        return "self-healing containment", "None needed. The person signs in again."
+    return "containment with no rollback yet", "None yet. A person removes the block."
+
+
+OUTCOME_SENTENCE = {
+    "shadow": "Automatic containment is in observe for this action, so it was recorded and not run.",
+    "already": "This was already done on this case.",
+}
+
+
+def _outcome(status: str, why: str) -> str:
+    """What happened to the action, in one sentence."""
+    if status in OUTCOME_SENTENCE:
+        return OUTCOME_SENTENCE[status]
+    if status == "executed":
+        return f"It ran: {why}."
+    if status == "blocked":
+        return f"Held for a person to decide: {why}."
+    return f"Not run: {why}."
+
+
+def explain(action: str, status: str, why: str, rows: dict, settings: dict, f: dict, assessment: dict) -> list[str]:
+    """The explanation of one action: what was seen, what the product did, what is not known,
+    why this action, the confidence path and outcome, the rollback, and what is left to do."""
+    row = rows.get(action) if isinstance(rows.get(action), dict) else {}
+    scope = row.get("entity_scope")
+    kind, rollback = _kind_and_rollback(action, row)
+    story = story_lines(assessment)
+    seen = " ".join(story[k] for k in ("WHAT FIRED", "EXPOSURE") if k in story)
+    reason = [SITUATION.get(f.get("exposure"), "The assessment judged this malicious.")]
+    if scope == HOST_SCOPE:
+        role, source = host_role(settings, f)
+        reason.append(f"{_target(scope, f)} is a {role} ({source}).")
+    reason.append(WHY_ACTION.get(action, ""))
+    confidence = (f.get("confidence") or "not stated").capitalize()
+    md = [f"#### {ACTION_LABEL.get(action, action).format(target=_target(scope, f))}: {kind}", "",
+          f"- **What was seen:** {seen or 'The assessment gave no description.'}",
+          f"- **What the product did:** {product_did(scope, f)}",
+          f"- **Not yet known:** {story.get('NEXT CHECK') or 'The assessment named nothing to check.'}",
+          f"- **Why this action:** {' '.join(part for part in reason if part)}",
+          f"- **Confidence path:** {confidence}. {story.get('VERDICT', '')} {_outcome(status, why)}".replace("  ", " "),
+          f"- **Rollback:** {rollback}"]
+    word = ACTION_WORD.get(action, "")
+    left = [str(b).strip() for b in (assessment or {}).get("closure_blockers") or [] if str(b).strip()
+            and not (status == "executed" and word and word in str(b).lower())]
+    if left:
+        md.append("- **Left to do:** " + "; ".join(left) + ".")
+    return md + [""]
+
+
 def _report(names: str, results: list[tuple], escalation: str, close_status: str, close_why: str,
-            trail_md: str) -> str:
-    """The War Room table: each action's outcome, the escalation, the close, and the policy trail."""
-    md = [f"### 🚨 Emergency response — {names}", "", "| Action | Outcome | |", "|---|---|---|"]
+            trail_md: str, explanation: list[str] | None = None) -> str:
+    """The War Room entry: why each action, then each action's outcome, the escalation, the close, and the policy trail."""
+    md = [f"### 🚨 Emergency response — {names}", ""] + list(explanation or [])
+    md += ["| Action | Outcome | |", "|---|---|---|"]
     md += [f"| {a} | {ICON.get(s, '')} {s} | {w} |" for a, s, w in results]
     if escalation:
         md += ["", f"**Escalated** for a person to contain: {escalation}."]
@@ -964,8 +1099,13 @@ def main() -> None:
     demisto.setContext("SOCFramework.Emergency.contained", contained)
     demisto.setContext("SOCFramework.Emergency.closed", close_status == "executed")
     demisto.setContext("SOCFramework.Emergency.escalated", bool(needs_person))
+    explanation, explained = [], set()
+    for action, status, why in results:
+        if action not in explained:
+            explained.add(action)
+            explanation += explain(action, status, why, rows, settings, f, assessment)
     return_results(CommandResults(readable_output=_report(names, results, escalation, close_status,
-                                                          close_why, trail_md)))
+                                                          close_why, trail_md, explanation)))
     return None
 
 

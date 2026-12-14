@@ -855,3 +855,117 @@ def test_a_duplicate_alongside_a_run_reports_the_run():
     recs = er.records_from("soc-isolate-endpoint", _dup_entries("live", False)) + [
         {"action": "soc-isolate-endpoint", "vendor": "Cortex Core - IR", "success": True, "shadow_mode": False}]
     assert er.outcome_of("soc-isolate-endpoint", recs) == ("executed", "ran on Cortex Core - IR")
+
+
+# ── the explanation: what was seen, what the product did, why this action, how to roll it back ──
+
+LAB_ASSESSMENT = {
+    "story": [
+        "WHAT FIRED: The endpoint agent reported a malware alert for the unsigned file sample.exe on the host ws-01.",
+        "EXPOSURE: The file executed as PID 4242 and no containment action has been taken.",
+        "VERDICT: Malicious with high confidence because the sandbox scored the file's hash as malicious.",
+        "NEXT CHECK: Verify whether outbound connections were made to the domains in the sandbox report.",
+    ],
+    "verdict": "malicious", "confidence": "high", "exposure": "executed", "already_contained": False,
+    "primary_entity_type": "process", "primary_entity_name": "sample.exe",
+    "closure_blockers": ["Isolate the endpoint ws-01 to prevent lateral movement",
+                         "Check the host for connections to the domains in the sandbox report",
+                         "Terminate the process sample.exe and remove the file"],
+}
+
+
+def lab_facts(action_field="REPORTED", host_state="normal", assessment=None):
+    """The facts for a workstation issue the endpoint product raised, as the tenant shapes them."""
+    ctx = {"SOCFramework": {"Product": {"category": "endpoint", "key": "ds_example_edr"},
+                            "Artifacts": {"Endpoint": {"Hostname": "ws-01", "OS": "AGENT_OS_WINDOWS"}},
+                            "Endpoint": {"role": "workstation", "containment_status": host_state}}}
+    incident = {"id": "1", "name": "Malware", "CustomFields": {"action": action_field}}
+    return er.facts_for(assessment if assessment is not None else LAB_ASSESSMENT, ctx, incident)
+
+
+def explained(action="soc-isolate-endpoint", status="shadow", why="simulated (shadow mode)", **kw):
+    """The explanation block for one action, as one string."""
+    assessment = kw.pop("assessment", LAB_ASSESSMENT)
+    f = lab_facts(assessment=assessment, **kw)
+    return "\n".join(er.explain(action, status, why, ACTIONS, {}, f, assessment))
+
+
+def test_the_explanation_gives_the_reason_from_what_was_known_and_names_what_is_not_known():
+    """
+    Given a malicious file that ran on a workstation, reported and not blocked by the product
+    When the isolate is only recorded
+    Then the entry says what was seen, what the product did, what is not known, why isolate, and how to roll back
+    """
+    text = explained()
+    assert "#### Isolate ws-01: reversible containment" in text
+    assert "**What was seen:** The endpoint agent reported a malware alert for the unsigned file sample.exe" in text
+    assert "The file executed as PID 4242" in text
+    assert "**What the product did:** Reported it. It did not block it. The host is not contained." in text
+    assert "**Not yet known:** Verify whether outbound connections were made" in text
+    assert "**Why this action:** Malicious code has run and nothing has stopped it." in text
+    assert "ws-01 is a workstation" in text and "prevents lateral movement" in text
+    assert "**Confidence path:** High. Malicious with high confidence because the sandbox scored" in text
+    assert "Automatic containment is in observe for this action, so it was recorded and not run." in text
+    assert "**Rollback:** Undo Containment releases the host (`soc-deisolate-endpoint`)." in text
+    assert "**Left to do:**" in text and "Terminate the process sample.exe" in text
+
+
+def test_the_explanation_never_states_what_the_assessment_did_not_say():
+    """Nothing about command and control appears unless the assessment or the issue carried it."""
+    text = explained().lower()
+    assert "c2" not in text and "command and control" not in text and "beacon" not in text
+
+
+def test_once_the_isolate_ran_it_is_not_listed_as_left_to_do():
+    """A step the framework has just taken is dropped from what is left; the rest stays."""
+    text = explained(status="executed", why="ran on Example EDR")
+    assert "It ran: ran on Example EDR." in text
+    left = text.split("**Left to do:**")[1]
+    assert "Isolate the endpoint" not in left and "Terminate the process" in left
+
+
+@pytest.mark.parametrize("action_field,host_state,expected", [
+    ("BLOCKED", "normal", "Blocked it. The host is not contained."),
+    ("Prevented (Blocked)", "normal", "Blocked it. The host is not contained."),
+    ("DETECTED", "contained", "Reported it. It did not block it. The host is already contained."),
+    ("", "", "The issue does not say what the product did."),
+])
+def test_what_the_product_did_comes_from_the_issue_not_from_a_guess(action_field, host_state, expected):
+    """The product's own action and the host's containment state are read off the issue."""
+    assert f"**What the product did:** {expected}" in explained(action_field=action_field, host_state=host_state)
+
+
+def test_an_assessment_with_no_story_says_so_and_does_not_fail():
+    """Missing reasoning is stated as missing, never filled in."""
+    bare = {"verdict": "malicious", "confidence": "high", "exposure": "executed"}
+    text = explained(assessment=bare)
+    assert "**What was seen:** The assessment gave no description." in text
+    assert "**Not yet known:** The assessment named nothing to check." in text
+    assert "**Left to do:**" not in text
+
+
+def test_a_held_action_says_who_decides_and_why():
+    """An action the gates held is explained as held, with the gate's reason."""
+    text = explained(status="blocked", why="ws-01 is protected")
+    assert "Held for a person to decide: ws-01 is protected." in text
+
+
+@pytest.mark.parametrize("action,kind,rollback", [
+    ("soc-clear-sessions", "self-healing containment", "None needed. The person signs in again."),
+    ("soc-revoke-tokens", "self-healing containment", "None needed. The person signs in again."),
+    ("soc-block-domain", "containment with no rollback yet", "None yet. A person removes the block."),
+])
+def test_the_kind_of_containment_and_its_rollback_come_from_the_actions_list(action, kind, rollback):
+    """Reversible, self-healing or no rollback is read from the action, not written per case."""
+    text = explained(action=action)
+    assert f": {kind}" in text.splitlines()[0]
+    assert f"**Rollback:** {rollback}" in text
+
+
+def test_the_report_leads_with_the_explanation_and_keeps_the_table():
+    """The War Room entry opens with the explanation; the outcome table and policy trail follow."""
+    block = er.explain("soc-isolate-endpoint", "shadow", "simulated (shadow mode)", ACTIONS, {},
+                       lab_facts(), LAB_ASSESSMENT)
+    md = er._report("endpoint_execution", [("soc-isolate-endpoint", "shadow", "simulated (shadow mode)")],
+                    "", "not_attempted", "not closed", "\n- match", block)
+    assert md.index("#### Isolate ws-01") < md.index("| Action | Outcome |")
