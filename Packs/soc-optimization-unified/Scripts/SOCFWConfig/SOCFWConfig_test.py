@@ -1059,6 +1059,7 @@ ANALYST_SWITCHES = [(a, r) for a, actors in MODES["modes"]["contain_by_analysts"
 
 
 def test_modes_list_is_complete_and_every_mode_sets_every_switch_of_its_kind():
+    """The shipped list: analyst modes name the analyst switches and no JOBs; the rest name every other switch."""
     names = set(MODES["modes"])
     assert names == {"pov", "star_and_triage", "contain_identity_and_hosts", "contain_all"} | ANALYST_MODES
     for name, m in MODES["modes"].items():
@@ -1484,6 +1485,7 @@ def test_close_malformed_section_is_never_overwritten(cfg, message):
 # ── analyst modes: the analyst's Contain and Undo buttons, and nothing else ──
 
 def test_contain_by_analysts_covers_only_actions_that_can_be_undone_and_their_undo():
+    """Every action the mode takes live has its undo in the mode, or wears off on its own."""
     live = MODES["modes"]["contain_by_analysts"]["shadow"]
     assert all(v == {"analyst": False} for v in live.values())
     contain = [a for a in live if ACTIONS[a]["phase"] == "containment"]
@@ -1499,6 +1501,7 @@ def test_contain_by_analysts_covers_only_actions_that_can_be_undone_and_their_un
 
 
 def test_contain_by_analysts_is_a_dry_run_that_names_what_it_changes_and_what_it_leaves():
+    """Without apply nothing is written, and the output lists only the analyst switches and how to put them back."""
     t = mode_tenant(owner="ana@example.com")
     r = run(t, command="mode", mode="contain_by_analysts")
     assert r.outputs["dry_run"] and r.outputs["changed"] and t.writes() == []
@@ -1512,6 +1515,7 @@ def test_contain_by_analysts_is_a_dry_run_that_names_what_it_changes_and_what_it
 
 
 def test_contain_by_analysts_on_a_pov_tenant_changes_the_analyst_buttons_and_nothing_else():
+    """On a tenant in pov, the queue switches and the JOBs are exactly as they were afterwards."""
     t = mode_tenant()
     run(t, command="mode", mode="pov", owner="ana@example.com", apply="yes")
     before = {s: shadow_of(t, *s) for s in SWITCHES}
@@ -1529,6 +1533,7 @@ def test_contain_by_analysts_on_a_pov_tenant_changes_the_analyst_buttons_and_not
 
 
 def test_contain_by_analysts_on_a_fresh_tenant_leaves_auto_triage_off_and_needs_no_owner():
+    """On a tenant with nothing set, only the analyst switches are written and no JOB is touched."""
     t = mode_tenant()
     r = run(t, command="mode", mode="contain_by_analysts", apply="yes")
     assert r.outputs["applied"] and r.outputs["notes"] == []
@@ -1539,6 +1544,7 @@ def test_contain_by_analysts_on_a_fresh_tenant_leaves_auto_triage_off_and_needs_
 
 
 def test_a_queue_mode_and_default_leave_the_analyst_buttons_as_they_are():
+    """pov, contain_all and default never move a switch an analyst mode set."""
     t = mode_tenant(owner="ana@example.com")
     run(t, command="mode", mode="contain_by_analysts", apply="yes")
     for name in ("pov", "contain_all", "default"):
@@ -1549,6 +1555,7 @@ def test_a_queue_mode_and_default_leave_the_analyst_buttons_as_they_are():
 
 
 def test_contain_observe_puts_the_analyst_buttons_back_in_shadow_and_nothing_else():
+    """The way back: analyst switches to shadow, everything else untouched."""
     t = mode_tenant()
     run(t, command="mode", mode="pov", owner="ana@example.com", apply="yes")
     run(t, command="mode", mode="contain_by_analysts", apply="yes")
@@ -1563,6 +1570,7 @@ def test_contain_observe_puts_the_analyst_buttons_back_in_shadow_and_nothing_els
 
 
 def test_one_analyst_button_changed_by_hand_reads_as_custom_for_analysts_only():
+    """A hand change to one analyst switch reads custom for the analyst match and leaves the other match alone."""
     t = mode_tenant()
     run(t, command="mode", mode="pov", owner="ana@example.com", apply="yes")
     run(t, command="mode", mode="contain_by_analysts", apply="yes")
@@ -1572,6 +1580,7 @@ def test_one_analyst_button_changed_by_hand_reads_as_custom_for_analysts_only():
 
 
 def test_an_analyst_setting_no_mode_names_is_never_touched():
+    """An analyst switch outside the modes list survives both analyst modes."""
     t = mode_tenant({"shadow": {"soc-kill-process": {"analyst": False}}})
     run(t, command="mode", mode="contain_by_analysts", apply="yes")
     run(t, command="mode", mode="contain_observe", apply="yes")
@@ -1579,6 +1588,7 @@ def test_an_analyst_setting_no_mode_names_is_never_touched():
 
 
 def test_repeating_an_analyst_mode_is_a_no_op():
+    """Applying the same analyst mode twice writes nothing the second time."""
     t = mode_tenant()
     run(t, command="mode", mode="contain_by_analysts", apply="yes")
     before = len(t.writes())
