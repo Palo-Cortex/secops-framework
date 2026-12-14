@@ -1514,6 +1514,7 @@ def test_contain_by_analysts_is_a_dry_run_that_names_what_it_changes_and_what_it
     assert "soc-star-case" not in r.readable_output and "Auto Triage V3 JOB |" not in r.readable_output
     assert "Not changed: starring, closing, assignment, automatic containment and the JOBs" in r.readable_output
     assert "mode=contain_observe" in r.readable_output
+    assert "The analyst's buttons matched: default" in r.readable_output and "This tenant matched" not in r.readable_output
 
 
 def test_contain_by_analysts_on_a_pov_tenant_changes_the_analyst_buttons_and_nothing_else():
