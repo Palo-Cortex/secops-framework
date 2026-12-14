@@ -2228,7 +2228,8 @@ def _mode_result(outputs: dict, plan: list[dict]) -> CommandResults:
     """The War Room table: each switch and JOB now and after, then the notes."""
     title = ("nothing to change" if not outputs["changed"] else "applied" if outputs["applied"]
              else "dry run, nothing written")
-    md = [f"### Mode {outputs['mode']}: {title}", "", f"This tenant matched: {outputs['from_mode']}", "",
+    matched = "The analyst's buttons matched" if outputs.get("analyst_only") else "This tenant matched"
+    md = [f"### Mode {outputs['mode']}: {title}", "", f"{matched}: {outputs['from_mode']}", "",
           "| Setting | Now | After |", "|---|---|---|"]
     md += [f"| {c['action']} ({c['actor']}) | {c['from']} | {c['to']}{'' if c['changed'] else ' (no change)'} |"
            for c in outputs["changes"]]
