@@ -474,3 +474,34 @@ jobs:
             git push https://x-access-token:${BOT_TOKEN}@github.com/${{ github.repository }} main
           }
           echo "Catalog job complete."
+
+      # A release starts the SOCFW Knowledge build in socfw-kb, so the notebook
+      # files and the "behind their sources" issue follow the new versions the
+      # same day. Sent after the catalog commit so the build reads the released
+      # metadata and docs. Never fails the release: the KB also builds on a
+      # weekday schedule.
+      - name: KB token
+        id: kb-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: Palo-Cortex
+          repositories: socfw-kb
+
+      - name: Start the KB build
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.kb-token.outputs.token }}
+          PACKS: ${{ needs.release.outputs.released_packs }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No token for Palo-Cortex/socfw-kb, so the KB build was not started. Add socfw-kb to the bot app's repositories."
+            exit 0
+          fi
+          gh api repos/Palo-Cortex/socfw-kb/dispatches \
+            -f event_type=secops-framework-release \
+            -f "client_payload[packs]=$PACKS" \
+            -f "client_payload[sha]=$(git rev-parse --short HEAD)"
+          echo "KB build started for: $PACKS"
