@@ -6,6 +6,7 @@ and the chain still ends in Done.
 import json
 import os
 import re
+from urllib.parse import urlparse
 
 import yaml
 
@@ -42,14 +43,15 @@ def test_extraction_task_runs_extract_indicators():
 # A CrowdStrike endpoint issue as the rule maps it: the device's own id, console
 # links and addresses next to the threat's hashes, address, domain and URL.
 DEVICE_ID = "87ef612d8acd4f6897cc9eb253469ee4"
-CONSOLE_URL = ("https://falcon.crowdstrike.com/activity-v2/detections/"
+CONSOLE_HOST = "falcon.console.example"
+CONSOLE_URL = (f"https://{CONSOLE_HOST}/activity-v2/detections/"
                "000000000000000000000000f285a3f2:ind:87ef612d8acd4f6897cc9eb253469ee4")
 HOST_IP = "10.20.20.102"
 THREAT_SHA256 = "901c049c69b87de2c24637e30a874d4fa53d8ee45c318c49e7bb417d1920977c"
 THREAT_MD5 = "5d41402abc4b2a76b9719d911017c592"
-EXTERNAL_IP = "185.220.101.47"
-THREAT_DOMAIN = "update.brieftragerin-cdn.net"
-THREAT_URL = "http://update.brieftragerin-cdn.net/NTFVersion.exe"
+EXTERNAL_IP = "203.0.113.47"
+THREAT_DOMAIN = "update.brieftragerin.example"
+THREAT_URL = f"http://{THREAT_DOMAIN}/NTFVersion.exe"
 
 ISSUE = {
     "agentid": DEVICE_ID,
@@ -102,8 +104,8 @@ def test_device_id_does_not_become_a_file_indicator():
 
 def test_console_domain_and_url_do_not_become_indicators():
     text = _extraction_text()
-    assert not [u for u in URL.findall(text) if "falcon.crowdstrike.com" in u]
-    assert "falcon.crowdstrike.com" not in DOMAIN.findall(text)
+    assert CONSOLE_HOST not in [urlparse(u).hostname for u in URL.findall(text)]
+    assert CONSOLE_HOST not in DOMAIN.findall(text)
 
 
 def test_host_address_does_not_become_an_ip_indicator():
