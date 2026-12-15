@@ -81,11 +81,22 @@ def test_severity_follows_probability() -> None:
     xql = " ".join(live_xql().split())
     assert ('severity = if( coalesce(cp_probability, 0) < 60, "Low", '
             'cp_probability < 80, "Medium", "High" )') in xql
-    assert "cp_probability = to_integer(probability)" in xql
+    assert "cp_probability = to_integer(to_string(probability))" in xql
     assert "SEV_0" not in xql and "severity_raw" not in xql
     assert [_severity(p) for p in (None, 10, 34, 59, 60, 64, 79, 80, 100)] == [
         "Low", "Low", "Low", "Low", "Medium", "Medium", "Medium", "High", "High"]
     assert rule()["user_defined_severity"] == "severity"
+
+
+def test_probability_is_read_through_to_string() -> None:
+    """to_integer returns null on a numeric probability column, which made every issue Low."""
+    xql = " ".join(live_xql().split())
+    assert "cp_probability = to_integer(to_string(probability))" in xql
+    with open(MODEL) as f:
+        model = f.read()
+    for text in (xql, model):
+        assert "to_integer(probability)" not in text
+    assert "coalesce(to_integer(to_string(probability)), 0) < 60" in model
 
 
 def test_issue_name_template_keeps_the_prefix() -> None:

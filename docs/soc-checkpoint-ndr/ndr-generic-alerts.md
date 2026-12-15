@@ -55,7 +55,7 @@ What each XDM field is, where it sources from, what issue field it surfaces on, 
 | `xdm.event.type` | `type` | `type` |  |  |
 | `xdm.alert.original_alert_id` | `to_string(id)` | `id` |  |  |
 | `xdm.alert.name` | `insight` | `insight` | `originalalertname` |  |
-| `xdm.alert.severity` | `if(coalesce(to_integer(probability), 0) < 60, "Low", to_integer(probability) ...` | `probability` | `severity` | Same bands as the correlation rule: probability below 60 is Low, below 80 Medium, otherwise High (Check Point's own thresholds). |
+| `xdm.alert.severity` | `if(coalesce(to_integer(to_string(probability)), 0) < 60, "Low", to_integer(to...` | `probability` | `severity` | Same bands as the correlation rule: probability below 60 is Low, below 80 Medium, otherwise High (Check Point's own thresholds). to_integer returns null on a numeric column, so probability goes through to_string first. |
 | `xdm.alert.category` | `arrayindex(split(insight, "."), 0)` | `insight` |  | First dot-segment of insight: "Behavioral" / "Threat" / "Reputation" / "Anomaly" — Check Point's top-level alert family. |
 | `xdm.alert.subcategory` | `arrayindex(split(insight, "."), 1)` | `insight` |  | Second dot-segment: "Geo" / "Port" / etc. — the analytic dimension within the family. |
 | `xdm.source.ipv4` | `json_extract_scalar(to_json_string(`data`), "$.statistics.top_src[0]")` | `data` | `action_remote_ip` |  |
@@ -151,12 +151,14 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 
 // Top-level columns, renamed for readability. data is read once as
 // a JSON string; every data.statistics value comes from cp_data.
+// to_integer returns null on a numeric column, so probability goes
+// through to_string first; this works for a number or text.
 | alter
         cp_insight     = insight,
         cp_type        = type,
         cp_id          = id,
         cp_filter      = `filter`,
-        cp_probability = to_integer(probability),
+        cp_probability = to_integer(to_string(probability)),
         cp_domain      = domain,
         cp_data        = to_json_string(`data`)
 

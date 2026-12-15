@@ -109,12 +109,14 @@ modeling_rule:
       issue_field: originalalertname
 
     - xdm_path: xdm.alert.severity
-      expression: 'if(coalesce(to_integer(probability), 0) < 60, "Low", to_integer(probability) < 80, "Medium", "High")'
+      expression: 'if(coalesce(to_integer(to_string(probability)), 0) < 60, "Low", to_integer(to_string(probability)) < 80, "Medium", "High")'
       sources: [probability]
       issue_field: severity
       notes: |
         Same bands as the correlation rule: probability below 60 is Low,
         below 80 Medium, otherwise High (Check Point's own thresholds).
+        to_integer returns null on a numeric column, so probability goes
+        through to_string first.
 
     - xdm_path: xdm.alert.category
       expression: 'arrayindex(split(insight, "."), 0)'
@@ -226,12 +228,14 @@ correlation_rules:
 
       // Top-level columns, renamed for readability. data is read once as
       // a JSON string; every data.statistics value comes from cp_data.
+      // to_integer returns null on a numeric column, so probability goes
+      // through to_string first; this works for a number or text.
       | alter
               cp_insight     = insight,
               cp_type        = type,
               cp_id          = id,
               cp_filter      = `filter`,
-              cp_probability = to_integer(probability),
+              cp_probability = to_integer(to_string(probability)),
               cp_domain      = domain,
               cp_data        = to_json_string(`data`)
 
