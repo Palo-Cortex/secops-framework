@@ -874,6 +874,8 @@ def enrich_payload(payload, ctx, issue, wrapper_values, args):
     set_if_missing(payload, "phase", args.get("Phase"))
     set_if_missing(payload, "phase", demisto.get(ctx, "SOCFramework.phase"))
     set_if_missing(payload, "phase", demisto.get(ctx, "SOCFramework.NISTIR.Phase"))
+    # A caller that names no phase (the analyst's button) gets the action's own.
+    set_if_missing(payload, "phase", wrapper_values.get("phase"))
 
     if isinstance(issue, dict) and issue:
         event_time = issue.get("timestamp") or issue.get("created") or issue.get("modified")
@@ -1038,6 +1040,11 @@ def reversed_actions(action, action_map):
             if isinstance(e, dict) and e.get("reversed_by") == action]
 
 
+def _action_phase(shared: dict) -> str:
+    """The phase the actions list gives this action, empty when it gives none."""
+    return str((shared.get("action_entry") or {}).get("phase") or "")
+
+
 def _record_duplicate(shared, vendor, command, inline_args, key, prior, terminal):
     """The action already ran on this target in this case: record the attempt, run nothing, credit nothing."""
     args, tags, ctx = shared["args"], shared["tags"], shared["ctx"]
@@ -1058,7 +1065,7 @@ def _record_duplicate(shared, vendor, command, inline_args, key, prior, terminal
         "shadow_mode_state": "collected" if shadow_mode else "not_applicable",
         "has_error": False, "error_type": "", "error_message": note,
         "action_time_minutes": 0, "action_time_category": shared["action_time_category"],
-        "action_target": key,
+        "action_target": key, "phase": _action_phase(shared),
     }
     base_payload = resolve_schema_payload(shared["schema_entries"], ctx)
     post_dataset_payload(enrich_payload(base_payload, ctx, shared["issue"], wrapper_values, args), tags)
@@ -1193,6 +1200,7 @@ def _row_values(shared: dict, call: _Call, *, status: str, minutes: int,
         "action_actor": normalize_action_actor(actor, shadow_mode),
         "execution_mode": "shadow" if shadow_mode else "production",
         "shadow_mode_state": "collected" if shadow_mode else "not_applicable",
+        "phase": _action_phase(shared),
     }
     if shadow_mode:
         # Carried on the row so a dashboard or an export can say what to
