@@ -21,21 +21,20 @@ Fields available in the raw ingest dataset.
 |---|---|---|---|---|
 | `insight` | `string` |  | declared |  |
 | `type` | `string` |  | declared |  |
-| `id` | `string` |  | declared |  |
-| `count` | `string` |  | declared |  |
-| `probability` | `string` |  | declared |  |
+| `id` | `int` |  | declared |  |
+| `count` | `int` |  | declared |  |
+| `probability` | `int` |  | declared |  |
 | `filter` | `string` |  | declared |  |
-| `from` | `string` |  | declared |  |
-| `to` | `string` |  | declared |  |
 | `domain` | `string` |  | declared |  |
-| `targetdomain` | `string` |  | declared |  |
-| `data` | `string` |  | declared |  |
-| `externalid` | `string` |  | declared |  |
-| `editable` | `string` |  | declared |  |
-| `mdr` | `string` |  | declared |  |
+| `targetDomain` | `string` |  | declared |  |
+| `editable` | `boolean` |  | declared |  |
+| `mdr` | `boolean` |  | declared |  |
 | `user` | `string` |  | declared |  |
-| `updated` | `string` |  | declared |  |
-| `created` | `string` |  | declared |  |
+| `created` | `int` |  | declared |  |
+| `updated` | `int` |  | declared |  |
+| `from` | `int` |  | declared |  |
+| `to` | `int` |  | declared |  |
+| `data` | `json` |  | declared |  |
 | `_alert_data` | `string` |  | declared |  |
 
 ## Modeling Rule — SOC Check Point NDR Modeling Rule

@@ -24,35 +24,47 @@ pack: soc-checkpoint-ndr
 
 raw_schema:
 
-  # ---- Top-level dataset columns (parsed by Broker VM ingestion) ----
+  # ---- Top-level dataset columns ----
+  # Types from a 30-day povkit schema profile of Behavioral rows (no rawJSON
+  # on this dataset). count is missing on a small share of rows.
 
   insight:        {type: string, is_array: false}
   type:           {type: string, is_array: false}
-  id:             {type: string, is_array: false}
-  count:          {type: string, is_array: false}
-  probability:    {type: string, is_array: false}
+  id:             {type: int, is_array: false}
+  count:          {type: int, is_array: false}
+  probability:    {type: int, is_array: false}
   filter:         {type: string, is_array: false}
-  from:           {type: string, is_array: false}
-  to:             {type: string, is_array: false}
   domain:         {type: string, is_array: false}
-  targetdomain:   {type: string, is_array: false}
-  data:           {type: string, is_array: false}
-  externalid:     {type: string, is_array: false}
-  editable:       {type: string, is_array: false}
-  mdr:            {type: string, is_array: false}
+  targetDomain:   {type: string, is_array: false}
+  editable:       {type: boolean, is_array: false}
+  mdr:            {type: boolean, is_array: false}
   user:           {type: string, is_array: false}
-  updated:        {type: string, is_array: false}
-  created:        {type: string, is_array: false}
 
-  # ---- _alert_data — JSON-encoded payload requiring json_extract ----
-  # Subfields referenced (extracted in pre_alter):
-  #   $.alert_name, $.alert_description, $.alert_domain, $.severity,
-  #   $.alert_action_status, $.alert_source, $.externallink,
-  #   $.sourceips[], $.destinationips[], $.dstports[],
-  #   $.sentbytes, $.receivedbytes
-  # Plus data.statistics:
-  #   $.statistics.top_protection_name[], $.statistics.total_src,
-  #   $.statistics.total_dst
+  # Epoch milliseconds.
+  created:        {type: int, is_array: false}
+  updated:        {type: int, is_array: false}
+  from:           {type: int, is_array: false}
+  to:             {type: int, is_array: false}
+
+  # ---- data — JSON object, read through to_json_string(`data`) ----
+  # data.discovery_date                          string, epoch ms
+  # data.statistics.top_src[]                    ipv4
+  # data.statistics.top_dst[]                    ipv4
+  # data.statistics.top_service[]                port, as a string
+  # data.statistics.top_protection_name[]        on about two thirds of rows
+  # data.statistics.top_appi_name[]              on about a third of rows
+  # data.statistics.top_file_md5[]               rare
+  # data.statistics.top_proxy_src_ip[]           rare
+  # data.statistics.total_bytes_sent             int
+  # data.statistics.total_bytes_received         int
+  # data.statistics.total_src / total_dst        int
+  # data.statistics.count, total_*               int
+
+  data:           {type: json, is_array: false}
+
+  # ---- _alert_data — alert payload written by the integration ----
+  # Read: $.severity (SEV_0X0_*), $.alert_description, $.externallink.
+  # It carries no MITRE keys.
 
   _alert_data:    {type: string, is_array: false}
 
