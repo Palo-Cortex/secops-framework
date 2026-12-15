@@ -376,9 +376,22 @@ def _shadow_and_values_md(actors: list[str], table: list, values: list[dict], li
 def _mode_status(cfg: dict, job_rows: list[dict]) -> tuple[str, str, list[str]]:
     """The mode this tenant's settings match, judged with the installed JOBs when they could be read."""
     jobs_by_name = {r["job"]: {"scheduled": r.get("scheduled")} for r in job_rows if r.get("installed")}
-    current = matching_mode(cfg, load_modes(), jobs_by_name if job_rows else None) or "custom"
+    automation_modes, _ = split_modes(load_modes())
+    current = matching_mode(cfg, automation_modes, jobs_by_name if job_rows else None) or "custom"
     return "mode", current, ["", "### Mode", "", f"This tenant matches: **{current}**. See the modes: "
                                                  "`!SOCFWConfig command=mode`"]
+
+
+def _analyst_mode_status(cfg: dict) -> tuple[str, str, list[str]]:
+    """The analyst mode this tenant's analyst buttons match; no line when the modes list has none.
+
+    An unreadable modes list is already reported by the mode section, so it is not repeated here."""
+    try:
+        _, analyst_modes = split_modes(load_modes())
+    except ConfigError:
+        return "analyst_mode", "unknown", []
+    current = matching_mode(cfg, analyst_modes, None) or "custom"
+    return "analyst_mode", current, ([f"The analyst's buttons match: **{current}**."] if analyst_modes else [])
 
 
 def _triage_status(cfg: dict) -> tuple[str, dict, list[str]]:
@@ -438,6 +451,7 @@ def status(args: dict) -> CommandResults:
     outputs["jobs"], job_md = _job_status()
     md += job_md
     sections = ((partial(_mode_status, cfg, outputs["jobs"]), "Modes unreadable"),
+                (partial(_analyst_mode_status, cfg), "Modes unreadable"),
                 (partial(_triage_status, cfg), "Auto Triage settings unreadable"),
                 (partial(_assignment_status, cfg), "Analyst assignment settings unreadable"),
                 (partial(_case_status, cfg), "Case Analysis settings unreadable"),
@@ -2022,6 +2036,27 @@ def mode_jobs(modes):
     return seen
 
 
+ANALYST_ACTOR = "analyst"
+
+
+def _is_analyst_mode(m: dict) -> bool:
+    """A mode that names only the analyst's buttons. It leaves every other switch and the JOBs alone."""
+    actors = {actor for per_action in (m.get("shadow") or {}).values() for actor in per_action}
+    return actors == {ANALYST_ACTOR}
+
+
+def split_modes(modes: dict) -> tuple[dict, dict]:
+    """(the modes that set automation and the JOBs, the modes that set the analyst's buttons)."""
+    analyst = {n: m for n, m in modes.items() if _is_analyst_mode(m)}
+    return {n: m for n, m in modes.items() if n not in analyst}, analyst
+
+
+def modes_like(modes: dict, name: str) -> dict:
+    """The modes of the same kind as this one. Applying a mode sets and clears only what its kind names."""
+    automation, analyst = split_modes(modes)
+    return analyst if name in analyst else automation
+
+
 def _apply_mode_shadow(cfg, modes, name):
     """A copy of cfg with this mode's shadow settings, or all of them removed for default."""
     new_cfg = json.loads(json.dumps(cfg))
@@ -2071,34 +2106,47 @@ def matching_mode(cfg, modes, jobs):
     return None
 
 
-def _mode_listing(modes, cfg, actions, jobs):
+def _mode_cell(m: dict, action: str, actor: str) -> str:
+    """What one mode does to one switch; a dash where the mode leaves it alone."""
+    value = (m.get("shadow") or {}).get(action, {}).get(actor)
+    return "—" if value is None else _state(value)
+
+
+def _mode_listing(modes: dict, cfg: dict, actions: dict, jobs: dict | None) -> list[str]:
+    """The table of every mode against this tenant, then each mode's description."""
     names = list(modes)
     md = ["### SOC Framework modes", "", "| Setting | " + " | ".join(names) + " | This tenant |",
           "|---|" + "---|" * (len(names) + 1)]
     for action, actor in mode_switches(modes):
         row = actions.get(action)
         now = _state(effective(cfg, action, row, actor)[0]) if row else "not installed"
-        cells = [_state((m.get("shadow") or {}).get(action, {}).get(actor)) for m in modes.values()]
+        cells = [_mode_cell(m, action, actor) for m in modes.values()]
         md.append(f"| {action} ({actor}) | " + " | ".join(cells) + f" | {now} |")
     for job_name in mode_jobs(modes):
         j = (jobs or {}).get(job_name)
         now = "unknown" if jobs is None else ("not installed" if j is None else _on_off(j.get("scheduled")))
-        md.append(f"| {job_name} JOB | " + " | ".join((m.get("jobs") or {}).get(job_name, "off")
+        md.append(f"| {job_name} JOB | " + " | ".join("—" if _is_analyst_mode(m) else
+                                                    (m.get("jobs") or {}).get(job_name, "off")
                                                     for m in modes.values()) + f" | {now} |")
     md += [""] + [f"- **{n}** — {m.get('description', '')}" for n, m in modes.items()]
     md += [f"- **{DEFAULT_MODE}** — removes these settings and turns the JOBs off: what the pack installs."]
+    if split_modes(modes)[1]:
+        md += ["", "A dash means the mode leaves that setting as it is."]
     return md
 
 
 def _mode_listing_result(modes: dict, cfg: dict, actions: dict, jobs: dict | None,
-                         current: str | None) -> CommandResults:
-    """Every mode against this tenant, and which one it matches."""
+                         current: str | None, analyst: str | None) -> CommandResults:
+    """Every mode against this tenant, and which one it matches for automation and for the analyst's buttons."""
     md = _mode_listing(modes, cfg, actions, jobs)
-    md += ["", f"This tenant matches: **{current or 'custom'}**", "",
-           "Apply one: `!SOCFWConfig command=mode mode=<name> owner=<email>` — add `apply=yes` to write."]
+    md += ["", f"This tenant matches: **{current or 'custom'}**"]
+    if split_modes(modes)[1]:
+        md += [f"The analyst's buttons match: **{analyst or 'custom'}**"]
+    md += ["", "Apply one: `!SOCFWConfig command=mode mode=<name> owner=<email>` — add `apply=yes` to write."]
     return CommandResults(readable_output="\n".join(md), outputs_prefix="SOCFWConfig.Mode",
                           outputs={"contract_version": CONTRACT_VERSION, "command": "mode",
-                                   "modes": list(modes), "current": current or "custom"})
+                                   "modes": list(modes), "current": current or "custom",
+                                   "analyst": analyst or "custom"})
 
 
 def _check_mode_args(name: str, who: str, modes: dict, actions: dict) -> None:
@@ -2180,7 +2228,8 @@ def _mode_result(outputs: dict, plan: list[dict]) -> CommandResults:
     """The War Room table: each switch and JOB now and after, then the notes."""
     title = ("nothing to change" if not outputs["changed"] else "applied" if outputs["applied"]
              else "dry run, nothing written")
-    md = [f"### Mode {outputs['mode']}: {title}", "", f"This tenant matched: {outputs['from_mode']}", "",
+    matched = "The analyst's buttons matched" if outputs.get("analyst_only") else "This tenant matched"
+    md = [f"### Mode {outputs['mode']}: {title}", "", f"{matched}: {outputs['from_mode']}", "",
           "| Setting | Now | After |", "|---|---|---|"]
     md += [f"| {c['action']} ({c['actor']}) | {c['from']} | {c['to']}{'' if c['changed'] else ' (no change)'} |"
            for c in outputs["changes"]]
@@ -2189,6 +2238,10 @@ def _mode_result(outputs: dict, plan: list[dict]) -> CommandResults:
                   f"{_on_off(p['to']['scheduled'])}, owner {_shown(p['to']['owner'])} |")
     if outputs["notes"]:
         md += [""] + [f"- {n}" for n in outputs["notes"]]
+    if outputs.get("analyst_only"):
+        md += ["", "Not changed: starring, closing, assignment, automatic containment and the JOBs."]
+    if outputs.get("undo"):
+        md += ["", f"To put the buttons back: `!SOCFWConfig command=mode mode={outputs['undo']} apply=yes`"]
     md += _write_notes(outputs)
     return CommandResults(readable_output="\n".join(md), outputs_prefix="SOCFWConfig.Mode", outputs=outputs)
 
@@ -2206,14 +2259,20 @@ def mode(args: dict) -> CommandResults:
         jobs = load_jobs()
     except ConfigError:
         jobs = None
-    current = matching_mode(cfg, modes, jobs)
+    automation_modes, analyst_modes = split_modes(modes)
+    current = matching_mode(cfg, automation_modes, jobs)
+    analyst = matching_mode(cfg, analyst_modes, None)
 
     if not name:
         if who:
             raise ConfigError("owner goes with a mode: !SOCFWConfig command=mode mode=<name> owner=<email>")
-        return _mode_listing_result(modes, cfg, actions, jobs, current)
+        return _mode_listing_result(modes, cfg, actions, jobs, current, analyst)
     _check_mode_args(name, who, modes, actions)
 
+    analyst_only = name in analyst_modes
+    all_modes, modes = modes, modes_like(modes, name)
+    if analyst_only:
+        current = analyst
     new_cfg = _apply_mode_shadow(cfg, modes, name)
     changes = _mode_shadow_changes(cfg, new_cfg, modes, actions)
     users = load_users() if (who or name != DEFAULT_MODE) else None
@@ -2230,6 +2289,9 @@ def mode(args: dict) -> CommandResults:
                "changes": changes, "jobs": [{k: v for k, v in p.items() if k != "updated"} for p in plan],
                "notes": notes, "tenant_config_list": TENANT_CONFIG_LIST, "creates_list": False,
                "recorded": False, "apply_command": f"!SOCFWConfig command=mode mode={name}{owner_arg} apply=yes"}
+    if analyst_only:
+        outputs["analyst_only"] = True
+        outputs["undo"] = all_modes[name].get("undo") or ""
 
     if changed and apply:
         rows = []

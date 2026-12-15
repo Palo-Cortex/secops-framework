@@ -167,9 +167,80 @@
         "Auto Triage V3": "on",
         "SOCFW Analyst Assignment": "on"
       }
+    },
+    "contain_by_analysts": {
+      "description": "The analyst's Contain and Undo Containment buttons run for real for the containment actions that can be undone: isolate endpoint, disable user, quarantine email and block sender, each with its undo, plus clear sessions and revoke tokens. Changes the analyst buttons and nothing else.",
+      "undo": "contain_by_analysts_off",
+      "shadow": {
+        "soc-isolate-endpoint": {
+          "analyst": false
+        },
+        "soc-deisolate-endpoint": {
+          "analyst": false
+        },
+        "soc-disable-user": {
+          "analyst": false
+        },
+        "soc-enable-user": {
+          "analyst": false
+        },
+        "soc-quarantine-email": {
+          "analyst": false
+        },
+        "soc-release-email": {
+          "analyst": false
+        },
+        "soc-block-sender": {
+          "analyst": false
+        },
+        "soc-unblock-sender": {
+          "analyst": false
+        },
+        "soc-clear-sessions": {
+          "analyst": false
+        },
+        "soc-revoke-tokens": {
+          "analyst": false
+        }
+      }
+    },
+    "contain_by_analysts_off": {
+      "description": "The analyst's Contain and Undo Containment buttons record what they would do and run nothing. Changes the analyst buttons and nothing else.",
+      "shadow": {
+        "soc-isolate-endpoint": {
+          "analyst": true
+        },
+        "soc-deisolate-endpoint": {
+          "analyst": true
+        },
+        "soc-disable-user": {
+          "analyst": true
+        },
+        "soc-enable-user": {
+          "analyst": true
+        },
+        "soc-quarantine-email": {
+          "analyst": true
+        },
+        "soc-release-email": {
+          "analyst": true
+        },
+        "soc-block-sender": {
+          "analyst": true
+        },
+        "soc-unblock-sender": {
+          "analyst": true
+        },
+        "soc-clear-sessions": {
+          "analyst": true
+        },
+        "soc-revoke-tokens": {
+          "analyst": true
+        }
+      }
     }
   },
-  "note": "Each mode sets every switch listed here, so changing modes leaves nothing behind. Apply one with !SOCFWConfig command=mode mode=<name> owner=<email> apply=yes; mode=default removes these settings and turns Auto Triage off, back to what the pack installs. A mode never changes the Auto Triage threshold or window, analyst actions, or the emergency protect and role settings. Shadow true = recorded only, false = runs for real.",
+  "note": "Two kinds of mode. A mode that names only the analyst actor sets the analyst's buttons and leaves every other switch and the JOBs alone. Every other mode sets every non-analyst switch listed here and the JOBs, so changing modes leaves nothing behind, and never changes an analyst button. Apply one with !SOCFWConfig command=mode mode=<name> owner=<email> apply=yes; mode=default removes the non-analyst settings and turns Auto Triage off, back to what the pack installs. A mode never changes the Auto Triage threshold or window, or the emergency protect and role settings. Shadow true = recorded only, false = runs for real.",
   "id": "SOCFWConfigModes",
   "name": "SOCFWConfigModes"
 }

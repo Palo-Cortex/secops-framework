@@ -8,7 +8,7 @@ A mode is a named bundle of switches: which automated actions run for real, whic
 
 ## 1. What it does
 
-Four modes ship in the list `SOCFWConfigModes`. Each sets the shadow flag for the same eleven automated actions and the state of the same two jobs. A mode never changes analyst actions, the Auto Triage threshold or window, or the emergency-response protect and role settings; those are set separately.
+Four modes ship in the list `SOCFWConfigModes`. Each sets the shadow flag for the same eleven automated actions and the state of the same two jobs. These four never change analyst actions, the Auto Triage threshold or window, or the emergency-response protect and role settings; those are set separately.
 
 | Mode | What runs for real | What stays in shadow |
 |---|---|---|
@@ -18,6 +18,15 @@ Four modes ship in the list `SOCFWConfigModes`. Each sets the shadow flag for th
 | `contain_all` | Every automated action in the list, including email retract and blocks | Nothing |
 
 `mode=default` removes the mode's settings and turns Auto Triage off, back to what the pack installs.
+
+Two more modes set the analyst's **Contain** and **Undo Containment** buttons and nothing else. They leave starring, closing, assignment, automatic containment and the jobs as they are, so either one can be applied on top of any mode above. The four modes above, and `mode=default`, leave the analyst's buttons as they are.
+
+| Mode | What the analyst's buttons do |
+|---|---|
+| `contain_by_analysts` | Run for real for the containment actions that can be undone: isolate endpoint, disable user, quarantine email and block sender, each with its undo, plus clear sessions and revoke tokens |
+| `contain_by_analysts_off` | Record what they would do and run nothing. This puts back what `contain_by_analysts` changed |
+
+`!SOCFWConfig command=mode` and `command=status` report the two separately: the mode the tenant matches, and the mode the analyst's buttons match.
 
 ## 2. Where the switch lives
 
