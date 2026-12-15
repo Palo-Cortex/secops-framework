@@ -75,7 +75,7 @@ Bring the framework pack and a lifecycle pack to their latest release without lo
 
     **Expected:** the time of the last failure is before the upgrade. A last failure after the upgrade is a failure the new version still has.
 
-4. If the release changed layout rules, open the tenant's layout rules and confirm their order. For the NIST IR AI lifecycle, **NIST IR AI** sits above **NIST IR Default**. A pack cannot set the order of its own layout rules.
+4. If the release changed layout rules, open the tenant's layout rules. A pack's rules install at the top of the list, so a hand-built rule that should win over them has to be dragged back above them. The NIST IR AI lifecycle's two rules, **NIST IR AI** and **NIST IR Default**, split on the issue's playbook and never match the same issue, so their order relative to each other does not matter.
 
 5. If the release added a step to a playbook that runs on every issue, watch that step for the first hour. This example reads the indicator extraction step in `Foundation - Upon Trigger V3`:
 
