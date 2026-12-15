@@ -146,13 +146,13 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 #### Pre-Alter XQL
 
 ```xql
-// Vendor / product (required for SOCProductCategoryMap routing)
-| alter vendor_name = "Check Point", product_name = "NDR"
-
 // Scope to Behavioral.* insights. Other top-level types
 // (Threat.*, Reputation.*, Anomaly.*) get their own rule entries
 // with matching filters when samples appear.
 | filter type = "Behavioral"
+
+// Vendor / product (required for SOCProductCategoryMap routing)
+| alter vendor_name = "Check Point", product_name = "NDR"
 
 // Top-level columns are already parsed — rename for readability.
 // `from` / `to` are XQL keywords; backtick-quote when referencing.

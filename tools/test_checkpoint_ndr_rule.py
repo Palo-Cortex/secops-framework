@@ -39,6 +39,12 @@ def test_reads_behavioral_insights_only() -> None:
     assert 'filter type = "Behavioral"' in s
 
 
+def test_filters_before_any_alter() -> None:
+    """The raw filter runs first, so nothing is computed for rows it drops."""
+    s = stages()
+    assert s[1] == 'filter type = "Behavioral"'
+
+
 def test_severity_follows_the_vendor_ladder() -> None:
     """Each SEV_0X0_* value maps to its XSIAM severity; anything else is Low."""
     xql = " ".join(live_xql().split())

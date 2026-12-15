@@ -213,13 +213,13 @@ correlation_rules:
         on subsequent polling cycles before being closed.
 
     pre_alter: |
-      // Vendor / product (required for SOCProductCategoryMap routing)
-      | alter vendor_name = "Check Point", product_name = "NDR"
-
       // Scope to Behavioral.* insights. Other top-level types
       // (Threat.*, Reputation.*, Anomaly.*) get their own rule entries
       // with matching filters when samples appear.
       | filter type = "Behavioral"
+
+      // Vendor / product (required for SOCProductCategoryMap routing)
+      | alter vendor_name = "Check Point", product_name = "NDR"
 
       // Top-level columns are already parsed — rename for readability.
       // `from` / `to` are XQL keywords; backtick-quote when referencing.
