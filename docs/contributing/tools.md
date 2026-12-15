@@ -48,6 +48,7 @@ Every script under `tools/`, with what it does in its own words. `check_contribu
 | `read_warroom.py` | Print a case or issue War Room from a lab tenant, one entry per line. |  |
 | `release_pack.sh` | Promote a pack from dev iteration to a tagged release. | `bash tools/release_pack.sh Packs/soc-framework-nist-ir-ai minor`<br>`bash tools/release_pack.sh Packs/soc-optimization-unified major` |
 | `replay_scenario.py` | XSIAM Attack Scenario Replay Tool Replays one or multiple data sources into XSIAM via HTTP Collector. | `python3 tools/replay_scenario.py --manifest scenarios/turla_carbon_full_chain.yml`<br>`python3 tools/replay_scenario.py --manifest scenarios/turla_carbon_full_chain.yml --compress-window 30m`<br>`python3 tools/replay_scenario.py --manifest scenarios/turla_carbon_cs_only.yml --dry-run` |
+| `run_lab_change.py` | Run one War Room command on a test tenant, and print what it returns. |  |
 | `run_pack_tests.py` | Run pack or tool test files, each in its own pytest process, and fail on any failure. | `python3 tools/run_pack_tests.py soc-optimization-unified`<br>`python3 tools/run_pack_tests.py soc-optimization-unified,soc-framework-nist-ir-ai`<br>`python3 tools/run_pack_tests.py --all` |
 | `run_readonly.py` | Run one read-only War Room command on a tenant issue and print what it returns. |  |
 | `run_tests.py` | SOC Framework Test Runner — with live XQL execution via XSIAM API. | `python3 tools/run_tests.py --all`<br>`python3 tools/run_tests.py --happy`<br>`python3 tools/run_tests.py --unhappy` |
