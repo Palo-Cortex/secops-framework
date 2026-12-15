@@ -73,6 +73,7 @@ def test_entra_actions_use_the_name_the_product_map_uses() -> None:
 
 def test_rejecting_a_held_mimecast_message_is_not_offered_as_quarantine() -> None:
     """A rejected message cannot be released again, so the command sits with retract email, which has no undo."""
-    assert not any("reject" in response["command"] for response in ACTIONS["soc-quarantine-email"]["responses"].values())
+    quarantine = ACTIONS["soc-quarantine-email"]["responses"].values()
+    assert not any("reject" in response["command"] for response in quarantine)
     assert ACTIONS["soc-retract-email"]["responses"]["Mimecast v2"]["command"] == "mimecast-reject-held-message"
     assert not ACTIONS["soc-retract-email"].get("reversed_by")
