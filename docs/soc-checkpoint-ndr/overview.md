@@ -16,6 +16,14 @@ Reference documentation for the schemas this pack defines.
 
 - [NDR (check-point-ndr)](ndr-generic-alerts.md)
 
+> ⚠️ This pack requires manual post-install steps. See [Manual Steps](#manual-steps) below.
+
+## Manual Steps
+
+Documented post-install steps required to finish configuration.
+
+- [SOC Check Point NDR - Manual Steps](https://github.com/Palo-Cortex/secops-framework/blob/main/Packs/soc-checkpoint-ndr/POST_CONFIG_README.md)
+
 ## Custom Packs Installed
 
 Additional custom packs the installer pulls in alongside this pack.

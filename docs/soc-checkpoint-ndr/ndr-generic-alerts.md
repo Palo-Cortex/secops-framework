@@ -82,7 +82,7 @@ Fields populated for downstream lifecycle Artifacts schemas:
 | subtype | `passthrough` |
 | fromversion | `6.10.0` |
 
-Reshapes Check Point NDR Behavioral alerts (from checkpointndr_generic_alert_raw) into properly-formed XSIAM alerts. Replaces the OEM-default rule, which produced empty alert_fields and missing DS tags, causing SOC Framework playbooks to hang on unclassified alerts. Extracts source/destination IPs, derives category from the insight prefix, maps Check Point's SEV_0X0_X severity ladder to XSIAM severity, and injects DS:Check Point/NDR and DOM:Security tags so Foundation Product Classification routes the alert into the Network category.
+Turns Check Point NDR Behavioral insights from checkpointndr_generic_alert_raw into SOC Framework issues in real time. Reads addresses, protection, application, file hash and byte counts from data.statistics, parses the port and service or the country from insight, and maps Check Point's SEV_0X0_* severity ladder in _alert_data to XSIAM severity.
 
 **Tags:** `SOCFramework`, `Passthrough`, `Network`, `Check Point`
 
@@ -94,7 +94,7 @@ Reshapes Check Point NDR Behavioral alerts (from checkpointndr_generic_alert_raw
 | alert_category | `User Defined` |
 | alert_domain | `DOMAIN_SECURITY` |
 | action | `ALERTS` |
-| execution_mode | `SCHEDULED` |
+| execution_mode | `REAL_TIME` |
 | mapping_strategy | `CUSTOM` |
 | user_defined_category | `cp_category` |
 | user_defined_severity | `severity` |
@@ -140,12 +140,11 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 | `checkpoint_protection` | `checkpoint_protection` | `computed` |  |
 | `checkpoint_subcategory` | `checkpoint_subcategory` | `computed` |  |
 | `checkpoint_bytes_sent` | `checkpoint_bytes_sent` | `computed` |  |
-| `tags` | `alert_tags` | `computed` |  |
 
 #### Pre-Alter XQL
 
 ```xql
-// Scope to Behavioral.* insights. Other top-level types
+// Scope to Behavioral insights. Other top-level types
 // (Threat.*, Reputation.*, Anomaly.*) get their own rule entries
 // with matching filters when samples appear.
 | filter type = "Behavioral"
@@ -153,47 +152,49 @@ Issue-field assignments emitted by the correlation rule. The Description column 
 // Vendor / product (required for SOCProductCategoryMap routing)
 | alter vendor_name = "Check Point", product_name = "NDR"
 
-// Top-level columns are already parsed — rename for readability.
-// `from` / `to` are XQL keywords; backtick-quote when referencing.
+// Top-level columns, renamed for readability. data is read once as
+// a JSON string; every data.statistics value comes from cp_data.
 | alter
         cp_insight     = insight,
         cp_type        = type,
         cp_id          = id,
         cp_filter      = `filter`,
         cp_probability = to_integer(probability),
-        cp_domain      = domain
+        cp_domain      = domain,
+        cp_data        = to_json_string(`data`)
 
-// Extract scalar fields from the _alert_data payload
+// insight has two shapes:
+//   Behavioral.Port.<port>.<service>  the service can contain dots and slashes
+//   Behavioral.Geo.<country>          the country can contain spaces and commas
+// regextract keeps the whole service or country, where a split on "."
+// would cut it.
 | alter
-        alert_name_raw          = json_extract_scalar(_alert_data, "$.alert_name"),
-        alert_description_raw   = json_extract_scalar(_alert_data, "$.alert_description"),
-        severity_raw            = json_extract_scalar(_alert_data, "$.severity"),
-        alert_action_status     = json_extract_scalar(_alert_data, "$.alert_action_status"),
-        external_link           = json_extract_scalar(_alert_data, "$.externallink"),
-        cp_alert_source         = json_extract_scalar(_alert_data, "$.alert_source"),
-        bytes_sent              = to_integer(json_extract_scalar(_alert_data, "$.sentbytes")),
-        bytes_received          = to_integer(json_extract_scalar(_alert_data, "$.receivedbytes"))
+        cp_port    = arrayindex(regextract(cp_insight, "^Behavioral\.Port\.(\d+)\."), 0),
+        cp_service = arrayindex(regextract(cp_insight, "^Behavioral\.Port\.\d+\.(.+)$"), 0),
+        cp_country = arrayindex(regextract(cp_insight, "^Behavioral\.Geo\.(.+)$"), 0)
 
-// Extract IP / port arrays from _alert_data; first element is the
-// actionable IOC. For inbound NDR alerts (Behavioral.Geo, Behavioral.Port):
-//   sourceips[0]      = external attacker  → action_remote_ip
-//   destinationips[0] = target / asset     → action_local_ip
 | alter
-        src_ip   = json_extract_scalar(_alert_data, "$.sourceips[0]"),
-        dst_ip   = json_extract_scalar(_alert_data, "$.destinationips[0]"),
-        dst_port = json_extract_scalar(_alert_data, "$.dstports[0]")
+        cp_category    = if(cp_port != null, "Port", cp_country != null, "Geo", "Behavioral"),
+        cp_subcategory = coalesce(cp_service, cp_country)
 
-// Extract enrichment from data.statistics. top_protection_name may
-// be empty for Behavioral subtypes that don't have a Threat
-// Prevention signature association (e.g. Behavioral.Geo.*).
+// From the alert payload: severity, description and link.
 | alter
-        protection_name  = arrayindex(json_extract_array(data, "$.statistics.top_protection_name"), 0),
-        total_src_count  = to_integer(json_extract_scalar(data, "$.statistics.total_src")),
-        total_dst_count  = to_integer(json_extract_scalar(data, "$.statistics.total_dst"))
+        alert_description_raw = json_extract_scalar(_alert_data, "$.alert_description"),
+        severity_raw          = json_extract_scalar(_alert_data, "$.severity"),
+        external_link         = json_extract_scalar(_alert_data, "$.externallink")
 
-// Severity mapping: Check Point SEV_0X0_X → XSIAM standard.
-// Today only SEV_020_LOW and SEV_030_MEDIUM observed in this PoV;
-// full ladder included for resilience.
+// From data.statistics: the first entry of each top list, and totals.
+| alter
+        src_ip          = json_extract_scalar(cp_data, "$.statistics.top_src[0]"),
+        dst_ip          = json_extract_scalar(cp_data, "$.statistics.top_dst[0]"),
+        protection_name = json_extract_scalar(cp_data, "$.statistics.top_protection_name[0]"),
+        app_name        = json_extract_scalar(cp_data, "$.statistics.top_appi_name[0]"),
+        file_md5        = json_extract_scalar(cp_data, "$.statistics.top_file_md5[0]"),
+        bytes_sent      = to_integer(json_extract_scalar(cp_data, "$.statistics.total_bytes_sent")),
+        bytes_received  = to_integer(json_extract_scalar(cp_data, "$.statistics.total_bytes_received")),
+        total_src_count = to_integer(json_extract_scalar(cp_data, "$.statistics.total_src")),
+        total_dst_count = to_integer(json_extract_scalar(cp_data, "$.statistics.total_dst"))
+
 | alter severity = if(
         severity_raw = "SEV_050_CRITICAL", "Critical",
         severity_raw = "SEV_040_HIGH",     "High",
@@ -203,73 +204,36 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         "Low"
     )
 
-// Category derivation from the insight string structure.
-//   Behavioral.Geo.Mexico        → cp_category=Behavioral, cp_subcategory=Geo
-//   Behavioral.Port.11211.InnoDB → cp_category=Behavioral, cp_subcategory=Port
-| alter
-        cp_category    = arrayindex(split(cp_insight, "."), 0),
-        cp_subcategory = arrayindex(split(cp_insight, "."), 1)
-
-// Default category fallback when insight is empty or malformed
-| alter cp_category = coalesce(cp_category, "Network")
-
-// MITRE — empty for Behavioral alerts. Columns must exist for the
-// four MITRE alert_fields entries required by the passthrough
-// subtype validator.
+// Check Point NDR sends no MITRE data: _alert_data has no tactic or
+// technique keys (checked over 30 days of production rows), and
+// data.statistics has none. The four fields stay null; the
+// passthrough subtype needs the columns.
 | alter
         mitretacticid       = null,
         mitretacticname     = null,
         mitretechniqueid    = null,
         mitretechniquename  = null
 
-// Build readable alert name following the Falcon / ProofPoint
-// pattern: [Category] {actor} - {phase}: {detail}.
-//
-// For NDR alerts, the "actor" is the source→destination connection
-// (visible directionality at a glance), the "phase" is Check Point's
-// analytic dimension (Geo / Port / etc. — second insight segment),
-// and the "detail" is the Threat Prevention signature name when
-// associated, falling back to the full insight string when not.
-//
-//   Behavioral.Geo.Mexico (no protection_name):
-//     [Network] 177.245.208.115 → 198.140.5.229 - Geo: Behavioral.Geo.Mexico
-//
-//   Behavioral.Port.11211.InnoDB (with protection_name):
-//     [Network] 65.49.1.94 → 192.189.186.36 - Port: Memcached Web-Servers Network Flood Denial of Service
-| alter alert_name = concat(
-        "[Network] ",
-        coalesce(src_ip, "Unknown"),
-        " → ",
-        coalesce(dst_ip, "Unknown"),
-        " - ",
-        coalesce(cp_subcategory, "Behavioral"),
-        ": ",
-        coalesce(protection_name, cp_insight, "Anomaly")
-    )
+| alter alert_name = concat("[Network] ", if(
+        cp_category = "Port", concat("Unusual port ", cp_port, " (", cp_service, ")"),
+        cp_category = "Geo",  concat("Traffic with ", cp_country),
+        cp_insight
+    ))
 
-// Build alert description: Check Point's original text (preserved
-// for analyst context — note that it sometimes references different
-// IPs than sourceips/destinationips because it describes the
-// originating behavioral pattern while the alert is a narrowed
-// slice per the filter expression) plus a piped fact-list of the
-// actionable IOCs and key metadata. Pattern matches Falcon's
-// description format.
 | alter alert_description = concat(
         coalesce(alert_description_raw, "Check Point NDR Behavioral alert"),
         " | Source: ",       coalesce(src_ip,                     "Unknown"),
         " | Destination: ",  coalesce(dst_ip,                     "Unknown"),
-        " | Port: ",         coalesce(to_string(dst_port),        "Unknown"),
+        " | Port: ",         coalesce(cp_port,                    "Unknown"),
         " | Severity: ",     coalesce(severity,                   "Unknown"),
         " | Confidence: ",   coalesce(to_string(cp_probability),  "0"),
-        " | Bytes Sent: ",   coalesce(to_string(bytes_sent),      "0")
+        " | Bytes Sent: ",   coalesce(to_string(bytes_sent),      "0"),
+        if(protection_name != null, concat(" | Protection: ", protection_name), ""),
+        if(app_name != null,        concat(" | Application: ", app_name), ""),
+        if(file_md5 != null,        concat(" | File MD5: ", file_md5), "")
     )
 
-// ============================================================
-// CANONICAL CORE NORMALIZATION
-// Endpoint-shaped columns (agent_*, actor_*, parent_process_*)
-// stay null for network alerts. Network-shaped columns drive
-// Foundation_-_Normalize_Network_V3.
-// ============================================================
+// Canonical core
 | alter
         vendor              = vendor_name,
         product             = product_name,
@@ -281,7 +245,7 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         severity            = severity,
         action_local_ip     = dst_ip,
         action_remote_ip    = src_ip,
-        action_remote_port  = dst_port
+        action_remote_port  = to_integer(cp_port)
 
 // Check Point NDR-specific extensions preserved for analyst
 // context and downstream enrichment.
@@ -293,13 +257,4 @@ Issue-field assignments emitted by the correlation rule. The Description column 
         checkpoint_total_src    = total_src_count,
         checkpoint_total_dst    = total_dst_count,
         checkpoint_bytes_sent   = bytes_sent
-
-// Tag injection — load-bearing for routing.
-// Foundation Product Classification reads issue.tags, filters for
-// entries containing DS:, lowercases and normalizes non-alnum
-// characters to underscore. "DS:Check Point/NDR" becomes
-// ds_check_point_ndr, which keys into SOCProductCategoryMap_V3
-// → category: Network. Without this, downstream Workflow routing
-// has no category to dispatch to and the playbook stalls.
-| alter alert_tags = arraycreate("DS:Check Point/NDR", "DOM:Security")
 ```
