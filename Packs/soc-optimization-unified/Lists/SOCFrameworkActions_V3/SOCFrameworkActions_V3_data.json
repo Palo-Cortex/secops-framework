@@ -183,6 +183,12 @@
         "inline_args": {
           "agent_id": "${SOCFramework.Artifacts.EndPointID}"
         }
+      },
+      "Trend Micro Vision One V3": {
+        "command": "trendmicro-visionone-restore-endpoint-connection",
+        "inline_args": {
+          "endpoint_identifiers": "${SOCFramework.Artifacts.EndPointID}"
+        }
       }
     },
     "shadow_mode_by_actor": {
@@ -871,6 +877,12 @@
           "threat_id": "${SOCFramework.Email.threat_id}",
           "action": "remediate"
         }
+      },
+      "Mimecast v2": {
+        "command": "mimecast-reject-held-message",
+        "inline_args": {
+          "ids": "${SOCFramework.Artifacts.Email.MessageID}"
+        }
       }
     },
     "shadow_mode": true,
@@ -882,12 +894,6 @@
   },
   "soc-quarantine-email": {
     "responses": {
-      "Mimecast": {
-        "command": "mimecast-reject-held-message",
-        "inline_args": {
-          "ids": "${SOCFramework.Artifacts.Email.MessageID}"
-        }
-      },
       "Abnormal Security": {
         "command": "abnormal-security-manage-threat",
         "inline_args": {
@@ -1290,6 +1296,13 @@
         "inline_args": {
           "uuid": "${SOCFramework.Artifacts.Email.MessageID}",
           "recipient": "${SOCFramework.Artifacts.Email.To}"
+        }
+      },
+      "Abnormal Security": {
+        "command": "abnormal-security-manage-threat",
+        "inline_args": {
+          "threat_id": "${SOCFramework.Email.threat_id}",
+          "action": "unremediate"
         }
       }
     },

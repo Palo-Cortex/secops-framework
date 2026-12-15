@@ -22,10 +22,7 @@ LISTS = os.path.join(os.path.dirname(__file__), "..", "..", "Lists")
 
 # (action, product): the product can run the action and has no command wired to undo it.
 NO_UNDO_YET = {
-    ("soc-quarantine-email", "Abnormal Security"),
-    ("soc-quarantine-email", "Mimecast"),
     ("soc-disable-user", "Okta IAM"),
-    ("soc-isolate-endpoint", "Trend Micro Vision One V3"),
 }
 
 
@@ -72,3 +69,10 @@ def test_entra_actions_use_the_name_the_product_map_uses() -> None:
     for action in ("soc-revoke-tokens", "soc-enable-user"):
         assert "Entra ID Users" not in ACTIONS[action]["responses"]
         assert "Microsoft Graph User" in ACTIONS[action]["responses"], action
+
+
+def test_rejecting_a_held_mimecast_message_is_not_offered_as_quarantine() -> None:
+    """A rejected message cannot be released again, so the command sits with retract email, which has no undo."""
+    assert not any("reject" in response["command"] for response in ACTIONS["soc-quarantine-email"]["responses"].values())
+    assert ACTIONS["soc-retract-email"]["responses"]["Mimecast v2"]["command"] == "mimecast-reject-held-message"
+    assert not ACTIONS["soc-retract-email"].get("reversed_by")
