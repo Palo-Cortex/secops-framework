@@ -30,3 +30,4 @@ Every `!SOCFWConfig` change is a dry run until you add `apply=yes`, so run it on
 ## Checking
 
 - [Run the health check](health-check.md)
+- [Upgrade the packs on a running tenant](upgrade.md)
