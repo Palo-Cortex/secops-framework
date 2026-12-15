@@ -1,7 +1,8 @@
 """The NIST IR AI pack's two issue layout rules route every Security issue, in either order.
 
-NIST IR AI: the AI layout for Security issues whose playbook is the AI entry point.
-NIST IR Default: the default issue layout for every other Security issue.
+NIST IR AI: Security issues whose playbook is the AI entry point.
+NIST IR Default: every other Security issue.
+Both serve NIST IR Default Issue Layout.
 
 The automation rules decide which issues start the AI entry point; the layout rules
 only follow that choice. They split on playbookId (EQ / NEQ), so no issue matches both
@@ -21,8 +22,7 @@ from pathlib import Path
 PACK = Path(__file__).resolve().parent.parent / "Packs" / "soc-framework-nist-ir-ai"
 AI_RULE = PACK / "LayoutRules" / "layoutrule-NIST_IR_AI.json"
 DEFAULT_RULE = PACK / "LayoutRules" / "layoutrule-NIST_IR_Default.json"
-AI_LAYOUT = "SOCFramework NIST IR AI Layout"
-DEFAULT_LAYOUT = "NIST IR Default Issue Layout"
+LAYOUT = "NIST IR Default Issue Layout"
 AI_ENTRY_POINT = "EP_IR_NIST - AI"
 
 DOMAINS = ["DOMAIN_SECURITY", "DOMAIN_POSTURE", "DOMAIN_HEALTH", "DOMAIN_IT", "DOMAIN_HUNTING"]
@@ -67,24 +67,25 @@ def layout_for(issue: dict, order: tuple) -> str | None:
     return None
 
 
-def intended(issue: dict) -> str | None:
-    """The intended routing."""
-    if issue["alert_domain"] != "DOMAIN_SECURITY":
-        return None
-    return AI_LAYOUT if issue["playbookId"] == AI_ENTRY_POINT else DEFAULT_LAYOUT
+def security(issue: dict) -> bool:
+    return issue["alert_domain"] == "DOMAIN_SECURITY"
+
+
+def on_ai(issue: dict) -> bool:
+    return issue["playbookId"] == AI_ENTRY_POINT
 
 
 def test_ai_rule_takes_security_issues_on_the_ai_entry_point() -> None:
     """Exactly those, whatever their severity, source or starring."""
     flt = rule(AI_RULE)["alerts_filter"]["filter"]
-    wrong = [i for i in issues() if matches(flt, i) != (intended(i) == AI_LAYOUT)]
+    wrong = [i for i in issues() if matches(flt, i) != (security(i) and on_ai(i))]
     assert not wrong, wrong[:3]
 
 
 def test_default_rule_takes_every_other_security_issue() -> None:
     """Security issues not on the AI entry point, including ones with no playbook."""
     flt = rule(DEFAULT_RULE)["alerts_filter"]["filter"]
-    wrong = [i for i in issues() if matches(flt, i) != (intended(i) == DEFAULT_LAYOUT)]
+    wrong = [i for i in issues() if matches(flt, i) != (security(i) and not on_ai(i))]
     assert not wrong, wrong[:3]
 
 
@@ -95,14 +96,15 @@ def test_no_issue_matches_both_rules() -> None:
     assert not both, both[:3]
 
 
-def test_either_order_routes_every_issue_as_intended() -> None:
+def test_either_order_serves_the_default_issue_layout_to_every_security_issue() -> None:
     """The tenant may list the pack's rules in either order after an install."""
     for order in ((AI_RULE, DEFAULT_RULE), (DEFAULT_RULE, AI_RULE)):
-        wrong = [i for i in issues() if layout_for(i, order) != intended(i)]
+        wrong = [i for i in issues() if layout_for(i, order) != (LAYOUT if security(i) else None)]
         assert not wrong, (order, wrong[:3])
 
 
-def test_each_rule_serves_a_layout_this_pack_ships() -> None:
-    """Both layouts are in the pack under the names the rules use."""
+def test_both_rules_serve_the_default_issue_layout_this_pack_ships() -> None:
+    """Both rules name it, and it is in the pack under that name."""
+    assert {rule(p)["layout_id"] for p in (AI_RULE, DEFAULT_RULE)} == {LAYOUT}
     layouts = {json.loads(p.read_text())["name"] for p in (PACK / "Layouts").glob("layoutscontainer-*.json")}
-    assert {AI_LAYOUT, DEFAULT_LAYOUT} <= layouts
+    assert LAYOUT in layouts
