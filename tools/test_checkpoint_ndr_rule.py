@@ -2,9 +2,10 @@
 
 checkpointndr_generic_alert_raw carries Behavioral insights from the Check Point
 NDR integration. The rule turns each into one issue in real time: severity from
-the SEV_0X0_* ladder in _alert_data, addresses, protection, application, file
-hash and bytes from data.statistics, and the port and service or the country
-parsed from insight.
+probability, addresses, protection, application, file hash and bytes from
+data.statistics, and the port and service or the country parsed from insight.
+It reads no _-prefixed field: those are written only by the integration, and a
+rule that reads one fails to install on a tenant whose dataset lacks it.
 
 A 30-day production profile found two insight shapes only:
 Behavioral.Port.<port>.<service> and Behavioral.Geo.<country>. The service can
@@ -18,6 +19,8 @@ import yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULE = os.path.join(ROOT, "Packs", "soc-checkpoint-ndr", "CorrelationRules",
                     "SOC CheckPoint NDR - Behavioral Alerts.yml")
+MODEL = os.path.join(ROOT, "Packs", "soc-checkpoint-ndr", "ModelingRules",
+                     "SOCCheckPointNDRModelingRules", "SOCCheckPointNDRModelingRules.xif")
 
 # Functions already proven in real-time SOCFW rules. A function the engine won't
 # run in real time stops the rule without an error.
@@ -31,6 +34,10 @@ XQL_KEYWORDS = {"filter", "in", "and", "or", "not"}
 
 # Real-time rules accept only these stages.
 REAL_TIME_STAGES = {"dataset", "filter", "alter", "fields", "config"}
+
+# Check Point's probability thresholds for Low and Medium.
+LOW_BELOW = 60
+MEDIUM_BELOW = 80
 
 
 def rule() -> dict:
@@ -63,15 +70,21 @@ def test_filters_before_any_alter() -> None:
     assert s[1] == 'filter type = "Behavioral"'
 
 
-def test_severity_follows_the_vendor_ladder() -> None:
-    """Each SEV_0X0_* value maps to its XSIAM severity; anything else is Low."""
+def _severity(probability: int | None) -> str:
+    """Check Point's own thresholds: below 60 Low, below 80 Medium, otherwise High."""
+    p = probability or 0
+    return "Low" if p < LOW_BELOW else "Medium" if p < MEDIUM_BELOW else "High"
+
+
+def test_severity_follows_probability() -> None:
+    """Severity comes from probability on Check Point's thresholds; none is Low."""
     xql = " ".join(live_xql().split())
-    for raw, sev in (("SEV_050_CRITICAL", "Critical"), ("SEV_040_HIGH", "High"),
-                     ("SEV_030_MEDIUM", "Medium"), ("SEV_020_LOW", "Low"),
-                     ("SEV_010_INFO", "Informational")):
-        assert f'severity_raw = "{raw}", "{sev}"' in xql, raw
-    assert re.search(r'severity_raw = "SEV_010_INFO", "Informational", "Low" \)', xql)
-    assert 'severity_raw = json_extract_scalar(_alert_data, "$.severity")' in xql
+    assert ('severity = if( coalesce(cp_probability, 0) < 60, "Low", '
+            'cp_probability < 80, "Medium", "High" )') in xql
+    assert "cp_probability = to_integer(probability)" in xql
+    assert "SEV_0" not in xql and "severity_raw" not in xql
+    assert [_severity(p) for p in (None, 10, 34, 59, 60, 64, 79, 80, 100)] == [
+        "Low", "Low", "Low", "Low", "Medium", "Medium", "Medium", "High", "High"]
     assert rule()["user_defined_severity"] == "severity"
 
 
@@ -158,9 +171,10 @@ def test_issue_name_and_category_follow_the_parsed_insight() -> None:
     assert ('cp_category = if(cp_port != null, "Port", cp_country != null, "Geo", "Behavioral")'
             in xql)
     assert "cp_subcategory = coalesce(cp_service, cp_country)" in xql
-    assert ('alert_name = concat("[Network] ", if( cp_category = "Port", '
+    assert ('cp_kind = if( cp_category = "Port", '
             'concat("Unusual port ", cp_port, " (", cp_service, ")"), '
-            'cp_category = "Geo", concat("Traffic with ", cp_country), cp_insight ))') in xql
+            'cp_category = "Geo", concat("Traffic with ", cp_country), cp_insight )') in xql
+    assert 'alert_name = concat("[Network] ", cp_kind)' in xql
     assert rule()["user_defined_category"] == "cp_category"
 
 
@@ -183,11 +197,36 @@ def test_network_values_come_from_data_statistics() -> None:
     assert "action_remote_ip = src_ip" in xql and "action_local_ip = dst_ip" in xql
 
 
-def test_description_and_link_come_from_alert_data() -> None:
-    """The vendor's own description and console link stay on the issue."""
+def test_description_is_built_from_columns_and_statistics() -> None:
+    """Kind, src -> dst, port, protection and app when present, and probability."""
     xql = " ".join(live_xql().split())
-    assert 'alert_description_raw = json_extract_scalar(_alert_data, "$.alert_description")' in xql
-    assert 'external_link = json_extract_scalar(_alert_data, "$.externallink")' in xql
+    assert ('alert_description = concat( cp_kind, " | ", coalesce(src_ip, "Unknown"), " -> ", '
+            'coalesce(dst_ip, "Unknown"), if(cp_port != null, concat(" | Port: ", cp_port), ""), '
+            'if(protection_name != null, concat(" | Protection: ", protection_name), ""), '
+            'if(app_name != null, concat(" | Application: ", app_name), ""), '
+            '" | Probability: ", coalesce(to_string(cp_probability), "Unknown") )') in xql
+
+
+def test_leaves_the_console_link_unmapped() -> None:
+    """The dataset carries no insight id to build the console link from."""
+    assert "externallink" not in rule()["alert_fields"]
+    assert "externallink" not in live_xql() and "external_link" not in live_xql()
+
+
+def _identifiers(xql: str) -> set[str]:
+    """Names in the XQL outside string literals and comments."""
+    xql = re.sub(r"//[^\n]*", "", xql)
+    xql = re.sub(r'"(?:[^"\\]|\\.)*"', '""', xql)
+    return set(re.findall(r"`?([A-Za-z_][A-Za-z0-9_]*)`?", xql))
+
+
+def test_reads_no_underscore_field() -> None:
+    """A _-prefixed field is integration-only; reading one breaks the install."""
+    r = rule()
+    names = _identifiers(r["xql_query"]) | set(r["alert_fields"].values())
+    assert not {n for n in names if n.startswith("_")}
+    with open(MODEL) as f:
+        assert not {n for n in _identifiers(f.read()) if n.startswith("_")}
 
 
 def test_mitre_fields_stay_empty() -> None:
@@ -208,7 +247,7 @@ def test_alert_field_names_are_unchanged() -> None:
     fields = set(rule()["alert_fields"])
     assert fields >= {
         "vendor", "product", "originalalertid", "originalalertname", "originalalertsource",
-        "externallink", "alert_description", "severity", "mitretacticid", "mitretacticname",
+        "alert_description", "severity", "mitretacticid", "mitretacticname",
         "mitretechniqueid", "mitretechniquename", "action_local_ip", "action_remote_ip",
         "action_remote_port", "externalconfidence", "checkpoint_protection",
         "checkpoint_subcategory", "checkpoint_bytes_sent",

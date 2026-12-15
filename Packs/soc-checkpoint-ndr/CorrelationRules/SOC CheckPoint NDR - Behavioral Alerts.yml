@@ -15,7 +15,6 @@ alert_fields:
   originalalertid: originalalertid
   originalalertname: originalalertname
   originalalertsource: originalalertsource
-  externallink: externallink
   alert_description: alert_description
   severity: severity
   mitretacticid: mitretacticid
@@ -38,8 +37,8 @@ description: >-
   Turns Check Point NDR Behavioral insights from checkpointndr_generic_alert_raw
   into SOC Framework issues in real time. Reads addresses, protection,
   application, file hash and byte counts from data.statistics, parses the port
-  and service or the country from insight, and maps Check Point's SEV_0X0_*
-  severity ladder in _alert_data to XSIAM severity.
+  and service or the country from insight, and sets severity from probability
+  (below 60 Low, below 80 Medium, otherwise High).
 drilldown_query_timeframe: ALERT
 execution_mode: REAL_TIME
 global_rule_id: SOC CheckPoint NDR - Behavioral Alerts
@@ -83,11 +82,6 @@ xql_query: |
           cp_subcategory = coalesce(cp_service, cp_country)
 
   | alter
-          alert_description_raw = json_extract_scalar(_alert_data, "$.alert_description"),
-          severity_raw          = json_extract_scalar(_alert_data, "$.severity"),
-          external_link         = json_extract_scalar(_alert_data, "$.externallink")
-
-  | alter
           src_ip          = json_extract_scalar(cp_data, "$.statistics.top_src[0]"),
           dst_ip          = json_extract_scalar(cp_data, "$.statistics.top_dst[0]"),
           protection_name = json_extract_scalar(cp_data, "$.statistics.top_protection_name[0]"),
@@ -99,12 +93,9 @@ xql_query: |
           total_dst_count = to_integer(json_extract_scalar(cp_data, "$.statistics.total_dst"))
 
   | alter severity = if(
-          severity_raw = "SEV_050_CRITICAL", "Critical",
-          severity_raw = "SEV_040_HIGH",     "High",
-          severity_raw = "SEV_030_MEDIUM",   "Medium",
-          severity_raw = "SEV_020_LOW",      "Low",
-          severity_raw = "SEV_010_INFO",     "Informational",
-          "Low"
+          coalesce(cp_probability, 0) < 60, "Low",
+          cp_probability < 80,              "Medium",
+          "High"
       )
 
   | alter
@@ -113,23 +104,21 @@ xql_query: |
           mitretechniqueid    = null,
           mitretechniquename  = null
 
-  | alter alert_name = concat("[Network] ", if(
+  | alter cp_kind = if(
           cp_category = "Port", concat("Unusual port ", cp_port, " (", cp_service, ")"),
           cp_category = "Geo",  concat("Traffic with ", cp_country),
           cp_insight
-      ))
+      )
+
+  | alter alert_name = concat("[Network] ", cp_kind)
 
   | alter alert_description = concat(
-          coalesce(alert_description_raw, "Check Point NDR Behavioral alert"),
-          " | Source: ",       coalesce(src_ip,                     "Unknown"),
-          " | Destination: ",  coalesce(dst_ip,                     "Unknown"),
-          " | Port: ",         coalesce(cp_port,                    "Unknown"),
-          " | Severity: ",     coalesce(severity,                   "Unknown"),
-          " | Confidence: ",   coalesce(to_string(cp_probability),  "0"),
-          " | Bytes Sent: ",   coalesce(to_string(bytes_sent),      "0"),
+          cp_kind,
+          " | ", coalesce(src_ip, "Unknown"), " -> ", coalesce(dst_ip, "Unknown"),
+          if(cp_port != null,         concat(" | Port: ", cp_port), ""),
           if(protection_name != null, concat(" | Protection: ", protection_name), ""),
           if(app_name != null,        concat(" | Application: ", app_name), ""),
-          if(file_md5 != null,        concat(" | File MD5: ", file_md5), "")
+          " | Probability: ", coalesce(to_string(cp_probability), "Unknown")
       )
 
   | alter
@@ -138,7 +127,6 @@ xql_query: |
           originalalertid     = cp_id,
           originalalertname   = cp_insight,
           originalalertsource = "Check Point - NDR",
-          externallink        = external_link,
           alert_description   = alert_description,
           severity            = severity,
           action_local_ip     = dst_ip,
@@ -154,4 +142,4 @@ xql_query: |
           checkpoint_total_dst    = total_dst_count,
           checkpoint_bytes_sent   = bytes_sent
   | fields
-      cp_id, cp_insight, cp_type, cp_category, cp_subcategory, cp_port, cp_service, cp_country, cp_filter, cp_probability, cp_domain, src_ip, dst_ip, bytes_sent, bytes_received, protection_name, app_name, file_md5, total_src_count, total_dst_count, severity, severity_raw, alert_name, alert_description, external_link, vendor, product, originalalertid, originalalertname, originalalertsource, externallink, mitretacticid, mitretacticname, mitretechniqueid, mitretechniquename, action_local_ip, action_remote_ip, action_remote_port, originalalertconfidence, originalalertfilter, checkpoint_protection, checkpoint_subcategory, checkpoint_total_src, checkpoint_total_dst, checkpoint_bytes_sent, *
+      cp_id, cp_insight, cp_type, cp_category, cp_subcategory, cp_port, cp_service, cp_country, cp_filter, cp_probability, cp_domain, cp_kind, src_ip, dst_ip, bytes_sent, bytes_received, protection_name, app_name, file_md5, total_src_count, total_dst_count, severity, alert_name, alert_description, vendor, product, originalalertid, originalalertname, originalalertsource, mitretacticid, mitretacticname, mitretechniqueid, mitretechniquename, action_local_ip, action_remote_ip, action_remote_port, originalalertconfidence, originalalertfilter, checkpoint_protection, checkpoint_subcategory, checkpoint_total_src, checkpoint_total_dst, checkpoint_bytes_sent, *

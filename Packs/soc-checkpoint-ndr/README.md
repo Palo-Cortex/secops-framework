@@ -8,7 +8,7 @@ Replaces the OEM-default correlation rule that ships with the Check Point NDR in
 
 This pack ships one correlation rule:
 
-- **SOC CheckPoint NDR - Behavioral Alerts** — Runs in real time on `checkpointndr_generic_alert_raw`. Reads source/destination IPs, protection name, application, file hash and byte counts from `data.statistics`, parses the port and service or the country from `insight`, and maps Check Point's `SEV_0X0_X` severity ladder in `_alert_data` to XSIAM standard severities.
+- **SOC CheckPoint NDR - Behavioral Alerts** — Runs in real time on `checkpointndr_generic_alert_raw`. Reads source/destination IPs, protection name, application, file hash and byte counts from `data.statistics`, parses the port and service or the country from `insight`, and sets severity from `probability`.
 
 After installing, follow [POST_CONFIG_README.md](POST_CONFIG_README.md) to enable the rule, and to run it on a schedule if a tenant needs that.
 
@@ -27,15 +27,19 @@ The platform sets the issue's `DS:` tag; a correlation rule cannot write `tags` 
 
 ## Severity mapping
 
-| Check Point | XSIAM |
-|---|---|
-| `SEV_010_INFO` | Informational |
-| `SEV_020_LOW` | Low |
-| `SEV_030_MEDIUM` | Medium |
-| `SEV_040_HIGH` | High |
-| `SEV_050_CRITICAL` | Critical |
+Severity comes from `probability`, on Check Point's own thresholds:
 
-Today only Low and Medium are observed in PoV traffic; full ladder included for resilience.
+| `probability` | XSIAM |
+|---|---|
+| below 60, or none | Low |
+| 60 to 79 | Medium |
+| 80 and above | High |
+
+Low issues from a correlation rule join no case and start no playbook; Medium and High start the SOC Framework entry point.
+
+## Issue description
+
+The rule builds the description from columns and `data.statistics` only: the parsed insight (`Unusual port <port> (<service>)`, `Traffic with <country>`, or the insight itself), `<top_src> -> <top_dst>`, the port, the protection and application when present, and the probability. Check Point's own description and console link are not in the dataset, so the issue carries neither and `externallink` stays empty.
 
 ## Behavioral alert subtypes covered
 
@@ -59,7 +63,3 @@ Inbound NDR alerts (which is all we've observed for Behavioral) follow perimeter
 - `data.statistics.top_dst[0]` = target / internal asset → mapped to `action_local_ip`
 
 This is intentionally inverse of Endpoint-source alerts where `action_local_ip` is the agent host. Foundation_-_Normalize_Network_V3 reads these consistently.
-
-## Known caveat — alert description vs. structured IPs
-
-The Check Point NDR alert description text occasionally references different IPs than `top_src` / `top_dst`, because the description describes the *originating behavioral pattern* while the alert is a narrowed slice (per the `filter` expression). The structured IPs are the actionable IOCs; the description is preserved as analyst context but should not be parsed for IPs to act on.

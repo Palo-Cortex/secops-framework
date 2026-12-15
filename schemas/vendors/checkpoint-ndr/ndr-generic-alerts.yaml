@@ -9,8 +9,8 @@
 # No modeling rule emitted: the Broker VM ingestion already populates
 # checkpointndr_generic_alert_raw with structured top-level columns
 # (insight, type, count, probability, data, etc.). The correlation rule
-# reads those columns directly plus json_extract on _alert_data for the
-# fields that remain inside the payload.
+# reads those columns directly; addresses and the rest come from
+# data.statistics.
 #
 # Replaces the OEM-default rule that produced empty alert_fields and
 # missing DS tags, causing SOC Framework playbooks to hang on
@@ -62,12 +62,6 @@ raw_schema:
 
   data:           {type: json, is_array: false}
 
-  # ---- _alert_data — alert payload written by the integration ----
-  # Read: $.severity (SEV_0X0_*), $.alert_description, $.externallink.
-  # It carries no MITRE keys.
-
-  _alert_data:    {type: string, is_array: false}
-
 
 modeling_rule:
   fromversion: "6.10.0"
@@ -114,19 +108,13 @@ modeling_rule:
       sources: [insight]
       issue_field: originalalertname
 
-    - xdm_path: xdm.alert.description
-      expression: 'json_extract_scalar(_alert_data, "$.alert_description")'
-      sources: [_alert_data]
-      issue_field: alert_description
-
     - xdm_path: xdm.alert.severity
-      expression: 'json_extract_scalar(_alert_data, "$.severity")'
-      sources: [_alert_data]
+      expression: 'if(coalesce(to_integer(probability), 0) < 60, "Low", to_integer(probability) < 80, "Medium", "High")'
+      sources: [probability]
       issue_field: severity
       notes: |
-        Raw Check Point severity (SEV_0X0_X). The correlation rule's
-        pre_alter does the standard severity-string mapping; this XDM
-        field preserves the raw vendor value for analytics.
+        Same bands as the correlation rule: probability below 60 is Low,
+        below 80 Medium, otherwise High (Check Point's own thresholds).
 
     - xdm_path: xdm.alert.category
       expression: 'arrayindex(split(insight, "."), 0)'
@@ -143,24 +131,23 @@ modeling_rule:
         dimension within the family.
 
     # ------ Network 5-tuple ------
-    # For inbound NDR alerts, sourceips[0] = external attacker
-    # and destinationips[0] = internal target. This convention
-    # matches what the correlation rule writes into action_remote_ip
-    # and action_local_ip respectively.
+    # The first top_src and top_dst entries of data.statistics, the same
+    # values the correlation rule writes into action_remote_ip and
+    # action_local_ip. The port comes from a Port insight's name.
 
     - xdm_path: xdm.source.ipv4
-      expression: 'json_extract_scalar(_alert_data, "$.sourceips[0]")'
-      sources: [_alert_data]
+      expression: 'json_extract_scalar(to_json_string(`data`), "$.statistics.top_src[0]")'
+      sources: [data]
       issue_field: action_remote_ip
 
     - xdm_path: xdm.target.ipv4
-      expression: 'json_extract_scalar(_alert_data, "$.destinationips[0]")'
-      sources: [_alert_data]
+      expression: 'json_extract_scalar(to_json_string(`data`), "$.statistics.top_dst[0]")'
+      sources: [data]
       issue_field: action_local_ip
 
     - xdm_path: xdm.target.port
-      expression: 'to_integer(json_extract_scalar(_alert_data, "$.dstports[0]"))'
-      sources: [_alert_data]
+      expression: 'to_integer(arrayindex(regextract(insight, "^Behavioral\.Port\.(\d+)\."), 0))'
+      sources: [insight]
       issue_field: action_remote_port
 
   # Coverage commitment — Artifacts category fields this modeling rule
@@ -184,8 +171,8 @@ correlation_rules:
       checkpointndr_generic_alert_raw into SOC Framework issues in real time.
       Reads addresses, protection, application, file hash and byte counts
       from data.statistics, parses the port and service or the country from
-      insight, and maps Check Point's SEV_0X0_* severity ladder in
-      _alert_data to XSIAM severity.
+      insight, and sets severity from probability (below 60 Low, below 80
+      Medium, otherwise High).
     tags:
       - SOCFramework
       - Passthrough
@@ -262,12 +249,6 @@ correlation_rules:
               cp_category    = if(cp_port != null, "Port", cp_country != null, "Geo", "Behavioral"),
               cp_subcategory = coalesce(cp_service, cp_country)
 
-      // From the alert payload: severity, description and link.
-      | alter
-              alert_description_raw = json_extract_scalar(_alert_data, "$.alert_description"),
-              severity_raw          = json_extract_scalar(_alert_data, "$.severity"),
-              external_link         = json_extract_scalar(_alert_data, "$.externallink")
-
       // From data.statistics: the first entry of each top list, and totals.
       | alter
               src_ip          = json_extract_scalar(cp_data, "$.statistics.top_src[0]"),
@@ -280,42 +261,41 @@ correlation_rules:
               total_src_count = to_integer(json_extract_scalar(cp_data, "$.statistics.total_src")),
               total_dst_count = to_integer(json_extract_scalar(cp_data, "$.statistics.total_dst"))
 
+      // Severity from probability, on Check Point's own thresholds:
+      // below 60 Low, below 80 Medium, otherwise High. A row with no
+      // probability is Low.
       | alter severity = if(
-              severity_raw = "SEV_050_CRITICAL", "Critical",
-              severity_raw = "SEV_040_HIGH",     "High",
-              severity_raw = "SEV_030_MEDIUM",   "Medium",
-              severity_raw = "SEV_020_LOW",      "Low",
-              severity_raw = "SEV_010_INFO",     "Informational",
-              "Low"
+              coalesce(cp_probability, 0) < 60, "Low",
+              cp_probability < 80,              "Medium",
+              "High"
           )
 
-      // Check Point NDR sends no MITRE data: _alert_data has no tactic or
-      // technique keys (checked over 30 days of production rows), and
-      // data.statistics has none. The four fields stay null; the
-      // passthrough subtype needs the columns.
+      // Check Point NDR sends no MITRE data: no column and nothing in
+      // data.statistics carries a tactic or technique. The four fields
+      // stay null; the passthrough subtype needs the columns.
       | alter
               mitretacticid       = null,
               mitretacticname     = null,
               mitretechniqueid    = null,
               mitretechniquename  = null
 
-      | alter alert_name = concat("[Network] ", if(
+      | alter cp_kind = if(
               cp_category = "Port", concat("Unusual port ", cp_port, " (", cp_service, ")"),
               cp_category = "Geo",  concat("Traffic with ", cp_country),
               cp_insight
-          ))
+          )
 
+      | alter alert_name = concat("[Network] ", cp_kind)
+
+      // Built from columns and data.statistics only: Check Point's own
+      // description is not in the dataset.
       | alter alert_description = concat(
-              coalesce(alert_description_raw, "Check Point NDR Behavioral alert"),
-              " | Source: ",       coalesce(src_ip,                     "Unknown"),
-              " | Destination: ",  coalesce(dst_ip,                     "Unknown"),
-              " | Port: ",         coalesce(cp_port,                    "Unknown"),
-              " | Severity: ",     coalesce(severity,                   "Unknown"),
-              " | Confidence: ",   coalesce(to_string(cp_probability),  "0"),
-              " | Bytes Sent: ",   coalesce(to_string(bytes_sent),      "0"),
+              cp_kind,
+              " | ", coalesce(src_ip, "Unknown"), " -> ", coalesce(dst_ip, "Unknown"),
+              if(cp_port != null,         concat(" | Port: ", cp_port), ""),
               if(protection_name != null, concat(" | Protection: ", protection_name), ""),
               if(app_name != null,        concat(" | Application: ", app_name), ""),
-              if(file_md5 != null,        concat(" | File MD5: ", file_md5), "")
+              " | Probability: ", coalesce(to_string(cp_probability), "Unknown")
           )
 
       // Canonical core
@@ -325,7 +305,6 @@ correlation_rules:
               originalalertid     = cp_id,
               originalalertname   = cp_insight,
               originalalertsource = "Check Point - NDR",
-              externallink        = external_link,
               alert_description   = alert_description,
               severity            = severity,
               action_local_ip     = dst_ip,
@@ -355,6 +334,7 @@ correlation_rules:
       - cp_filter
       - cp_probability
       - cp_domain
+      - cp_kind
       - src_ip
       - dst_ip
       - bytes_sent
@@ -365,16 +345,13 @@ correlation_rules:
       - total_src_count
       - total_dst_count
       - severity
-      - severity_raw
       - alert_name
       - alert_description
-      - external_link
       - vendor
       - product
       - originalalertid
       - originalalertname
       - originalalertsource
-      - externallink
       - mitretacticid
       - mitretacticname
       - mitretechniqueid
@@ -401,7 +378,8 @@ correlation_rules:
       - {issue_field: originalalertid,     source: originalalertid,     bucket: computed}
       - {issue_field: originalalertname,   source: originalalertname,   bucket: computed}
       - {issue_field: originalalertsource, source: originalalertsource, bucket: computed}
-      - {issue_field: externallink,        source: externallink,        bucket: computed}
+      # externallink is not mapped: the dataset carries no insight id to
+      # build the Check Point console link from.
       - {issue_field: alert_description,   source: alert_description,   bucket: computed}
       - {issue_field: severity,            source: severity,            bucket: computed}
 
