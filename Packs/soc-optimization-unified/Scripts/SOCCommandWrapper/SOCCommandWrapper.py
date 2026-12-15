@@ -842,7 +842,7 @@ def set_if_missing(payload, key, value):
             payload[key] = value
 
 
-def enrich_payload(payload, ctx, issue, wrapper_values, args):
+def enrich_payload(payload: dict, ctx: dict, issue: dict | None, wrapper_values: dict, args: dict) -> dict:
     """
     Context-only schema first.
     Then inject wrapper/runtime and getIssues-derived values behind the scenes.
@@ -1045,7 +1045,8 @@ def _action_phase(shared: dict) -> str:
     return str((shared.get("action_entry") or {}).get("phase") or "")
 
 
-def _record_duplicate(shared, vendor, command, inline_args, key, prior, terminal):
+def _record_duplicate(shared: dict, vendor: str, command: str, inline_args: dict, key: str, prior: dict,
+                      terminal: bool) -> dict:
     """The action already ran on this target in this case: record the attempt, run nothing, credit nothing."""
     args, tags, ctx = shared["args"], shared["tags"], shared["ctx"]
     shadow_mode = shared["shadow_mode"]
