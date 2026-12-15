@@ -105,7 +105,7 @@ tasks:
       istaskmissingcomponenterrordismissed: false
     nexttasks:
       '#none#':
-      - "37"
+      - "41"
     scriptarguments:
       tags:
         simple: ${issue.tags}
@@ -121,6 +121,47 @@ tasks:
         "position": {
           "x": 50,
           "y": 560
+        }
+      }
+    note: false
+    timertriggers: []
+    ignoreworker: false
+    skipunavailable: false
+    quietmode: 0
+    isoversize: false
+    isautoswitchedtoquietmode: false
+  "41":
+    id: "41"
+    taskid: f4ac2d8b-807e-450f-b02c-ae33840e526a
+    type: regular
+    task:
+      id: f4ac2d8b-807e-450f-b02c-ae33840e526a
+      version: -1
+      name: Extract indicators from issue
+      description: Extracts indicators from the issue's threat fields (file hashes,
+        remote addresses, DNS names, threat URLs, the vendor IOC) so TIM links them
+        to the issue and its case. The device's own id, addresses and console links
+        are left out so they do not become indicators.
+      script: Builtin|||extractIndicators
+      type: regular
+      iscommand: true
+      brand: Builtin
+      playbooktaskmissingcomponent: null
+      istaskmissingcomponenterrordismissed: false
+    nexttasks:
+      '#none#':
+      - "37"
+    scriptarguments:
+      text:
+        simple: ${issue.filehash} ${issue.filesha256} ${issue.filemd5} ${issue.initiatorsha256} ${issue.initiatormd5} ${issue.cgosha256} ${issue.parentprocesssha256} ${issue.processmd5} ${issue.action_file_sha256} ${issue.actor_process_image_sha256} ${issue.causality_actor_process_image_sha256} ${issue.remoteip} ${issue.action_remote_ip} ${issue.emailsenderip} ${issue.dnsqueryname} ${issue.fw_url_domain} ${issue.socfwemailthreaturl} ${issue.clickedurls} ${issue.tim_main_indicator}
+    separatecontext: false
+    continueonerror: true
+    continueonerrortype: ""
+    view: |-
+      {
+        "position": {
+          "x": 50,
+          "y": 820
         }
       }
     note: false
