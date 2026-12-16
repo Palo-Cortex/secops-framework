@@ -14,7 +14,9 @@ comment: Configures the SOC Framework on this tenant. status shows which actions
   the issue-level emergency response policies. triage shows or sets Auto Triage's
   score threshold and age window. close shows or sets the reasons an issue is closed
   without an assessment, starting with mail delivered to an abuse/report mailbox. mode applies a set of these settings from SOCFWConfigModes,
-  including turning Auto Triage on. Every change is a dry run unless
+  including turning Auto Triage on. respond_with shows or names which product responds for
+  identity, email and each endpoint data source; naming one puts its actions into Shadow Mode.
+  Every change is a dry run unless
   apply=yes. Settings are written to SOCFWTenantConfig, a JSON list this script creates
   on first write (through the Core REST API integration) and no pack install overwrites.
 tags:
@@ -33,7 +35,7 @@ supportedModules:
 system: false
 args:
 - name: command
-  description: status (default), shadow, set, job, owner, emergency, triage, assignment, case, close or mode. Each
+  description: status (default), shadow, set, job, owner, emergency, triage, assignment, case, close, mode or respond_with. Each
     command takes only the arguments marked with it; one marked for another command is refused.
   defaultValue: status
   auto: PREDEFINED
@@ -49,6 +51,7 @@ args:
   - case
   - close
   - mode
+  - respond_with
 - name: action
   description: "[status, shadow, emergency] The action, e.g. soc-star-case. Required for
     shadow. For status, limits the table to these actions (comma-separated). For emergency,
@@ -92,7 +95,8 @@ args:
     (comma-separated)."
 - name: source
   description: "[emergency] Source keys the policy applies to, e.g. ds_okta_systemlog
-    (comma-separated)."
+    (comma-separated). [respond_with] The data source the endpoint product is for, or default
+    for every data source without its own."
 - name: rule_id
   description: "[emergency] Detection rule ids (issue.ruleid) the policy applies to,
     comma-separated. Local to this tenant, so only on a policy of its own."
@@ -233,6 +237,16 @@ args:
 - name: comment
   description: "[close] Your own text, added to the closing note of every issue closed without
     an assessment. default removes it."
+- name: identity
+  description: "[respond_with] The product that responds to identity actions (disable user,
+    reset password ...) for the whole tenant, whichever product raised the issue. default
+    removes the name."
+- name: email
+  description: "[respond_with] The product that responds to email actions for the whole
+    tenant. default removes the name."
+- name: endpoint
+  description: "[respond_with] The product that responds to endpoint actions for the data
+    source given in source (source=default for the rest). default removes the name."
 - name: apply
   description: yes writes the change. Anything else is a dry run that shows the change.
   defaultValue: "no"
