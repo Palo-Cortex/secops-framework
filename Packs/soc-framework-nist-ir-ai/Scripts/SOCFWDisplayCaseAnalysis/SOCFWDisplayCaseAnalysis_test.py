@@ -24,10 +24,17 @@ csp.formats = {"html": "html"}
 csp.entryTypes = {"note": 1}
 sys.modules["CommonServerPython"] = csp
 sys.path.insert(0, HERE)
-import SOCFWDisplayCaseAnalysis as dca  # noqa: E402
+import SOCFWDisplayCaseAnalysis as dca  # noqa: E402,N813
+
+def load_json(path):
+    """A JSON file's contents."""
+    with open(path) as f:
+        return json.load(f)
+
 
 
 def render(monkeypatch, ai=None):
+    """Render."""
     out = []
     ctx = {} if ai is None else {"SOCFramework": {"Analysis": {"AI": ai}}}
     monkeypatch.setattr(demisto, "context", lambda: ctx, raising=False)
@@ -45,20 +52,24 @@ AI = {"verdict": "malicious", "confidence": "high", "compromise_level": "host", 
 
 
 def test_a_case_never_analysed_says_so(monkeypatch):
+    """A case never analysed says so."""
     assert render(monkeypatch) == dca.NOT_RUN
 
 
 @pytest.mark.parametrize("ai", ["not json", 7])
 def test_an_unreadable_contract_reads_as_not_run(monkeypatch, ai):
+    """An unreadable contract reads as not run."""
     assert render(monkeypatch, ai) == dca.NOT_RUN
 
 
 def test_a_contract_with_no_verdict_says_analysis_produced_none(monkeypatch):
+    """A contract with no verdict says analysis produced none."""
     assert render(monkeypatch, {"verdict": "  ", "story": []}) == dca.NO_VERDICT
 
 
 @pytest.mark.parametrize("ai", [AI, json.dumps(AI), [{"verdict": "old"}, AI]])
 def test_the_latest_contract_renders_whatever_its_shape(monkeypatch, ai):
+    """The latest contract renders whatever its shape."""
     html = render(monkeypatch, ai)
     assert ">malicious</span>" in html and "●●● high confidence" in html
     assert "Execution TA0002 / User Execution T1204" in html
@@ -68,6 +79,7 @@ def test_the_latest_contract_renders_whatever_its_shape(monkeypatch, ai):
 
 
 def test_empty_facts_are_left_out(monkeypatch):
+    """Empty facts are left out."""
     html = render(monkeypatch, {"verdict": "benign"})
     assert "Compromise" not in html and "MITRE" not in html
     # Characterised as is: the entity row always shows, even when unknown.
@@ -75,6 +87,7 @@ def test_empty_facts_are_left_out(monkeypatch):
 
 
 def test_story_and_blockers_arrive_as_json_strings_too(monkeypatch):
+    """Story and blockers arrive as json strings too."""
     html = render(monkeypatch, dict(AI, story='["s1","s2"]', closure_blockers='["b1"]'))
     assert ">s1</li>" in html and ">s2</li>" in html and ">b1</li>" in html
 
@@ -82,11 +95,13 @@ def test_story_and_blockers_arrive_as_json_strings_too(monkeypatch):
 @pytest.mark.parametrize("recommended,text", [(True, "No outstanding checks recorded."),
                                               ("false", "None recorded.")])
 def test_an_empty_blocker_list_is_still_shown(monkeypatch, recommended, text):
+    """An empty blocker list is still shown."""
     html = render(monkeypatch, dict(AI, closure_blockers=[], closure_recommended=recommended))
     assert "Before closing" in html and text in html
 
 
 def test_attacker_text_in_the_contract_is_escaped(monkeypatch):
+    """Attacker text in the contract is escaped."""
     html = render(monkeypatch, dict(AI, story=["ran <script>x</script> & left"],
                                     primary_entity_name="<b>host</b>"))
     assert "ran &lt;script&gt;x&lt;/script&gt; &amp; left" in html
@@ -105,8 +120,9 @@ def test_a_context_node_written_more_than_once_reads_the_newest(monkeypatch):
 
 
 def test_an_appended_tree_shows_the_newest_verdict(monkeypatch):
-    appended = json.load(open(os.path.join(HERE, "..", "SOCFWDisplayCaseResponse",
-                                           "test_data_case_context_appended.json")))
+    """An appended tree shows the newest verdict."""
+    appended = load_json(os.path.join(HERE, "..", "SOCFWDisplayCaseResponse",
+                                           "test_data_case_context_appended.json"))
     out = []
     monkeypatch.setattr(demisto, "context", lambda: appended, raising=False)
     monkeypatch.setattr(dca, "return_results", out.append, raising=False)
@@ -115,6 +131,7 @@ def test_an_appended_tree_shows_the_newest_verdict(monkeypatch):
 
 
 def _case_entries(monkeypatch, entries, investigation="INCIDENT-52900"):
+    """Case entries."""
     reply = {"response": {"entries": entries}}
     monkeypatch.setattr(demisto, "investigation", lambda: {"id": investigation}, raising=False)
     monkeypatch.setattr(demisto, "executeCommand",
@@ -137,8 +154,10 @@ def test_a_single_issue_case_shows_that_issue_assessment(monkeypatch):
 
 
 def test_no_analysis_and_no_issue_note_still_says_not_run(monkeypatch):
+    """No analysis and no issue note still says not run."""
     assert _case_entries(monkeypatch, [{"tags": [], "contents": "chat"}])["Contents"] == dca.NOT_RUN
 
 
 def test_outside_a_case_no_war_room_is_read(monkeypatch):
+    """Outside a case no war room is read."""
     assert _case_entries(monkeypatch, [], investigation="1518580")["Contents"] == dca.NOT_RUN

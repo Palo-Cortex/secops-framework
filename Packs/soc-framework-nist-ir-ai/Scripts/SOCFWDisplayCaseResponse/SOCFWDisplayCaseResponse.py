@@ -8,6 +8,7 @@ the driver orders and numbers steps its own way and a step it never reached has
 no record at all.
 """
 import json
+from collections.abc import Callable
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401,F403
@@ -38,13 +39,13 @@ HEAD = ("<div style='font-weight:600;font-size:12px;opacity:.75;text-transform:u
         "letter-spacing:.6px;margin:14px 0 6px 0;'>{}</div>")
 
 
-def esc(value):
+def esc(value: object) -> str:
     """Contract values include attacker-controlled strings; none may reach the layout as markup."""
     return (str(value)
             .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
 
 
-def parse(value, default):
+def parse(value: object, default: object) -> object:
     """Case context holds objects and lists as JSON strings, and repeat writes append."""
     if isinstance(value, list) and value and isinstance(value[-1], str) and isinstance(default, dict):
         value = value[-1]
@@ -58,11 +59,12 @@ def parse(value, default):
     return value if isinstance(value, type(default)) else default
 
 
-def truthy(value):
+def truthy(value: object) -> bool:
+    """Whether a contract flag reads as true; context stores booleans as strings."""
     return value in (True, "true", "True")
 
 
-def values_at(node, path):
+def values_at(node: object, path: list) -> list:
     """Every value at a dotted path. A key written more than once comes back as a list, at any level."""
     if isinstance(node, list):
         return [v for item in node for v in values_at(item, path)]
@@ -73,7 +75,7 @@ def values_at(node, path):
     return []
 
 
-def newest(values, stamp):
+def newest(values: list, stamp: Callable) -> object:
     """The value with the latest stamp. Appended entries are not kept in time order; on a tie the later wins."""
     best, best_at = None, None
     for v in values:
@@ -83,7 +85,8 @@ def newest(values, stamp):
     return best
 
 
-def read(ctx):
+def read(ctx: dict) -> tuple:
+    """The newest analysis and each phase's newest step record."""
     ai = newest([parse(v, {}) for v in values_at(ctx, ["SOCFramework", "Analysis", "AI"])],
                 lambda a: a.get("analysed_at")) or {}
     records = {}
@@ -94,11 +97,12 @@ def read(ctx):
     return ai, records
 
 
-def key(action, target):
+def key(action: object, target: object) -> tuple:
+    """The join key between a planned step and the driver's record of it."""
     return (str(action or "").lower(), str(target or "").strip().lower())
 
 
-def plan_rows(ai, records):
+def plan_rows(ai: dict, records: dict) -> list:
     """One row per planned step, with the driver's record for it when there is one."""
     names = {str(e.get("id")): e.get("name") for e in parse(ai.get("scope"), []) if isinstance(e, dict)}
     rows = []
@@ -115,13 +119,14 @@ def plan_rows(ai, records):
     return rows
 
 
-def badge(status):
+def badge(status: object) -> str:
+    """A step status as a coloured word."""
     label, colour = STATUS.get(str(status or ""), (status, "#757575")) if status else NOT_YET
     return ("<span style='display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;"
             "color:#fff;background:{};white-space:nowrap;'>{}</span>").format(colour, esc(label))
 
 
-def people_block(ai, rows):
+def people_block(ai: dict, rows: list) -> str:
     """What only a person can do: steps the plan reserved for a human, and checks before closing."""
     items = ["<li><b>{}</b> {} on {}</li>".format(esc(r["phase"].title()), esc(r["action"]), esc(r["target"]))
              for r in rows if r["requires_human"]]
@@ -133,7 +138,8 @@ def people_block(ai, rows):
                 "".join(items)))
 
 
-def steps_table(rows):
+def steps_table(rows: list) -> str:
+    """Every planned step with its status and reason."""
     cells = []
     for r in rows:
         note = r["reason"] or r["why"] or ""
@@ -154,7 +160,8 @@ def steps_table(rows):
                 header, "".join(cells)))
 
 
-def render(ctx):
+def render(ctx: dict) -> str:
+    """The section's HTML for this case context."""
     ai, records = read(ctx)
     if not ai:
         return NOT_RUN
@@ -163,12 +170,13 @@ def render(ctx):
         return NO_PLAN
     return ("<div style='font-family:-apple-system,Segoe UI,Roboto,sans-serif;'>"
             + ("" if truthy(ai.get("response_recommended")) else
-               "<div style='padding:8px 10px;border-left:4px solid #e65100;background:rgba(230,81,0,0.15);font-size:13px;'>"
-               "{}</div>".format(NOT_RECOMMENDED))
+               "<div style='padding:8px 10px;border-left:4px solid #e65100;"
+               "background:rgba(230,81,0,0.15);font-size:13px;'>{}</div>".format(NOT_RECOMMENDED))
             + people_block(ai, rows) + steps_table(rows) + "</div>")
 
 
-def main():
+def main() -> None:
+    """Render the section for the case this layout is showing."""
     return_results({"ContentsFormat": formats["html"], "Type": entryTypes["note"],
                     "Contents": render(demisto.context() or {})})
 

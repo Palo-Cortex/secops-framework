@@ -7,6 +7,7 @@ framework will act on.
 Layouts render HTML, unlike the War Room.
 """
 import json
+from collections.abc import Callable
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401,F403
@@ -38,14 +39,14 @@ VERDICT_COLOR = {
 CONFIDENCE_MARK = {"high": "●●●", "medium": "●●○", "low": "●○○"}
 
 
-def esc(value):
+def esc(value: object) -> str:
     """Contract values include attacker-controlled strings - process names,
     file paths, email subjects. None of it may reach the layout as markup."""
     return (str(value)
             .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
 
 
-def values_at(node, path):
+def values_at(node: object, path: list) -> list:
     """Every value at a dotted path. A key written more than once comes back as a list, at any level."""
     if isinstance(node, list):
         return [v for item in node for v in values_at(item, path)]
@@ -56,7 +57,7 @@ def values_at(node, path):
     return []
 
 
-def newest(values, stamp):
+def newest(values: list, stamp: Callable) -> object:
     """The value with the latest stamp. Appended entries are not kept in time order; on a tie the later wins."""
     best, best_at = None, None
     for v in values:
@@ -66,20 +67,20 @@ def newest(values, stamp):
     return best
 
 
-def read_contract():
+def read_contract() -> dict | None:
     found = []
     for ai in values_at(demisto.context() or {}, ["SOCFramework", "Analysis", "AI"]):
         if isinstance(ai, str):
             try:
                 ai = json.loads(ai)
-            except Exception:
-                continue
+            except ValueError:
+                ai = None
         if isinstance(ai, dict):
             found.append(ai)
     return newest(found, lambda a: a.get("analysed_at"))
 
 
-def issue_assessment_note():
+def issue_assessment_note() -> str | None:
     """The case War Room's current single-issue note: the issue's assessment, which stands
     for the case until a second issue joins and case analysis runs."""
     try:
@@ -107,7 +108,8 @@ def issue_assessment_note():
     return str(notes[-1].get("contents") or "") or None
 
 
-def badge(verdict, confidence):
+def badge(verdict: object, confidence: object) -> str:
+    """The verdict and confidence as a coloured bar."""
     colour = VERDICT_COLOR.get(str(verdict).lower(), "#455a64")
     mark = CONFIDENCE_MARK.get(str(confidence).lower(), "")
     return (
@@ -121,7 +123,8 @@ def badge(verdict, confidence):
              conf=esc(confidence or "unknown"))
 
 
-def facts(ai):
+def facts(ai: dict) -> str:
+    """The case facts that have a value, as a two-column table."""
     rows = [
         ("Compromise", ai.get("compromise_level")),
         ("Spread", ai.get("spread_level")),
@@ -146,7 +149,7 @@ def facts(ai):
             "margin:12px 0 4px 2px;'>{}</table>".format(cells))
 
 
-def story_block(ai):
+def story_block(ai: dict) -> str:
     story = ai.get("story") or []
     if isinstance(story, str):
         try:
@@ -166,7 +169,7 @@ def story_block(ai):
             "</div>".format(items))
 
 
-def closure_block(ai):
+def closure_block(ai: dict) -> str:
     """What a human would have to verify before this case could close.
 
     Shown even when empty, because an empty blocker list is an assertion that
@@ -194,7 +197,8 @@ def closure_block(ai):
             "Before closing</div>{}</div>".format(body))
 
 
-def main():
+def main() -> None:
+    """Render the section for the case this layout is showing."""
     ai = read_contract()
     if ai is None:
         note = issue_assessment_note()

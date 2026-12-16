@@ -10,11 +10,16 @@ import sys
 import types
 
 import pytest
+def load_json(path):
+    """A JSON file's contents."""
+    with open(path) as f:
+        return json.load(f)
+
 
 HERE = os.path.dirname(__file__)
 LISTS = os.path.join(HERE, "..", "..", "Lists")
-CONTRACT = json.load(open(os.path.join(LISTS, "SOCFrameworkPhaseContract_V3",
-                                       "SOCFrameworkPhaseContract_V3_data.json")))
+CONTRACT = load_json(os.path.join(LISTS, "SOCFrameworkPhaseContract_V3",
+                                       "SOCFrameworkPhaseContract_V3_data.json"))
 DECLARED = CONTRACT["writes_by_phase"]
 
 demisto = types.ModuleType("demistomock")
@@ -28,7 +33,7 @@ csp.CommandResults = lambda **k: k
 csp.return_results = lambda *a, **k: None
 sys.modules["CommonServerPython"] = csp
 sys.path.insert(0, HERE)
-import SOCFWCaseResponse as cr  # noqa: E402
+import SOCFWCaseResponse as cr  # noqa: E402,N813
 
 REAL_RUN_STEP = cr.run_step
 REAL_READ_CONTRACT = cr.read_contract
@@ -59,6 +64,7 @@ def contract(verdict: str = "malicious", confidence: str = "high", **plans: list
 
 
 def step(n, action, target, refs=("11",), requires_human=False):
+    """Step."""
     return {"step": n, "action": action, "target": target, "why": "w",
             "evidence_refs": list(refs), "requires_human": requires_human}
 
@@ -96,6 +102,7 @@ SHADOW = {"status": "shadow", "shadow": True, "vendor": "X"}
 
 
 def test_a_step_runs_in_the_issue_whose_contract_fills_the_binding():
+    """A step runs in the issue whose contract fills the binding."""
     rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1", refs=("11",))],
                         {"soc-isolate-endpoint": SHADOW})
     assert sent == [("soc-isolate-endpoint", "12")]
@@ -103,12 +110,14 @@ def test_a_step_runs_in_the_issue_whose_contract_fills_the_binding():
 
 
 def test_shadowed_steps_never_hold_the_next_phase():
+    """Shadowed steps never hold the next phase."""
     _, outstanding, _ = run("containment", [step(1, "soc-isolate-endpoint", "h1", requires_human=True)],
                             {"soc-isolate-endpoint": SHADOW})
     assert outstanding == 0
 
 
 def test_requires_human_is_handed_to_the_executor_not_decided_here():
+    """Requires human is handed to the executor not decided here."""
     captured = {}
 
     def fake(s, entity, ph, case_id, issue):
@@ -124,24 +133,28 @@ def test_requires_human_is_handed_to_the_executor_not_decided_here():
 
 
 def test_a_live_step_awaiting_approval_holds_the_next_phase():
+    """A live step awaiting approval holds the next phase."""
     _, outstanding, _ = run("containment", [step(1, "soc-isolate-endpoint", "h1")],
                             {"soc-isolate-endpoint": {"status": "awaiting_approval", "reason": "approve"}})
     assert outstanding == 1
 
 
 def test_a_gap_is_reported_and_does_not_hold_the_next_phase():
+    """A gap is reported and does not hold the next phase."""
     _, outstanding, _ = run("containment", [step(1, "soc-isolate-endpoint", "h1")],
                             {"soc-isolate-endpoint": {"status": "contract_gap", "reason": "x"}})
     assert outstanding == 0
 
 
 def test_an_execute_phase_waits_while_the_one_before_awaits_a_person():
+    """An execute phase waits while the one before awaits a person."""
     rows, outstanding, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1")],
                                   {"soc-isolate-endpoint": SHADOW}, prior=1)
     assert rows[0]["status"] == "waiting" and sent == []
 
 
 def test_another_target_isolated_in_the_case_does_not_mark_this_one_done():
+    """Another target isolated in the case does not mark this one done."""
     # The ledger shows an isolate in issue 12 - of some host. This step's host
     # has not been isolated, so it is sent; the wrapper decides if it repeats.
     rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1", refs=("11",))],
@@ -151,6 +164,7 @@ def test_another_target_isolated_in_the_case_does_not_mark_this_one_done():
 
 
 def test_a_step_finished_last_pass_for_its_own_target_is_not_sent_again():
+    """A step finished last pass for its own target is not sent again."""
     # "dispatched" is how contracts written before 3.31.8 record a finished step.
     rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1")],
                         {"soc-isolate-endpoint": SHADOW},
@@ -159,6 +173,7 @@ def test_a_step_finished_last_pass_for_its_own_target_is_not_sent_again():
 
 
 def test_finished_for_a_different_target_does_not_count():
+    """Finished for a different target does not count."""
     rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1")],
                         {"soc-isolate-endpoint": SHADOW},
                         finished={("soc-isolate-endpoint", "dc-01", "13"): {"status": "dispatched"}})
@@ -166,6 +181,7 @@ def test_finished_for_a_different_target_does_not_count():
 
 
 def test_finished_in_another_issue_does_not_count_for_this_one():
+    """Finished in another issue does not count for this one."""
     # Two files on one host live in two issues; the first one done is not the second.
     rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1")],
                         {"soc-isolate-endpoint": SHADOW},
@@ -174,6 +190,7 @@ def test_finished_in_another_issue_does_not_count_for_this_one():
 
 
 def test_a_step_never_runs_in_an_issue_about_someone_else():
+    """A step never runs in an issue about someone else."""
     # bob's only evidence ref is issue 13, whose user is svc$: running there would
     # disable svc$. Issue 12 names bob, so it runs there instead.
     rows, _, sent = run("containment", [step(1, "soc-disable-user", "u1", refs=("13",))],
@@ -182,6 +199,7 @@ def test_a_step_never_runs_in_an_issue_about_someone_else():
 
 
 def test_no_issue_carrying_the_target_is_a_gap_not_a_run_elsewhere():
+    """No issue carrying the target is a gap not a run elsewhere."""
     scope = list(SCOPE)
     SCOPE.append({"id": "u2", "type": "identity", "name": "frieda@skt.local", "evidence_refs": ["13"]})
     try:
@@ -194,6 +212,7 @@ def test_no_issue_carrying_the_target_is_a_gap_not_a_run_elsewhere():
 
 
 def test_a_skip_from_the_last_pass_is_reported_not_sent_or_posted_again():
+    """A skip from the last pass is reported not sent or posted again."""
     rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1")],
                         {"soc-isolate-endpoint": SHADOW},
                         finished={("soc-isolate-endpoint", "ws-01", "12"):
@@ -203,6 +222,7 @@ def test_a_skip_from_the_last_pass_is_reported_not_sent_or_posted_again():
 
 
 def test_name_forms_match_short_and_qualified_names():
+    """Name forms match short and qualified names."""
     assert cr.name_forms("frieda@skt.local") & cr.name_forms("SKT\\frieda")
     assert cr.name_forms("bannik.skt.local") & cr.name_forms("BANNIK")
     assert not cr.name_forms("frieda@skt.local") & cr.name_forms("bannik$@skt.local")
@@ -210,6 +230,7 @@ def test_name_forms_match_short_and_qualified_names():
 
 
 def test_a_duplicate_from_the_executor_counts_as_done(monkeypatch):
+    """A duplicate from the executor counts as done."""
     decision = {"action": "soc-isolate-endpoint", "entity_value": "ws-01", "status": "duplicate",
                 "reason": "already simulated by issue_emergency", "shadow": True}
     monkeypatch.setattr(cr, "api", lambda path, body: [{"type": 1, "contents": "ok"}])
@@ -222,6 +243,7 @@ def test_a_duplicate_from_the_executor_counts_as_done(monkeypatch):
 
 
 def test_no_instance_is_reported_once_and_not_sent_again():
+    """No instance is reported once and not sent again."""
     rows, _, sent = run("recovery", [step(1, "soc-deisolate-endpoint", "h1")],
                         {"soc-deisolate-endpoint": SHADOW},
                         ledger=(set(), {("12", "soc-deisolate-endpoint")}))
@@ -229,6 +251,7 @@ def test_no_instance_is_reported_once_and_not_sent_again():
 
 
 def test_containment_writes_exactly_the_declared_targets():
+    """Containment writes exactly the declared targets."""
     rows, out, _ = run("containment", [step(1, "soc-isolate-endpoint", "h1"),
                                        step(2, "soc-disable-user", "u1", refs=("12",))],
                        {"soc-isolate-endpoint": SHADOW, "soc-disable-user": SHADOW})
@@ -242,6 +265,7 @@ def test_containment_writes_exactly_the_declared_targets():
 
 
 def test_eradication_and_recovery_write_their_declared_targets():
+    """Eradication and recovery write their declared targets."""
     for phase in ("eradication", "recovery"):
         declared = {w["target"].split(".", 1)[1] for w in DECLARED[phase]}
         values = cr.phase_targets(phase, [], "nothing_to_do", contract(), DECLARED[phase])
@@ -249,6 +273,7 @@ def test_eradication_and_recovery_write_their_declared_targets():
 
 
 def test_report_lists_what_was_eradicated_and_what_to_monitor():
+    """Report lists what was eradicated and what to monitor."""
     c = contract()
     rows = [{"step": 1, "action": "soc-isolate-endpoint", "target": "ws-01", "status": "shadow", "shadow": True},
             {"step": 2, "action": "soc-disable-user", "target": "bob", "status": "contract_gap",
@@ -263,6 +288,7 @@ def test_report_lists_what_was_eradicated_and_what_to_monitor():
 
 
 def test_eradication_and_recovery_carry_the_report_in_their_declared_targets():
+    """Eradication and recovery carry the report in their declared targets."""
     report = ([{"type": "host", "value": "ws-01", "action": "a", "status": "simulated"}],
               [{"type": "identity", "value": "bob", "why": "in scope (victim)"}],
               "Endpoint: CrowdStrike Falcon (EDR)")
@@ -274,6 +300,7 @@ def test_eradication_and_recovery_carry_the_report_in_their_declared_targets():
 
 
 def test_telemetry_names_each_source_once():
+    """Telemetry names each source once."""
     ctxs = {"1": {"SOCFramework": {"Product": {"category": "Endpoint", "response": "CrowdStrike Falcon", "type": "EDR"}}},
             "2": {"SOCFramework": {"Product": {"category": "Endpoint", "response": "CrowdStrike Falcon", "type": "EDR"}}},
             "3": {"SOCFramework": {"Product": {"category": "Email", "response": "Proofpoint TAP"}}},
@@ -286,11 +313,13 @@ def test_telemetry_names_each_source_once():
 
 
 def test_dataset_flattening_is_one_readable_string():
+    """Dataset flattening is one readable string."""
     assert cr.flat([{"type": "file", "value": "abc", "action": "soc-delete-file", "status": "simulated"}],
                    ("action", "status")) == "file:abc (soc-delete-file, simulated)"
 
 
 def test_ledger_splits_done_from_no_instance():
+    """Ledger splits done from no instance."""
     done, no_instance = cr.ledger_index([
         {"incident_id": "1", "universal_command": "a", "action_status": "shadow"},
         {"incident_id": "2", "universal_command": "b", "action_status": "no_instance"},
@@ -299,10 +328,12 @@ def test_ledger_splits_done_from_no_instance():
 
 
 def test_a_later_analysis_pass_is_the_one_read():
+    """A later analysis pass is the one read."""
     assert cr.as_obj(['[{"step": 1}]', '[{"step": 2}]']) == [{"step": 2}]
 
 
 def test_the_story_says_simulated_only_for_steps_that_ran():
+    """The story says simulated only for steps that ran."""
     story = cr.phase_story([
         {"step": 1, "action": "a", "target": "t", "status": "shadow", "shadow": True},
         {"step": 2, "action": "b", "target": "t", "status": "contract_gap", "shadow": True,
@@ -312,6 +343,7 @@ def test_the_story_says_simulated_only_for_steps_that_ran():
 
 
 def test_resolved_cases_get_no_response():
+    """Resolved cases get no response."""
     cr.api = lambda uri, body: {"reply": {"incidents": [
         {"incident_id": "1", "status": "new"}, {"incident_id": "2", "status": "resolved_other"},
         {"incident_id": "3", "status": "under_investigation"}]}}
@@ -321,6 +353,7 @@ def test_resolved_cases_get_no_response():
 
 
 def test_an_unreadable_status_keeps_every_case():
+    """An unreadable status keeps every case."""
     def boom(uri, body):
         raise Exception("500")
     cr.api = boom
@@ -328,12 +361,14 @@ def test_an_unreadable_status_keeps_every_case():
 
 
 def test_a_pass_that_ran_and_the_next_that_finds_it_done_read_the_same():
+    """A pass that ran and the next that finds it done read the same."""
     first = [{"action": "a", "target": "t", "status": "executed", "issue": "12"}]
     second = [{"action": "a", "target": "t", "status": "done", "issue": "12"}]
     assert cr.step_signature(first) == cr.step_signature(second)
 
 
 def test_a_missing_or_stale_step_record_counts_as_a_change():
+    """A missing or stale step record counts as a change."""
     # The story can match while the record under it is missing: that phase
     # must be rewritten, or the next pass has nothing to know its steps by.
     rows = [{"action": "a", "target": "t", "status": "executed", "issue": "12"}]
@@ -342,6 +377,7 @@ def test_a_missing_or_stale_step_record_counts_as_a_change():
 
 
 def _respond_once(recorded_story, recorded_steps):
+    """Respond once."""
     writes = []
     contract_ = {"verdict": "tp", "response_recommended": "true", "scope": SCOPE, "verify_by_human": [],
                  "recorded": {"containment": recorded_story}, "recorded_steps": {"containment": recorded_steps},
@@ -360,12 +396,14 @@ def _respond_once(recorded_story, recorded_steps):
 
 
 def test_same_story_with_no_step_record_is_still_written():
+    """Same story with no step record is still written."""
     story = ["✅ 1. soc-isolate-endpoint -> ws-01 (simulated - shadow mode)"]
     writes, out = _respond_once(story, [])
     assert writes == ["containment"]
 
 
 def test_same_story_and_same_steps_write_nothing():
+    """Same story and same steps write nothing."""
     story = cr.phase_story([{"step": 1, "action": "soc-isolate-endpoint", "target": "ws-01",
                              "status": "shadow", "shadow": True, "why": "w"}])
     steps = [("soc-isolate-endpoint", "ws-01", "ran", "12")]
@@ -398,6 +436,7 @@ def _normalized_paths():
 
 @pytest.mark.parametrize("entity_type", sorted(cr.AIM_FIELDS))
 def test_every_aim_field_is_a_path_the_normalize_map_writes(entity_type):
+    """Every aim field is a path the normalize map writes."""
     written = _normalized_paths()
     for field in cr.AIM_FIELDS[entity_type]:
         assert field in written, \
@@ -405,6 +444,7 @@ def test_every_aim_field_is_a_path_the_normalize_map_writes(entity_type):
 
 
 def _artifacts(**paths):
+    """Artifacts."""
     root = {}
     for path, value in paths.items():
         node = root
@@ -425,10 +465,12 @@ def _artifacts(**paths):
     ({"type": "file", "name": "0ea7e9ce5fcca464"}, _artifacts(Process__SHA256="0ea7e9ce5fcca464")),
 ])
 def test_a_target_is_found_where_the_normalize_map_puts_it(entity, ctx):
+    """A target is found where the normalize map puts it."""
     assert cr.aims_at(entity, ctx)
 
 
 def test_an_issue_about_someone_else_still_does_not_match():
+    """An issue about someone else still does not match."""
     assert not cr.aims_at({"type": "identity", "name": "adalwolfa"},
                           _artifacts(Identity__User__SAM="SKT\\greta"))
 
@@ -439,6 +481,7 @@ GAP_REASON = "no issue in the case carries identity frieda@skt.local"
 
 
 def _gap_run(last):
+    """Gap run."""
     scope = list(SCOPE)
     SCOPE.append({"id": "u2", "type": "identity", "name": "frieda@skt.local", "evidence_refs": ["13"]})
     try:
@@ -449,23 +492,27 @@ def _gap_run(last):
 
 
 def test_a_new_gap_is_posted_once():
+    """A new gap is posted once."""
     rows, _, _ = _gap_run(last=None)
     assert rows[0]["status"] == "contract_gap"
     assert [p["action_status"] for p in posted] == ["contract_gap"]
 
 
 def test_the_same_gap_on_the_next_pass_is_reported_but_not_posted_again():
+    """The same gap on the next pass is reported but not posted again."""
     rows, _, _ = _gap_run(last={("soc-disable-user", "frieda@skt.local"): ("contract_gap", GAP_REASON)})
     assert rows[0]["status"] == "contract_gap" and rows[0]["reason"] == GAP_REASON
     assert posted == []
 
 
 def test_a_gap_whose_reason_changed_is_posted():
+    """A gap whose reason changed is posted."""
     _gap_run(last={("soc-disable-user", "frieda@skt.local"): ("contract_gap", "an older reason")})
     assert len(posted) == 1
 
 
 def test_a_step_that_moved_from_a_gap_to_a_run_is_not_quieted():
+    """A step that moved from a gap to a run is not quieted."""
     rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1")],
                         {"soc-isolate-endpoint": {"status": "failed", "reason": "401"}},
                         last={("soc-isolate-endpoint", "ws-01"): ("contract_gap", "x")})
@@ -473,6 +520,7 @@ def test_a_step_that_moved_from_a_gap_to_a_run_is_not_quieted():
 
 
 def test_last_reported_reads_every_step_of_the_record():
+    """Last reported reads every step of the record."""
     got = cr.last_reported([
         {"action": "soc-disable-user", "target": "frieda", "status": "contract_gap", "reason": "r"},
         {"action": "soc-isolate-endpoint", "target": "ws-01", "status": "shadow", "issue": "12"},
@@ -482,10 +530,12 @@ def test_last_reported_reads_every_step_of_the_record():
 
 
 def _result_set(name, rows):
+    """Result set."""
     return {"execution_id": name, "query_name": name, "status": "SUCCESS", "results": rows}
 
 
 def _ledger_rows(n):
+    """Ledger rows."""
     return [{"_id": str(i), "_raw_log": "{}", "_time": i, "_vendor": "v", "_product": "p", "_tag": [],
              "_insert_time": i, "incident_id": str(i), "case_id": "9", "phase": "containment",
              "universal_command": "soc-isolate-endpoint", "action_status": "shadow",
@@ -505,6 +555,7 @@ def test_candidates_are_found_behind_a_large_ledger() -> None:
 
 
 def _main(monkeypatch, candidates, still_open, ledger=(), investigation="1518580"):
+    """Main."""
     ctx = {"PaloAltoNetworksXQL": {"GenericQuery": [
         _result_set("socfw_response_candidates", [{"case_id": c} for c in candidates]),
         _result_set("socfw_response_ledger", list(ledger))]}}
@@ -722,7 +773,7 @@ def test_the_time_budget_starts_when_the_run_starts(monkeypatch: pytest.MonkeyPa
     assert cr.out_of_time()
 
 
-APPENDED = json.load(open(os.path.join(HERE, "..", "SOCFWDisplayCaseResponse", "test_data_case_context_appended.json")))
+APPENDED = load_json(os.path.join(HERE, "..", "SOCFWDisplayCaseResponse", "test_data_case_context_appended.json"))
 
 
 def test_run_in_the_case_reads_its_own_context(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -737,6 +788,7 @@ def test_run_in_the_case_reads_its_own_context(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_an_appended_tree_reads_the_newest_phase_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An appended tree reads the newest phase record."""
     monkeypatch.setattr(cr.demisto, "investigation", lambda: {"id": "1"}, raising=False)
     monkeypatch.setattr(cr, "get_context", lambda inv: APPENDED)
     contract, err = REAL_READ_CONTRACT("52870")
@@ -756,6 +808,7 @@ def test_a_phase_clear_inside_the_case_leaves_no_war_room_entry(monkeypatch: pyt
 
 
 def test_a_phase_clear_from_the_job_still_runs_in_the_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A phase clear from the job still runs in the case."""
     posted = []
     monkeypatch.setattr(cr.demisto, "investigation", lambda: {"id": "1518580"}, raising=False)
     monkeypatch.setattr(cr, "api", lambda uri, body: posted.append(body))

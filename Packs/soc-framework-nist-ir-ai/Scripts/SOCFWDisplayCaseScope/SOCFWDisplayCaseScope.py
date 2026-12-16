@@ -5,6 +5,7 @@ Reads the scope list in SOCFramework.Analysis.AI, the same list the response
 plan names its targets from.
 """
 import json
+from collections.abc import Callable
 
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401,F403
@@ -18,13 +19,13 @@ ROLE_ORDER = {"origin": 0, "victim": 1, "lateral": 2, "artifact": 3}
 ROLE_COLOUR = {"origin": "#c62828", "victim": "#e65100", "lateral": "#6a1b9a", "artifact": "#455a64"}
 
 
-def esc(value):
+def esc(value: object) -> str:
     """Entity names are attacker-controlled; none may reach the layout as markup."""
     return (str(value)
             .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
 
 
-def parse(value, default):
+def parse(value: object, default: object) -> object:
     """Case context holds objects and lists as JSON strings, and repeat writes append."""
     if isinstance(value, list) and value and isinstance(value[-1], str) and isinstance(default, dict):
         value = value[-1]
@@ -38,7 +39,7 @@ def parse(value, default):
     return value if isinstance(value, type(default)) else default
 
 
-def values_at(node, path):
+def values_at(node: object, path: list) -> list:
     """Every value at a dotted path. A key written more than once comes back as a list, at any level."""
     if isinstance(node, list):
         return [v for item in node for v in values_at(item, path)]
@@ -49,7 +50,7 @@ def values_at(node, path):
     return []
 
 
-def newest(values, stamp):
+def newest(values: list, stamp: Callable) -> object:
     """The value with the latest stamp. Appended entries are not kept in time order; on a tie the later wins."""
     best, best_at = None, None
     for v in values:
@@ -59,7 +60,8 @@ def newest(values, stamp):
     return best
 
 
-def render(ctx):
+def render(ctx: dict) -> str:
+    """The section's HTML for this case context."""
     ai = newest([parse(v, {}) for v in values_at(ctx, ["SOCFramework", "Analysis", "AI"])],
                 lambda a: a.get("analysed_at")) or {}
     if not ai:
@@ -87,7 +89,8 @@ def render(ctx):
                 header, "".join(rows)))
 
 
-def main():
+def main() -> None:
+    """Render the section for the case this layout is showing."""
     return_results({"ContentsFormat": formats["html"], "Type": entryTypes["note"],
                     "Contents": render(demisto.context() or {})})
 
