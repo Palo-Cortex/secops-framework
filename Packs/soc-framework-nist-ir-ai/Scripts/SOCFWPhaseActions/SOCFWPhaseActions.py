@@ -10,12 +10,13 @@ each action as a clickable War Room link.
 
 For each action in the phase, whatever the issue's category:
   link      - the product SOCCommandWrapper would route to for this issue's data
-              source (its response integration in SOCProductCategoryMap_V3) is
-              not known to be down and the issue carries its artifacts.
+              source (its response integration in SOCProductCategoryMap_V3) has
+              an active instance on the tenant and the issue carries its artifacts.
   no link   - the product is routed but an artifact is missing (the line names
-              the empty context key), or every instance of it is disabled.
-  nothing   - no product on this source answers the action. The analyst is never
-              offered a product that does not own the alert.
+              the empty context key), or every instance of it is switched off.
+  nothing   - no product on this source answers the action, or the tenant has no
+              instance of the one that does. The analyst is never offered a
+              product that does not own the alert.
 """
 import json
 import re
@@ -52,30 +53,44 @@ def resolve(root, path):
     return node
 
 
-def module_states():
-    """brand -> the states of its instances, or None when the registry cannot be read."""
+def tenant_commands() -> tuple | None:
+    """(commands an active instance serves, commands only switched-off instances serve).
+
+    None when the tenant's instances cannot be read. Asked by command name, not
+    brand: registry labels do not always equal the installed brand ('CrowdStrike
+    Falcon' vs 'CrowdstrikeFalcon'), and the platform runs commands by name.
+    """
     try:
+        supported = demisto.getAllSupportedCommands() or {}
         modules = demisto.getModules() or {}
     except Exception:
         return None
-    if not modules:
+    if not isinstance(supported, dict) or not supported:
         return None
-    states = {}
-    for m in modules.values():
-        if isinstance(m, dict) and m.get("brand"):
-            states.setdefault(m["brand"], []).append(m.get("state"))
-    return states
+    active, switched_off = set(), set()
+    for instance, commands in supported.items():
+        module = modules.get(instance) if isinstance(modules, dict) else None
+        off = isinstance(module, dict) and module.get("state") != "active"
+        for command in commands or []:
+            (switched_off if off else active).add(command.get("name") if isinstance(command, dict) else command)
+    return active, switched_off - active
 
 
-def reachable(vendor, states):
-    """SOCCommandWrapper.brand_available: a vendor is out only when a module
-    carries that brand and none of its instances is active. A label no module
-    claims is dispatched anyway - registry labels do not always equal the
-    installed brand ('CrowdStrike Falcon' vs 'CrowdstrikeFalcon'), and the
-    platform runs commands by name."""
-    if states is None or vendor == "Builtin" or vendor not in states:
-        return True
-    return "active" in states[vendor]
+def on_tenant(vendor: str, binding: dict, served: tuple | None) -> str:
+    """Whether the tenant can run this response: "yes", "off" or "absent".
+
+    "off" is a product whose every instance is switched off; "absent" is a
+    product with no instance at all. When the tenant cannot be read, or the
+    response names no command to look up, the answer is "yes": a check that
+    cannot be made must not be the reason a working action disappears.
+    """
+    command = (binding or {}).get("command")
+    if served is None or vendor == "Builtin" or not command:
+        return "yes"
+    active, switched_off = served
+    if command in active:
+        return "yes"
+    return "off" if command in switched_off else "absent"
 
 
 def routed_vendors(entry, action_class, ctx):
@@ -108,19 +123,23 @@ def routed_vendors(entry, action_class, ctx):
     return []
 
 
-def availability(entry: dict, action_class: str | None, ctx: dict, states: dict | None) -> tuple:
+def availability(entry: dict, action_class: str | None, ctx: dict, served: tuple | None) -> tuple:
     """(product, why not) for the action on this issue.
 
-    (product, "")      a reachable product has every artifact: a link.
+    (product, "")      a product on the tenant has every artifact: a link.
     (product, reason)  a product is routed but cannot run it now: listed without a link.
-    (None, "")         no product on this source answers the action: not listed.
+    (None, "")         no product on this source answers the action, or the tenant
+                       has no instance of the one that does: not listed.
     """
     held_back = None
     for vendor in routed_vendors(entry, action_class, ctx):
-        if not reachable(vendor, states):
+        binding = entry["responses"][vendor] or {}
+        presence = on_tenant(vendor, binding, served)
+        if presence == "absent":
+            continue
+        if presence == "off":
             held_back = held_back or (vendor, "{} has no active instance".format(vendor))
             continue
-        binding = entry["responses"][vendor] or {}
         paths = dict.fromkeys(TEMPLATE.findall(json.dumps(binding.get("inline_args") or {})))
         missing = [path for path in paths if resolve(ctx, path) in (None, "", [], {})]
         if not missing:
@@ -196,13 +215,13 @@ def main() -> None:
 
     actions = get_list(ACTIONS_LIST) or {}
     classes = get_list(CLASS_LIST) or {}
-    states = module_states()
+    served = tenant_commands()
 
     offered, unlinked = [], []
     for name, entry in actions.items():
         if not isinstance(entry, dict) or entry.get("phase") != phase:
             continue
-        vendor, why_not = availability(entry, classes.get(name), ctx, states)
+        vendor, why_not = availability(entry, classes.get(name), ctx, served)
         if not vendor:
             continue
         label = entry.get("capability") or name
