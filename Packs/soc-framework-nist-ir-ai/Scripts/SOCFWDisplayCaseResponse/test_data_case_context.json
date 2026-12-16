@@ -1,0 +1,27 @@
+{
+  "SOCFramework": {
+    "Analysis": {
+      "AI": {
+        "scope": "[{\"id\":\"u1\",\"type\":\"identity\",\"name\":\"dana.lee@example.com\",\"role\":\"victim\",\"evidence_refs\":[\"1518575\",\"1518576\"]},{\"id\":\"ip1\",\"type\":\"ip\",\"name\":\"203.0.113.45\",\"role\":\"artifact\",\"evidence_refs\":[\"1518575\",\"1518576\"]},{\"id\":\"f1\",\"type\":\"file\",\"name\":\"e06b2456cbb030614a74093c3449139c0560fa9e\",\"role\":\"artifact\",\"evidence_refs\":[\"1518575\"]}]",
+        "containment_plan": "[{\"step\":1,\"action\":\"soc-block-network-indicator\",\"target\":\"ip1\",\"why\":\"Block the external destination IP used as the target for the interactive reverse shell connection.\",\"evidence_refs\":[\"1518576\"],\"requires_human\":false},{\"step\":2,\"action\":\"soc-clear-sessions\",\"target\":\"u1\",\"why\":\"Terminate all active sessions for the compromised user identity to disrupt ongoing attacker operations.\",\"evidence_refs\":[\"1518575\",\"1518576\"],\"requires_human\":false},{\"step\":3,\"action\":\"soc-revoke-tokens\",\"target\":\"u1\",\"why\":\"Revoke active authentication tokens for the compromised identity to prevent session hijacking.\",\"evidence_refs\":[\"1518575\",\"1518576\"],\"requires_human\":false},{\"step\":4,\"action\":\"soc-disable-user\",\"target\":\"u1\",\"why\":\"Temporarily disable the compromised user account to prevent further unauthorized container or cloud API access.\",\"evidence_refs\":[\"1518575\",\"1518576\"],\"requires_human\":false},{\"step\":5,\"action\":\"soc-quarantine-files\",\"target\":\"f1\",\"why\":\"Quarantine the unexpected binary file located in the temporary container path.\",\"evidence_refs\":[\"1518575\"],\"requires_human\":false}]",
+        "eradication_plan": "[{\"step\":1,\"action\":\"soc-reset-password\",\"target\":\"u1\",\"why\":\"Force a password reset on the compromised identity to ensure credential rotation.\",\"evidence_refs\":[\"1518575\",\"1518576\"],\"requires_human\":false}]",
+        "recovery_plan": "[{\"step\":1,\"action\":\"soc-enable-user\",\"target\":\"u1\",\"why\":\"Re-enable the user identity once container integrity is restored and credentials have been securely updated.\",\"evidence_refs\":[\"1518575\",\"1518576\"],\"requires_human\":true}]",
+        "verify_by_human": "[\"Confirm whether any internal databases or payment systems accessible by the payments-api container were compromised.\",\"Inspect container runtime logs to verify if the reverse shell connection succeeded and if lateral commands were executed.\"]",
+        "closure_blockers": "[\"Verify the integrity of the payments-api-7d9f8c6b5-x2k4q container image and deployment parameters\",\"Identify the entry vector that allowed the command execution within the container namespace\"]",
+        "verdict": "malicious"
+      }
+    },
+    "Containment": {
+      "Execution": "{\"steps\":4,\"ran\":0,\"outstanding\":0,\"gaps\":4,\"by_step\":[{\"step\":1,\"action\":\"soc-block-network-indicator\",\"target\":\"203.0.113.45\",\"status\":\"contract_gap\",\"issue\":null,\"vendor\":null,\"shadow\":null,\"reason\":\"no issue in the case carries ip 203.0.113.45\"},{\"step\":2,\"action\":\"soc-disable-user\",\"target\":\"dana.lee@example.com\",\"status\":\"skipped\",\"issue\":\"1518576\",\"vendor\":\"Okta v2\",\"shadow\":false,\"reason\":\"no implementation for source vendor\"},{\"step\":3,\"action\":\"soc-clear-sessions\",\"target\":\"dana.lee@example.com\",\"status\":\"skipped\",\"issue\":\"1518576\",\"vendor\":\"Okta v2\",\"shadow\":false,\"reason\":\"no implementation for source vendor\"},{\"step\":4,\"action\":\"soc-revoke-tokens\",\"target\":\"dana.lee@example.com\",\"status\":\"skipped\",\"issue\":\"1518576\",\"vendor\":\"Okta v2\",\"shadow\":false,\"reason\":\"no implementation for source vendor\"}],\"updated_at\":\"2026-12-16T19:37:22Z\"}"
+    },
+    "Eradication": {
+      "Execution": "{\"steps\":1,\"ran\":0,\"outstanding\":0,\"gaps\":1,\"by_step\":[{\"step\":1,\"action\":\"soc-reset-password\",\"target\":\"dana.lee@example.com\",\"status\":\"skipped\",\"issue\":\"1518576\",\"vendor\":\"Active Directory Query v2\",\"shadow\":false,\"reason\":\"no implementation for source vendor\"}],\"updated_at\":\"2026-12-16T19:37:30Z\"}"
+    },
+    "Recovery": {
+      "Execution": "{\"steps\":1,\"ran\":0,\"outstanding\":0,\"gaps\":0,\"by_step\":[{\"step\":1,\"action\":\"soc-enable-user\",\"target\":\"dana.lee@example.com\",\"status\":\"not_needed\",\"issue\":null,\"vendor\":null,\"shadow\":null,\"reason\":\"nothing was contained on dana.lee@example.com, so there is nothing to undo\"}],\"updated_at\":\"2026-12-16T19:37:35Z\"}"
+    }
+  },
+  "id": "SOCFWDisplayCaseResponse",
+  "name": "SOCFWDisplayCaseResponse",
+  "fromVersion": "6.10.0"
+}

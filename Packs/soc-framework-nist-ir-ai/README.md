@@ -24,7 +24,7 @@ Requires `soc-optimization-unified`, which carries the universal command and the
 | Look at the whole incident, not one alert at a time. | Case analysis job | Selects settled cases, collapses each to distinct alert shapes and entities, runs the case-analysis prompt and reports one verdict per case. | page pending |
 | One current verdict per case, not a pile of old ones. | Case verdict report | One War Room entry per case tagged socfw-case-verdict; earlier ones marked superseded. | page pending |
 | Contain, clean up and recover in the right order across a whole case. | Case response job | `SOC Case Response` (ships off) runs each case's containment, eradication and recovery plans from the Analysis contract, in that order, through the phase executor inside the issue that evidences each step; steps that need a person are recorded as awaiting and never dispatched. Containment is held (`policy_blocked`) when the analysis is below the phase policy's `min_verdict` or `min_confidence`, and past `max_actions_per_case`. Recovery undoes only what was contained, in the mode it ran in (shadow undoes shadow), and waits until the same target's eradication has finished. A run stops taking new work before the script timeout and continues on the next pass; its War Room entry says what it read, what it worked and what is left. | page pending |
-| Verdict, evidence and next actions on one screen. | Issue and case layouts | Issue layout with Assessment and Context tabs (assessment, buttons, feedback, work plan, notes, export) and a Case Analysis tab on the case. | page pending |
+| Verdict, evidence and next actions on one screen. | Issue and case layouts | Issue layout with Assessment and Context tabs (assessment, buttons, feedback, work plan, notes, export) and a Case Analysis tab on the case: verdict, what needs a person, each planned response step with what happened to it, the scope, and a Run Response Plan button that runs the case response driver on that case under the same shadow and phase policy. | page pending |
 | Let analysts tell us when the AI got it wrong. | Analyst feedback | Correct, wrong or missing-context against the verdict as it stood, with an optional note. | page pending |
 | Give analysts a contain button that only offers what works on this tenant. | Containment options from the layout | Computes at click time which actions the tenant can run for this issue and offers them as buttons. | page pending |
 | A printable record of the incident for the report. | War Room export | Exports the issue War Room verbatim to a printable HTML file attached to the issue. | page pending |
@@ -48,10 +48,14 @@ Requires `soc-optimization-unified`, which carries the universal command and the
 | `SOCFramework NIST IR AI Layout` | Two-tab issue layout (Assessment, Context). Shipped, but no layout rule serves it |
 | `NIST IR Default Issue Layout` | Issue layout for every Security issue: the issue fields an XDR alert shows plus the Assessment and Context tabs, with Run lifecycle, Contain and Undo Containment |
 | `SOCFWDisplayAssessment` | Renders the assessment in the layout's Assessment section |
+| `SOCFramework NIST IR AI Case Layout` | Case layout: a Case Analysis tab (verdict, response plan, scope, Run Response Plan button) ahead of the standard case tabs |
+| `SOCFWDisplayCaseResponse` | Renders the case response plan: what needs a person, then each planned step with what happened to it |
+| `SOCFWDisplayCaseScope` | Renders the case scope: each entity, its role, and the issues that show it |
 | `SOCFWDisplayAlertDetail` | Renders what fired — detection, MITRE, process, target, network, email |
 | `SOCFWDisplayIdentityDevice` | Renders who and where — primary entity, user, sign-in source, endpoint, scope |
 | `SOCFWAssessmentFeedback` | Records an analyst's judgement of the assessment to the dataset |
 | `SOCFWFeedbackWrong`, `SOCFWFeedbackMissingContext` | Layout button handlers |
+| `NIST IR AI Case` case layout rule | Serves `SOCFramework NIST IR AI Case Layout` to every Security case (`INCIDENT_DOMAIN` = `DOMAIN_SECURITY`) |
 | `NIST IR AI` layout rule | Serves `NIST IR Default Issue Layout` to Security issues that ran `EP_IR_NIST - AI` |
 | `NIST IR Default` layout rule | Serves the default issue layout to every other Security issue |
 | AI Prompt `SOCFWIssueAssessment` | Issue-scope prompt; created on the tenant from the prompt master. Not installed by the pack |
@@ -68,6 +72,7 @@ The supporting scripts ship in this pack: `SOCFWCaseSelect`, `SOCFWBuildCasePayl
 ## Install
 
 **1. Install this pack.** The automations, layout and JOB playbook arrive. The two `aiTask` playbooks do not: install them with povkit. [Install NIST IR AI](https://palo-cortex.github.io/secops-framework/evaluate/install-nist-ir-ai/) covers the prompts, the binding and the automation rule. Neither AI step produces a verdict until its prompt exists and is bound.
+
 
 **2. Create the issue assessment prompt.** Name it `SOCFWIssueAssessment`. Paste the body and bind the inputs from the prompt master distributed with the lifecycle (Palo Alto Networks internal; not published in this repository). Settings:
 
