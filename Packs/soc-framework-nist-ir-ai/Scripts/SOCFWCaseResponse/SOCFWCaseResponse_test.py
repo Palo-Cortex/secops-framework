@@ -31,6 +31,7 @@ sys.path.insert(0, HERE)
 import SOCFWCaseResponse as cr  # noqa: E402
 
 REAL_RUN_STEP = cr.run_step
+REAL_READ_CONTRACT = cr.read_contract
 
 POLICY = {"phases": {"containment": {"enabled": True, "mode": "execute"},
                      "eradication": {"enabled": True, "mode": "directions_only"},
@@ -503,12 +504,13 @@ def test_candidates_are_found_behind_a_large_ledger() -> None:
     assert len(cr.query_results(ctx, "socfw_response_ledger")) == LARGE_LEDGER
 
 
-def _main(monkeypatch, candidates, still_open, ledger=()):
+def _main(monkeypatch, candidates, still_open, ledger=(), investigation="1518580"):
     ctx = {"PaloAltoNetworksXQL": {"GenericQuery": [
         _result_set("socfw_response_candidates", [{"case_id": c} for c in candidates]),
         _result_set("socfw_response_ledger", list(ledger))]}}
     returned = []
     monkeypatch.setattr(cr.demisto, "args", lambda: {}, raising=False)
+    monkeypatch.setattr(cr.demisto, "investigation", lambda: {"id": investigation}, raising=False)
     monkeypatch.setattr(cr.demisto, "context", lambda: ctx, raising=False)
     monkeypatch.setattr(cr, "get_list", lambda name: {})
     monkeypatch.setattr(cr, "active_brands", lambda: None)
@@ -531,6 +533,19 @@ def test_a_run_with_no_candidates_says_so(monkeypatch: pytest.MonkeyPatch) -> No
     """A run that read nothing says so instead of an empty list."""
     text = _main(monkeypatch, [], set())["readable_output"]
     assert "no candidate cases" in text.lower()
+
+
+def test_run_from_a_case_works_that_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The case layout button runs the driver in the case itself, with no candidate query behind it."""
+    out = _main(monkeypatch, [], {"52945"}, investigation="INCIDENT-52945")
+    assert [r["case_id"] for r in out["outputs"]] == ["52945"]
+    assert "1 candidate case(s)" in out["readable_output"]
+
+
+def test_a_case_run_with_candidates_given_works_those(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Candidates read from context still win, so the JOB is unchanged wherever it runs."""
+    out = _main(monkeypatch, ["7"], {"7", "52945"}, investigation="INCIDENT-52945")
+    assert [r["case_id"] for r in out["outputs"]] == ["7"]
 
 RECOVERY = {"phases": {**POLICY["phases"],
                        "recovery": {"enabled": True, "mode": "directions_only",
@@ -705,3 +720,44 @@ def test_the_time_budget_starts_when_the_run_starts(monkeypatch: pytest.MonkeyPa
     assert not cr.out_of_time()
     cr.start_clock(0)
     assert cr.out_of_time()
+
+
+APPENDED = json.load(open(os.path.join(HERE, "..", "SOCFWDisplayCaseResponse", "test_data_case_context_appended.json")))
+
+
+def test_run_in_the_case_reads_its_own_context(monkeypatch: pytest.MonkeyPatch) -> None:
+    """getContext called from inside the case returns nothing parseable; the case's own context is right there."""
+    monkeypatch.setattr(cr.demisto, "investigation", lambda: {"id": "INCIDENT-52870"}, raising=False)
+    monkeypatch.setattr(cr.demisto, "context", lambda: APPENDED, raising=False)
+    monkeypatch.setattr(cr, "get_context", lambda inv: (_ for _ in ()).throw(ValueError("Expecting value")))
+    contract, err = REAL_READ_CONTRACT("52870")
+    assert err is None
+    assert [s["why"] for s in contract["containment"]] == ["newest plan"]
+    assert contract["verify_by_human"] == ["newest check"]
+
+
+def test_an_appended_tree_reads_the_newest_phase_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cr.demisto, "investigation", lambda: {"id": "1"}, raising=False)
+    monkeypatch.setattr(cr, "get_context", lambda inv: APPENDED)
+    contract, err = REAL_READ_CONTRACT("52870")
+    assert contract["recorded"]["containment"] == ["middle story"]
+    assert contract["last"]["containment"][("soc-disable-user", "sam.rivers@example.com")][0] == "policy_blocked"
+
+
+def test_a_phase_clear_inside_the_case_leaves_no_war_room_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """From the case button the driver is already in the case; a posted !DeleteContext shows in its War Room."""
+    posted, called = [], []
+    monkeypatch.setattr(cr.demisto, "investigation", lambda: {"id": "INCIDENT-52949"}, raising=False)
+    monkeypatch.setattr(cr.demisto, "executeCommand", lambda name, args: called.append((name, args)) or [{}],
+                        raising=False)
+    monkeypatch.setattr(cr, "api", lambda uri, body: posted.append(body))
+    cr.clear_phase("52949", "containment")
+    assert posted == [] and called == [("DeleteContext", {"key": "SOCFramework.Containment"})]
+
+
+def test_a_phase_clear_from_the_job_still_runs_in_the_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    posted = []
+    monkeypatch.setattr(cr.demisto, "investigation", lambda: {"id": "1518580"}, raising=False)
+    monkeypatch.setattr(cr, "api", lambda uri, body: posted.append(body))
+    cr.clear_phase("52949", "containment")
+    assert posted == [{"investigationId": "INCIDENT-52949", "data": "!DeleteContext key=SOCFramework.Containment"}]

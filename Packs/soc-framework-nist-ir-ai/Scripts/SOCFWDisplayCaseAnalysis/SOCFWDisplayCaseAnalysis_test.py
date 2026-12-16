@@ -91,3 +91,54 @@ def test_attacker_text_in_the_contract_is_escaped(monkeypatch):
                                     primary_entity_name="<b>host</b>"))
     assert "ran &lt;script&gt;x&lt;/script&gt; &amp; left" in html
     assert "&lt;b&gt;host&lt;/b&gt;" in html and "<script>" not in html
+
+
+def test_a_context_node_written_more_than_once_reads_the_newest(monkeypatch):
+    """The platform turns a key written twice into a list, at any level of the tree."""
+    for ctx in ({"SOCFramework": [{"Other": {}}, {"Analysis": {"AI": AI}}]},
+                {"SOCFramework": {"Analysis": [{"stale": True}, {"AI": AI}]}}):
+        out = []
+        monkeypatch.setattr(demisto, "context", lambda c=ctx: c, raising=False)
+        monkeypatch.setattr(dca, "return_results", out.append, raising=False)
+        dca.main()
+        assert "host-1" in out[-1]["Contents"]
+
+
+def test_an_appended_tree_shows_the_newest_verdict(monkeypatch):
+    appended = json.load(open(os.path.join(HERE, "..", "SOCFWDisplayCaseResponse",
+                                           "test_data_case_context_appended.json")))
+    out = []
+    monkeypatch.setattr(demisto, "context", lambda: appended, raising=False)
+    monkeypatch.setattr(dca, "return_results", out.append, raising=False)
+    dca.main()
+    assert ">suspicious</span>" in out[-1]["Contents"]
+
+
+def _case_entries(monkeypatch, entries, investigation="INCIDENT-52900"):
+    reply = {"response": {"entries": entries}}
+    monkeypatch.setattr(demisto, "investigation", lambda: {"id": investigation}, raising=False)
+    monkeypatch.setattr(demisto, "executeCommand",
+                        lambda name, args: [{"Type": 1, "Contents": json.dumps(reply)}], raising=False)
+    csp.formats["markdown"] = "markdown"
+    out = []
+    monkeypatch.setattr(demisto, "context", lambda: {}, raising=False)
+    monkeypatch.setattr(dca, "return_results", out.append, raising=False)
+    dca.main()
+    return out[-1]
+
+
+def test_a_single_issue_case_shows_that_issue_assessment(monkeypatch):
+    """Case analysis does not run on one issue; the issue's assessment note stands for the case."""
+    out = _case_entries(monkeypatch, [
+        {"tags": ["socfw-case-issue-assessment", "socfw-superseded"], "contents": "old note"},
+        {"tags": ["socfw-case-issue-assessment"], "contents": "**Assessment** of issue 11"},
+        {"tags": [], "contents": "chat"}])
+    assert out["ContentsFormat"] == "markdown" and out["Contents"] == "**Assessment** of issue 11"
+
+
+def test_no_analysis_and_no_issue_note_still_says_not_run(monkeypatch):
+    assert _case_entries(monkeypatch, [{"tags": [], "contents": "chat"}])["Contents"] == dca.NOT_RUN
+
+
+def test_outside_a_case_no_war_room_is_read(monkeypatch):
+    assert _case_entries(monkeypatch, [], investigation="1518580")["Contents"] == dca.NOT_RUN

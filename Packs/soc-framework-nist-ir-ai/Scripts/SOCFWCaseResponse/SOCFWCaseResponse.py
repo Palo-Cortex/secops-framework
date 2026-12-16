@@ -128,6 +128,35 @@ def as_obj(value):
     return value
 
 
+def values_at(node, path):
+    """Every value at a dotted path. A key written more than once comes back as a list, at any level."""
+    if isinstance(node, list):
+        return [v for item in node for v in values_at(item, path)]
+    if not path:
+        return [node]
+    if isinstance(node, dict) and path[0] in node:
+        return values_at(node[path[0]], path[1:])
+    return []
+
+
+def newest(values, stamp):
+    """The value with the latest stamp. Appended entries are not kept in time order; on a tie the later wins."""
+    best, best_at = None, None
+    for v in values:
+        at = str(stamp(v) or "")
+        if best is None or at >= best_at:
+            best, best_at = v, at
+    return best
+
+
+def in_case(case_id):
+    """True when this run is inside the case itself, as from the case layout button."""
+    try:
+        return str((demisto.investigation() or {}).get("id") or "").upper() == "INCIDENT-{}".format(case_id)
+    except Exception:
+        return False
+
+
 def get_context(inv_id):
     """Another investigation's whole context, via the built-in getContext.
 
@@ -171,16 +200,24 @@ def post_row(payload):
 
 def read_contract(case_id: str) -> tuple:
     """The Analysis contract on the case: scope rows, the three plans and what to verify."""
+    def analysis(whole):
+        return newest([n for n in (as_obj(v) for v in values_at(whole, ANALYSIS_ROOT.split(".")))
+                       if isinstance(n, dict)], lambda a: a.get("analysed_at"))
+
     try:
-        whole = get_context("INCIDENT-{}".format(case_id))
-        node = demisto.get(whole, ANALYSIS_ROOT)
-        if node is None:
-            whole = get_context(str(case_id))
-            node = demisto.get(whole, ANALYSIS_ROOT)
+        # getContext called from inside the case does not return the case's
+        # context in a form that parses, and the case's own context is right here.
+        if in_case(case_id):
+            whole = demisto.context() or {}
+            node = analysis(whole)
+        else:
+            whole = get_context("INCIDENT-{}".format(case_id))
+            node = analysis(whole)
+            if node is None:
+                whole = get_context(str(case_id))
+                node = analysis(whole)
     except Exception as e:
         return None, "contract read failed: {}".format(str(e)[:80])
-    if isinstance(node, list):
-        node = node[-1] if node else None
     if not isinstance(node, dict):
         return None, "no Analysis contract on the case"
     out = {"verdict": node.get("verdict"), "confidence": node.get("confidence"),
@@ -190,9 +227,11 @@ def read_contract(case_id: str) -> tuple:
            "recorded": {}}
     for phase, leaf in PLAN_LEAF.items():
         out[phase] = [s for s in (as_obj(node.get(leaf)) or []) if isinstance(s, dict)]
-        prior = demisto.get(whole, "SOCFramework.{}.story".format(phase.title()))
+        record = newest([n for n in values_at(whole, ["SOCFramework", phase.title()]) if isinstance(n, dict)],
+                        lambda n: (as_obj(n.get("Execution")) or {}).get("updated_at")) or {}
+        prior = record.get("story")
         out["recorded"][phase] = as_obj(prior) if prior not in (None, "") else None
-        execution = as_obj(demisto.get(whole, "SOCFramework.{}.Execution".format(phase.title()))) or {}
+        execution = as_obj(record.get("Execution")) or {}
         out.setdefault("recorded_steps", {})[phase] = step_signature(execution.get("by_step") or [])
         # The last pass, keyed by step, target and the issue it ran in. A row
         # with no issue (written before the issue was recorded) matches nothing.
@@ -819,9 +858,13 @@ def clear_phase(case_id, phase):
     append=false, so without this the status reads as a list after the second
     pass. DeleteContext runs inside the case investigation, where !Set panics.
     """
+    key = "SOCFramework.{}".format(phase.title())
+    if in_case(case_id):
+        # Already in the case (the layout button): a script call leaves no War Room entry.
+        demisto.executeCommand("DeleteContext", {"key": key})
+        return
     api("/xsoar/public/v1/entry/execute/sync",
-        {"investigationId": "INCIDENT-{}".format(case_id),
-         "data": "!DeleteContext key=SOCFramework.{}".format(phase.title())})
+        {"investigationId": "INCIDENT-{}".format(case_id), "data": "!DeleteContext key={}".format(key)})
 
 
 def write_phase(case_id, issue, phase, values):
@@ -973,6 +1016,11 @@ def main() -> None:
     ctx = demisto.context() or {}
     cases = as_obj(args.get("cases")) or query_results(ctx, args.get("cases_query") or "socfw_response_candidates")
     ledger = as_obj(args.get("ledger")) or query_results(ctx, args.get("ledger_query") or "socfw_response_ledger")
+    if not cases:
+        # The case layout button runs here inside the case, with no candidate query behind it.
+        inv = str((demisto.investigation() or {}).get("id") or "")
+        if inv.upper().startswith("INCIDENT-"):
+            cases = [inv.split("-", 1)[1]]
     if isinstance(cases, dict):
         cases = [cases]
     case_ids = []
