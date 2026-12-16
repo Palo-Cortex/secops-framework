@@ -1,0 +1,279 @@
+rule_id: 0
+fromversion: 6.10.0
+tags:
+  - SOCFramework
+  - Passthrough
+  - Cloud
+  - WizDefend
+action: ALERTS
+alert_category: User Defined
+alert_description: $alert_description
+alert_domain: DOMAIN_SECURITY
+alert_fields:
+  vendor: vendor
+  product: product
+  originalalertid: originalalertid
+  originalalertname: originalalertname
+  originalalertsource: originalalertsource
+  externallink: externallink
+  alert_description: alert_description
+  severity: severity
+  agent_hostname: agent_hostname
+  actor_effective_username: actor_effective_username
+  actor_process_image_path: actor_process_image_path
+  actor_process_command_line: actor_process_command_line
+  action_remote_ip: action_remote_ip
+  causality_actor_causality_id: causality_synth
+  xdmsourceprocesscausalityid: causality_synth
+  user_principal: user_principal
+  userid: user_principal
+  username: actor_effective_username
+  hostname: agent_hostname
+  socfwidentityuserdisplayname: idr_display_name
+  alert_name: alert_name
+alert_name: $alert_name
+alert_type: null
+crontab: null
+dataset: alerts
+name: SOC Wiz Defend - Detection
+description: >-
+  Creates an XSIAM alert for each Wiz Defend detection, at the detection's own
+  severity, and groups the detections of one Wiz issue into one case, so the
+  case rises when Wiz adds a higher-severity detection. Repeats of the same Wiz
+  rule at the same severity in a Wiz issue are suppressed. Detections Wiz takes
+  from CrowdStrike are left to the CrowdStrike pack.
+drilldown_query_timeframe: ALERT
+execution_mode: REAL_TIME
+global_rule_id: SOC Wiz Defend - Detection
+investigation_query_link: |-
+  dataset = wizdefend_generic_alert_raw
+  | filter issue -> id = "$wiz_issue_id"
+  | fields _time, severity, ruleMatch, description, url
+is_enabled: true
+lookup_mapping: []
+mapping_strategy: CUSTOM
+mitre_defs: {}
+search_window: null
+severity: User Defined
+simple_schedule: null
+suppression_duration: 24 hours
+suppression_enabled: true
+suppression_fields:
+- issue
+- ruleMatch
+- severity
+timezone: null
+user_defined_category: detection_category
+user_defined_severity: severity
+xql_query: |
+  dataset = wizdefend_generic_alert_raw
+  | filter id != null
+
+  | filter ruleMatch -> rule.sourceType != "CROWD_STRIKE"
+
+  | alter vendor_name = "Wiz", product_name = "Wiz Defend"
+
+  | alter
+      wiz_issue_id        = issue -> id,
+      wiz_issue_url       = issue -> url,
+      wiz_rule_name       = ruleMatch -> rule.name,
+      wiz_rule_id         = ruleMatch -> rule.id,
+      wiz_source_type     = ruleMatch -> rule.sourceType,
+      primary_actor_id    = primaryActor -> id,
+      primary_resource_id = primaryResource -> id
+
+  | alter severity = if(
+          severity = "CRITICAL", "Critical",
+          severity = "HIGH",     "High",
+          severity = "MEDIUM",   "Medium",
+          severity = "LOW",      "Low",
+          "Medium"
+      )
+
+  | alter causality_synth = if(wiz_issue_id != null, concat("wiz-issue-", wiz_issue_id), null)
+
+  | alter actor_list = json_extract_array(to_json_string(actors), "$")
+  | alter actor_0 = arrayindex(actor_list, 0), actor_1 = arrayindex(actor_list, 1)
+  | alter primary_actor = if(json_extract_scalar(actor_1, "$.id") = primary_actor_id, actor_1, actor_0)
+  | alter
+      actor_external_id = json_extract_scalar(primary_actor, "$.externalId"),
+      actor_name        = json_extract_scalar(primary_actor, "$.name"),
+      actor_type        = json_extract_scalar(primary_actor, "$.type")
+
+  | alter actor_email = if(actor_external_id ~= "@", lowercase(actor_external_id), actor_name ~= "@", lowercase(actor_name), null)
+
+  | alter resource_list = json_extract_array(to_json_string(resources), "$")
+  | alter resource_0 = arrayindex(resource_list, 0), resource_1 = arrayindex(resource_list, 1)
+  | alter primary_resource = if(json_extract_scalar(resource_1, "$.id") = primary_resource_id, resource_1, resource_0)
+  | alter
+      resource_name        = json_extract_scalar(primary_resource, "$.name"),
+      resource_type        = json_extract_scalar(primary_resource, "$.type"),
+      resource_native_type = json_extract_scalar(primary_resource, "$.nativeType"),
+      resource_region      = json_extract_scalar(primary_resource, "$.region"),
+      resource_external_id = json_extract_scalar(primary_resource, "$.externalId"),
+      k8s_cluster          = json_extract_scalar(primary_resource, "$.kubernetesCluster.name"),
+      k8s_namespace        = json_extract_scalar(primary_resource, "$.kubernetesNamespace.name"),
+      resource_account     = json_extract_scalar(primary_resource, "$.cloudAccount.name"),
+      resource_account_id  = json_extract_scalar(primary_resource, "$.cloudAccount.externalId"),
+      resource_provider    = json_extract_scalar(primary_resource, "$.cloudAccount.cloudProvider")
+
+  | alter account_0 = arrayindex(json_extract_array(to_json_string(cloudAccounts), "$"), 0)
+  | alter
+      cloud_provider   = coalesce(json_extract_scalar(account_0, "$.cloudProvider"), resource_provider),
+      cloud_account    = coalesce(json_extract_scalar(account_0, "$.name"), resource_account),
+      cloud_account_id = coalesce(json_extract_scalar(account_0, "$.externalId"), resource_account_id)
+
+  | alter event_list = json_extract_array(to_json_string(triggeringEvents), "$.nodes")
+  | alter event_0 = arrayindex(event_list, 0)
+  | alter
+      actor_ip       = json_extract_scalar(event_0, "$.actorIP"),
+      event_category = json_extract_scalar(event_0, "$.category")
+  | alter process_0 = arrayindex(json_extract_array(event_0, "$.extraDetails.processTree"), 0)
+  | alter
+      process_command = json_extract_scalar(process_0, "$.command"),
+      process_path    = json_extract_scalar(process_0, "$.path"),
+      process_sha1    = json_extract_scalar(process_0, "$.hash"),
+      process_user    = json_extract_scalar(process_0, "$.userName")
+
+  | alter detection_category = coalesce(event_category, "Cloud Detection")
+
+  | alter agent_hostname = if(
+          lowercase(coalesce(resource_type, "")) ~= "virtual_?machine|instance|compute|ec2",
+          resource_name, null)
+
+  | alter user_principal           = actor_email,
+          user_name                = coalesce(actor_external_id, actor_name),
+          display_name             = actor_name,
+          actor_effective_username = actor_email
+
+  | alter alert_name = concat(
+          "[Cloud] ",
+          coalesce(resource_name, cloud_account, "Unknown Resource"),
+          " - ",
+          coalesce(wiz_rule_name, "Wiz Defend detection")
+      )
+
+  | alter alert_description = concat(
+          coalesce(description, wiz_rule_name, "Wiz Defend detection"),
+          " | Resource: ", coalesce(resource_name, "-"), " (", coalesce(resource_native_type, resource_type, "-"), ")",
+          " | Resource ID: ", coalesce(resource_external_id, "-"),
+          " | Account: ", coalesce(cloud_account, "-"), " ", coalesce(cloud_account_id, ""),
+          " | Provider: ", coalesce(cloud_provider, "-"),
+          " | Region: ", coalesce(resource_region, "-"),
+          " | Cluster: ", coalesce(k8s_cluster, "-"),
+          " | Namespace: ", coalesce(k8s_namespace, "-"),
+          " | Actor: ", coalesce(actor_name, actor_external_id, "-"), " (", coalesce(actor_type, "-"), ")",
+          " | Actor IP: ", coalesce(actor_ip, "-"),
+          " | Process: ", coalesce(process_command, process_path, "-"),
+          " | Process SHA1: ", coalesce(process_sha1, "-"),
+          " | Wiz rule source: ", coalesce(wiz_source_type, "-"),
+          " | Wiz issue: ", coalesce(wiz_issue_url, wiz_issue_id, "-"),
+          " | Severity: ", severity
+      )
+
+  | alter
+          vendor                               = vendor_name,
+          product                              = product_name,
+          originalalertid                      = id,
+          originalalertname                    = alert_name,
+          originalalertsource                  = "Wiz Defend",
+          externallink                         = url,
+          severity                             = severity,
+          mitretacticid                        = null,
+          mitretacticname                      = null,
+          mitretechniqueid                     = null,
+          mitretechniquename                   = null,
+          agent_id                             = null,
+          agent_device_domain                  = null,
+          actor_process_image_name             = null,
+          actor_process_image_path             = process_path,
+          actor_process_image_sha256           = null,
+          actor_process_command_line           = process_command,
+          actor_process_os_pid                 = null,
+          causality_actor_process_image_name   = null,
+          causality_actor_process_image_path   = null,
+          causality_actor_process_image_sha256 = null,
+          action_file_name                     = null,
+          action_file_path                     = null,
+          action_file_sha256                   = null,
+          action_local_ip                      = null,
+          action_remote_ip                     = actor_ip
+
+  | alter idr_sid = null,
+          idr_upn = user_principal,
+          idr_email = if(user_principal contains "@", lowercase(user_principal), if(user_name contains "@", lowercase(user_name), null)),
+          idr_netbios = null,
+          idr_display_name = null,
+          idr_domain_name = null,
+          idr_sam_account_name = null,
+          idr_on_prem_sid = null
+
+  // ============== CIE ENRICHMENT (optional, OFF by default) ==============
+  // Cloud Identity Engine enrichment is disabled. To enable it:
+  //   1. Set this rule to a schedule (it ships REAL_TIME):
+  //        execution mode = SCHEDULED
+  //        crontab        = */10 * * * *
+  //        search window  = 20 minutes
+  //        schedule label = 10 minutes
+  //   2. Delete the /* and */ lines that wrap the block below.
+  // The join coalesces socfw_identity_map values OVER the inline idr_* fields;
+  // the alert-field mappings do not change. Requires SOC IdentityResolve.
+  // ----------------------------------------------------------------------
+  /*
+  | filter timestamp_diff(time_frame_end(), _insert_time, "MINUTE") <= 15
+  | alter cie_join_key = lowercase(coalesce(if(user_principal contains "@", user_principal, null), if(user_name contains "@", user_name, null)))
+  | join type = left (
+      dataset = socfw_identity_map
+      | filter type = "user"
+      | alter cie_join_key = lowercase(coalesce(upn, email))
+      | dedup cie_join_key by asc netbios_and_sam_account_name
+      | fields cie_join_key,
+               sid                          as map_sid,
+               upn                          as map_upn,
+               email                        as map_email,
+               display_name                 as map_display,
+               domain_name                  as map_domain,
+               sam_account_name             as map_sam,
+               on_prem_sid                  as map_on_prem_sid,
+               netbios_and_sam_account_name as map_netbios,
+               title                        as map_title,
+               department                   as map_department,
+               manager_raw                  as map_manager,
+               country                      as map_country,
+               company_name                 as map_company,
+               location                     as map_location,
+               account_status               as map_account_status
+    ) as m cie_join_key = m.cie_join_key
+  | alter idr_sid              = coalesce(map_sid, idr_sid),
+          idr_upn              = coalesce(map_upn, idr_upn),
+          idr_email            = coalesce(map_email, idr_email),
+          idr_display_name     = coalesce(map_display, idr_display_name),
+          idr_domain_name      = coalesce(map_domain, idr_domain_name),
+          idr_sam_account_name = coalesce(map_sam, idr_sam_account_name),
+          idr_on_prem_sid      = coalesce(map_on_prem_sid, idr_on_prem_sid),
+          idr_netbios          = coalesce(map_netbios, idr_netbios),
+          idr_title            = map_title,
+          idr_department       = map_department,
+          idr_manager          = map_manager,
+          idr_country          = map_country,
+          idr_company          = map_company,
+          idr_location         = map_location,
+          idr_account_status   = map_account_status
+  | alter _time = _insert_time
+  */
+  // ===================== END CIE ENRICHMENT =============================
+  | alter original_display_name   = display_name,
+          original_user_principal = user_principal
+
+  | alter display_name   = coalesce(idr_display_name, idr_sam_account_name, display_name),
+          email          = idr_email,
+          user_principal = coalesce(idr_upn, user_principal)
+  | alter actor_effective_username = lowercase(coalesce(idr_email, idr_upn, idr_netbios, actor_effective_username))
+
+  | alter idr_email = coalesce(idr_email, idr_upn, if(user_principal contains "@", lowercase(user_principal), null), if(user_name contains "@", lowercase(user_name), null))
+  | alter email     = idr_email
+
+  | alter original_user_name = user_name
+  | alter user_name = if(user_name contains "$", user_name, coalesce(idr_email, idr_upn, user_name))
+  | fields
+      _time, id, url, vendor_name, product_name, description, severity, detection_category, wiz_issue_id, wiz_issue_url, wiz_rule_name, wiz_rule_id, wiz_source_type, causality_synth, actor_name, actor_external_id, actor_type, actor_email, actor_ip, resource_name, resource_type, resource_native_type, resource_region, resource_external_id, k8s_cluster, k8s_namespace, cloud_provider, cloud_account, cloud_account_id, process_command, process_path, process_sha1, process_user, user_principal, user_name, display_name, alert_name, alert_description, *

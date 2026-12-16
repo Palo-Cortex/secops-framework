@@ -1,0 +1,341 @@
+# ============================================================================
+# Wiz Defend — detections (wizdefend_generic_alert_raw)
+# Vendor pack mapping (one file per data source)
+# ============================================================================
+# Wiz Defend writes one row per detection. Each detection carries the Wiz issue
+# it belongs to in issue.id (the case id Wiz shows; the same id as a
+# THREAT_DETECTION row's id in wiz_generic_alert_raw). The rule raises one
+# issue per detection and groups a Wiz issue's detections into one case on that
+# id, so the case takes the highest severity Wiz has seen. The Wiz issues
+# dataset is a one-time snapshot per Wiz issue whose severity never updates.
+#
+# Grounded in a 30-day production profile: 2,337 rows, 2% with no fields at
+# all; severity CRITICAL, HIGH, MEDIUM, LOW (no INFORMATIONAL, no status);
+# rule sources WIZ, WIZ_SENSOR and CROWD_STRIKE; up to 412 detections in one
+# Wiz issue; no rawJSON, no MITRE fields. The process hash is SHA1.
+#
+# Category Cloud IR: handled by NIST IR.
+# ============================================================================
+vendor: wiz
+product: Wiz Defend
+data_source: wizdefend_generic_alert_raw
+category: Cloud
+pack: soc-wiz-defend
+
+raw_schema:
+  id:               {type: string, is_array: false}
+  severity:         {type: string, is_array: false}
+  description:      {type: string, is_array: false}
+  url:              {type: string, is_array: false}
+  createdAt:        {type: string, is_array: false}
+  issue:            {type: json,   is_array: false, json_subfields: [id, url, projects]}
+  ruleMatch:        {type: json,   is_array: false, json_subfields: [rule]}
+  primaryActor:     {type: json,   is_array: false, json_subfields: [id]}
+  primaryResource:  {type: json,   is_array: false, json_subfields: [id]}
+  actors:           {type: json,   is_array: true,
+                     json_subfields: [id, name, externalId, type]}
+  resources:        {type: json,   is_array: true,
+                     json_subfields: [id, name, type, nativeType, region, externalId,
+                                      cloudAccount, kubernetesCluster, kubernetesNamespace]}
+  cloudAccounts:    {type: json,   is_array: true,
+                     json_subfields: [cloudProvider, externalId, name]}
+  triggeringEvents: {type: json,   is_array: false, json_subfields: [nodes]}
+
+
+correlation_rules:
+  - subtype: passthrough
+    fromversion: "6.10.0"
+    global_rule_id: 'SOC Wiz Defend - Detection'
+    name: 'SOC Wiz Defend - Detection'
+    description: >-
+      Creates an XSIAM alert for each Wiz Defend detection, at the detection's
+      own severity, and groups the detections of one Wiz issue into one case,
+      so the case rises when Wiz adds a higher-severity detection. Repeats of
+      the same Wiz rule at the same severity in a Wiz issue are suppressed.
+      Detections Wiz takes from CrowdStrike are left to the CrowdStrike pack.
+    tags:
+      - SOCFramework
+      - Passthrough
+      - Cloud
+      - WizDefend
+
+    schema_constants:
+      rule_id: 0
+      alert_category: User Defined
+      alert_domain: DOMAIN_SECURITY
+      action: ALERTS
+      execution_mode: REAL_TIME
+      mapping_strategy: CUSTOM
+      user_defined_category: detection_category
+      user_defined_severity: severity
+      is_enabled: true
+      drilldown_query_timeframe: ALERT
+      severity: User Defined
+
+    # Ships REAL_TIME. The schedule used when CIE enrichment is switched on
+    # lives in cie_schedule below.
+    crontab: null
+    search_window: null
+    simple_schedule: null
+    alert_name: '$alert_name'
+    alert_description: '$alert_description'
+
+    suppression:
+      enabled: true
+      duration: 24 hours
+      fields: [issue, ruleMatch, severity]
+      notes: |
+        One issue per Wiz issue, Wiz rule and severity in the window. issue
+        holds the Wiz issue (id, url, projects) and ruleMatch holds only the
+        rule (id, name, sourceType), so the three columns are the Wiz issue,
+        the rule and the severity. Suppression reads dataset columns, not the
+        query's alters, so the columns are named rather than computed ids.
+        A higher severity or a different rule in the same Wiz issue still
+        raises an issue and lands in the same case. One Wiz issue produced 412
+        detections in 30 days.
+
+    identity: true
+    cie_join: upn_email
+    # The join cannot run REAL_TIME. These values fill the enable instructions
+    # in the emitted rule's commented-out CIE block.
+    cie_schedule:
+      crontab: '*/10 * * * *'
+      search_window: 20 minutes
+      simple_schedule: 10 minutes
+
+    pre_alter: |
+      // About 2% of rows arrive with no fields at all.
+      | filter id != null
+      // Wiz re-raises CrowdStrike detections; the CrowdStrike pack already raises those.
+      // Every detection carries a rule source type.
+      | filter ruleMatch -> rule.sourceType != "CROWD_STRIKE"
+
+      // Vendor / product (required for SOCProductCategoryMap routing)
+      | alter vendor_name = "Wiz", product_name = "Wiz Defend"
+
+      | alter
+          wiz_issue_id        = issue -> id,
+          wiz_issue_url       = issue -> url,
+          wiz_rule_name       = ruleMatch -> rule.name,
+          wiz_rule_id         = ruleMatch -> rule.id,
+          wiz_source_type     = ruleMatch -> rule.sourceType,
+          primary_actor_id    = primaryActor -> id,
+          primary_resource_id = primaryResource -> id
+
+      // Severity: one to one. Detections carry no Informational.
+      | alter severity = if(
+              severity = "CRITICAL", "Critical",
+              severity = "HIGH",     "High",
+              severity = "MEDIUM",   "Medium",
+              severity = "LOW",      "Low",
+              "Medium"
+          )
+
+      // Every detection of a Wiz issue carries the same causality id, so they group into one case.
+      | alter causality_synth = if(wiz_issue_id != null, concat("wiz-issue-", wiz_issue_id), null)
+
+      // ---- Primary actor. primaryActor carries only an id; the name is on the actors[]
+      //      element with that id. Detections carry one or two actors, so the second is
+      //      checked and the first is the fallback (no element test inside arrayfilter:
+      //      that form has stopped other real-time rules).
+      | alter actor_list = json_extract_array(to_json_string(actors), "$")
+      | alter actor_0 = arrayindex(actor_list, 0), actor_1 = arrayindex(actor_list, 1)
+      | alter primary_actor = if(json_extract_scalar(actor_1, "$.id") = primary_actor_id, actor_1, actor_0)
+      | alter
+          actor_external_id = json_extract_scalar(primary_actor, "$.externalId"),
+          actor_name        = json_extract_scalar(primary_actor, "$.name"),
+          actor_type        = json_extract_scalar(primary_actor, "$.type")
+      // Only an email-shaped principal is a user pivot; roles and service principals are not.
+      | alter actor_email = if(actor_external_id ~= "@", lowercase(actor_external_id), actor_name ~= "@", lowercase(actor_name), null)
+
+      // ---- Primary resource, picked the same way.
+      | alter resource_list = json_extract_array(to_json_string(resources), "$")
+      | alter resource_0 = arrayindex(resource_list, 0), resource_1 = arrayindex(resource_list, 1)
+      | alter primary_resource = if(json_extract_scalar(resource_1, "$.id") = primary_resource_id, resource_1, resource_0)
+      | alter
+          resource_name        = json_extract_scalar(primary_resource, "$.name"),
+          resource_type        = json_extract_scalar(primary_resource, "$.type"),
+          resource_native_type = json_extract_scalar(primary_resource, "$.nativeType"),
+          resource_region      = json_extract_scalar(primary_resource, "$.region"),
+          resource_external_id = json_extract_scalar(primary_resource, "$.externalId"),
+          k8s_cluster          = json_extract_scalar(primary_resource, "$.kubernetesCluster.name"),
+          k8s_namespace        = json_extract_scalar(primary_resource, "$.kubernetesNamespace.name"),
+          resource_account     = json_extract_scalar(primary_resource, "$.cloudAccount.name"),
+          resource_account_id  = json_extract_scalar(primary_resource, "$.cloudAccount.externalId"),
+          resource_provider    = json_extract_scalar(primary_resource, "$.cloudAccount.cloudProvider")
+
+      // ---- Cloud account: the detection's first account, else the resource's.
+      | alter account_0 = arrayindex(json_extract_array(to_json_string(cloudAccounts), "$"), 0)
+      | alter
+          cloud_provider   = coalesce(json_extract_scalar(account_0, "$.cloudProvider"), resource_provider),
+          cloud_account    = coalesce(json_extract_scalar(account_0, "$.name"), resource_account),
+          cloud_account_id = coalesce(json_extract_scalar(account_0, "$.externalId"), resource_account_id)
+
+      // ---- First triggering event: actor IP, category, and the process tree (39% of rows).
+      | alter event_list = json_extract_array(to_json_string(triggeringEvents), "$.nodes")
+      | alter event_0 = arrayindex(event_list, 0)
+      | alter
+          actor_ip       = json_extract_scalar(event_0, "$.actorIP"),
+          event_category = json_extract_scalar(event_0, "$.category")
+      | alter process_0 = arrayindex(json_extract_array(event_0, "$.extraDetails.processTree"), 0)
+      | alter
+          process_command = json_extract_scalar(process_0, "$.command"),
+          process_path    = json_extract_scalar(process_0, "$.path"),
+          process_sha1    = json_extract_scalar(process_0, "$.hash"),
+          process_user    = json_extract_scalar(process_0, "$.userName")
+
+      | alter detection_category = coalesce(event_category, "Cloud Detection")
+
+      // A compute resource's name is its host name, so the detection can group with
+      // endpoint detections on that host. Other resources leave the host empty.
+      | alter agent_hostname = if(
+              lowercase(coalesce(resource_type, "")) ~= "virtual_?machine|instance|compute|ec2",
+              resource_name, null)
+
+      // ---- Identity inputs for the shared email-first finalization
+      | alter user_principal           = actor_email,
+              user_name                = coalesce(actor_external_id, actor_name),
+              display_name             = actor_name,
+              actor_effective_username = actor_email
+
+      // Title: [Cloud] {resource} - {Wiz rule}
+      | alter alert_name = concat(
+              "[Cloud] ",
+              coalesce(resource_name, cloud_account, "Unknown Resource"),
+              " - ",
+              coalesce(wiz_rule_name, "Wiz Defend detection")
+          )
+
+      | alter alert_description = concat(
+              coalesce(description, wiz_rule_name, "Wiz Defend detection"),
+              " | Resource: ", coalesce(resource_name, "-"), " (", coalesce(resource_native_type, resource_type, "-"), ")",
+              " | Resource ID: ", coalesce(resource_external_id, "-"),
+              " | Account: ", coalesce(cloud_account, "-"), " ", coalesce(cloud_account_id, ""),
+              " | Provider: ", coalesce(cloud_provider, "-"),
+              " | Region: ", coalesce(resource_region, "-"),
+              " | Cluster: ", coalesce(k8s_cluster, "-"),
+              " | Namespace: ", coalesce(k8s_namespace, "-"),
+              " | Actor: ", coalesce(actor_name, actor_external_id, "-"), " (", coalesce(actor_type, "-"), ")",
+              " | Actor IP: ", coalesce(actor_ip, "-"),
+              " | Process: ", coalesce(process_command, process_path, "-"),
+              " | Process SHA1: ", coalesce(process_sha1, "-"),
+              " | Wiz rule source: ", coalesce(wiz_source_type, "-"),
+              " | Wiz issue: ", coalesce(wiz_issue_url, wiz_issue_id, "-"),
+              " | Severity: ", severity
+          )
+
+      // ============================================================
+      // CANONICAL CORE NORMALIZATION
+      // ============================================================
+      | alter
+              vendor                               = vendor_name,
+              product                              = product_name,
+              originalalertid                      = id,
+              originalalertname                    = alert_name,
+              originalalertsource                  = "Wiz Defend",
+              externallink                         = url,
+              severity                             = severity,
+              mitretacticid                        = null,
+              mitretacticname                      = null,
+              mitretechniqueid                     = null,
+              mitretechniquename                   = null,
+              agent_id                             = null,
+              agent_device_domain                  = null,
+              actor_process_image_name             = null,
+              actor_process_image_path             = process_path,
+              actor_process_image_sha256           = null,
+              actor_process_command_line           = process_command,
+              actor_process_os_pid                 = null,
+              causality_actor_process_image_name   = null,
+              causality_actor_process_image_path   = null,
+              causality_actor_process_image_sha256 = null,
+              action_file_name                     = null,
+              action_file_path                     = null,
+              action_file_sha256                   = null,
+              action_local_ip                      = null,
+              action_remote_ip                     = actor_ip
+
+    final_projection:
+      - _time
+      - id
+      - url
+      - vendor_name
+      - product_name
+      - description
+      - severity
+      - detection_category
+      - wiz_issue_id
+      - wiz_issue_url
+      - wiz_rule_name
+      - wiz_rule_id
+      - wiz_source_type
+      - causality_synth
+      - actor_name
+      - actor_external_id
+      - actor_type
+      - actor_email
+      - actor_ip
+      - resource_name
+      - resource_type
+      - resource_native_type
+      - resource_region
+      - resource_external_id
+      - k8s_cluster
+      - k8s_namespace
+      - cloud_provider
+      - cloud_account
+      - cloud_account_id
+      - process_command
+      - process_path
+      - process_sha1
+      - process_user
+      - user_principal
+      - user_name
+      - display_name
+      - alert_name
+      - alert_description
+      - '*'
+
+    alert_fields:
+
+      # === CANONICAL CORE ===
+      - {issue_field: vendor, source: vendor, bucket: computed}
+      - {issue_field: product, source: product, bucket: computed}
+      - {issue_field: originalalertid, source: originalalertid, bucket: computed}
+      - {issue_field: originalalertname, source: originalalertname, bucket: computed}
+      - {issue_field: originalalertsource, source: originalalertsource, bucket: computed}
+      - {issue_field: externallink, source: externallink, bucket: computed}
+      - {issue_field: alert_description, source: alert_description, bucket: computed}
+      - {issue_field: severity, source: severity, bucket: computed}
+      - {issue_field: agent_hostname, source: agent_hostname, bucket: computed}
+      - {issue_field: actor_effective_username, source: actor_effective_username, bucket: computed}
+      - {issue_field: actor_process_image_path, source: actor_process_image_path, bucket: computed}
+      - {issue_field: actor_process_command_line, source: actor_process_command_line, bucket: computed}
+      - {issue_field: action_remote_ip, source: action_remote_ip, bucket: computed}
+
+      # === Grouping pivots / cliName aliases ===
+      - {issue_field: causality_actor_causality_id, source: causality_synth, bucket: computed}
+      - {issue_field: xdmsourceprocesscausalityid,  source: causality_synth, bucket: computed}
+      - {issue_field: user_principal,               source: user_principal,  bucket: computed}
+      - {issue_field: userid,                       source: user_principal,  bucket: computed}
+      - {issue_field: username,                     source: actor_effective_username, bucket: computed}
+      - {issue_field: hostname,                     source: agent_hostname,  bucket: computed}
+      - {issue_field: socfwidentityuserdisplayname, source: idr_display_name, bucket: cie}
+
+      - {issue_field: alert_name, source: alert_name, bucket: computed}
+
+    mitre_defs: {}
+
+    investigation_query_link: |-
+      // The other detections in the same Wiz issue
+      dataset = wizdefend_generic_alert_raw
+      | filter issue -> id = "$wiz_issue_id"
+      | fields _time, severity, ruleMatch, description, url
+
+    contributes:
+      - User
+      - User.UPN
+      - Endpoint.Hostname
+      - Process.CommandLine
+      - Process.Path
+      - Network.RemoteIP
