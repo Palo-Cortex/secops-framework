@@ -861,7 +861,7 @@ def phase_targets(phase, results, state, contract, declared, report=None):
     return out or derived
 
 
-def clear_phase(case_id, phase):
+def clear_phase(case_id: str, phase: str) -> None:
     """Remove the phase subtree from the case so the write that follows replaces it.
 
     setParentIncidentContext appends on every repeat write and ignores

@@ -68,6 +68,7 @@ def newest(values: list, stamp: Callable) -> object:
 
 
 def read_contract() -> dict | None:
+    """The newest case analysis in this case's context, by analysed_at."""
     found = []
     for ai in values_at(demisto.context() or {}, ["SOCFramework", "Analysis", "AI"]):
         if isinstance(ai, str):
@@ -150,6 +151,7 @@ def facts(ai: dict) -> str:
 
 
 def story_block(ai: dict) -> str:
+    """The attack story as a numbered list."""
     story = ai.get("story") or []
     if isinstance(story, str):
         try:
