@@ -32,14 +32,19 @@ CORE = "Cortex Core - IR"
 CS = "CrowdStrike Falcon"
 ACTIONS = {
     "soc-isolate-endpoint": {"phase": "containment", "sequence_rank": 20, "capability": "Isolate host — network",
-                             "responses": {CORE: {"inline_args": {"endpoint_id": "${SOCFramework.Artifacts.EndPointID}"}},
-                                           CS: {"inline_args": {"ids": "${SOCFramework.Artifacts.EndPointID}"}}}},
+                             "responses": {CORE: {"command": "core-isolate-endpoint",
+                                                  "inline_args": {"endpoint_id": "${SOCFramework.Artifacts.EndPointID}"}},
+                                           CS: {"command": "cs-falcon-contain-host",
+                                                "inline_args": {"ids": "${SOCFramework.Artifacts.EndPointID}"}}}},
     "soc-block-indicators": {"phase": "containment", "sequence_rank": 10, "capability": "Block hash",
-                             "responses": {CORE: {"inline_args": {"hash_list": "${SOCFramework.Artifacts.Hash}"}}}},
+                             "responses": {CORE: {"command": "core-blocklist-files",
+                                                  "inline_args": {"hash_list": "${SOCFramework.Artifacts.Hash}"}}}},
     "soc-quarantine-email": {"phase": "containment", "sequence_rank": 5, "capability": "Quarantine email",
-                             "responses": {"Abnormal Security": {"inline_args": {"id": "${SOCFramework.Artifacts.Email.MessageID}"}}}},
+                             "responses": {"Abnormal Security": {"command": "abnormal-security-manage-threat",
+                                                                "inline_args": {"id": "${SOCFramework.Artifacts.Email.MessageID}"}}}},
     "soc-deisolate-endpoint": {"phase": "recovery", "sequence_rank": 1, "capability": "Release host",
-                               "responses": {CORE: {"inline_args": {"endpoint_id": "${SOCFramework.Artifacts.EndPointID}"}}}},
+                               "responses": {CORE: {"command": "core-unisolate-endpoint",
+                                                    "inline_args": {"endpoint_id": "${SOCFramework.Artifacts.EndPointID}"}}}},
 }
 CLASSES = {"soc-isolate-endpoint": "endpoint", "soc-block-indicators": "indicator",
            "soc-quarantine-email": "email", "soc-deisolate-endpoint": "endpoint"}
@@ -56,12 +61,20 @@ def ctx(category="endpoint", product=XDR_AGENT, **artifacts):
     return {"SOCFramework": {"Product": dict(product, category=category), "Artifacts": artifacts}}
 
 
-def run(context, phase="containment", modules=None):
+CORE_INSTANCE = {"Cortex Core - IR_instance_1": ("active", ["core-isolate-endpoint", "core-unisolate-endpoint",
+                                                            "core-blocklist-files"])}
+
+
+def run(context: dict, phase: str = "containment", instances: dict | None = None) -> str:
+    """Press the button on an issue; instances is {instance name: (state, commands)}, None when unreadable."""
     results = []
     lists = {"SOCFrameworkActions_V3": ACTIONS, "SOCActionClassMap_V3": CLASSES}
     demisto.args = lambda: {"phase": phase}
     demisto.context = lambda: context
-    demisto.getModules = lambda: modules if modules is not None else {}
+    demisto.getAllSupportedCommands = lambda: {
+        name: [{"name": command} for command in commands] for name, (_, commands) in (instances or {}).items()}
+    demisto.getModules = lambda: {
+        name: {"brand": name, "state": state} for name, (state, _) in (instances or {}).items()}
     demisto.executeCommand = lambda cmd, a: [{"Contents": json.dumps(lists[a["listName"]])}]
     pa.return_results = results.append
     pa.main()
@@ -161,14 +174,6 @@ def test_a_falcon_issue_routes_endpoint_actions_to_crowdstrike_and_indicators_to
     assert pa.availability(ACTIONS["soc-block-indicators"], "indicator", c, None) == (CORE, "")
 
 
-def test_an_active_integration_is_offered_even_when_its_brand_differs_from_the_label():
-    # The installed CrowdStrike brand is 'CrowdstrikeFalcon'; no module carries the
-    # label 'CrowdStrike Falcon', so like the wrapper the button dispatches anyway.
-    modules = {"m1": {"brand": "CrowdstrikeFalcon", "state": "active"}}
-    out = run(ctx(product=FALCON, EndPointID="a1"), modules=modules)
-    assert "soc-isolate-endpoint" in offered(out)
-
-
 def test_a_product_that_does_not_own_the_alert_is_never_offered() -> None:
     """An action is never borrowed from a product the source does not name."""
     # soc-quarantine-email has only an Abnormal branch; an endpoint source's issue
@@ -233,16 +238,44 @@ def test_an_action_listed_without_a_link_cannot_be_clicked() -> None:
     assert [line.split("_")[1] for line in unlinked(out)] == ["Block hash", "Isolate host — network"]
 
 
-def test_a_brand_whose_instances_are_all_disabled_is_not_offered_and_says_why() -> None:
-    """A product known to be down is listed without a link, with that reason."""
-    modules = {"m1": {"brand": CORE, "state": "disabled"}}
-    out = run(ctx(EndPointID="a1", Hash="abc"), modules=modules)
-    assert offered(out) == []
-    assert unlinked(out) == ["_Block hash_ — Cortex Core - IR has no active instance",
-                             "_Isolate host — network_ — Cortex Core - IR has no active instance"]
+def test_a_product_with_no_instance_on_the_tenant_is_not_listed() -> None:
+    """The source routes isolate to CrowdStrike, the tenant has none: no link that cannot work."""
+    out = run(ctx(product=FALCON, EndPointID="a1", Hash="abc"), instances=CORE_INSTANCE)
+    assert offered(out) == ["soc-block-indicators"]
+    assert "Isolate host" not in out
 
 
-def test_with_no_registry_every_routed_vendor_counts_as_reachable():
-    assert pa.reachable(CS, None) is True
-    assert pa.reachable(CS, {CS: ["disabled", "active"]}) is True
-    assert pa.reachable(CS, {CS: ["disabled"]}) is False
+def test_a_product_is_found_by_the_command_it_serves_not_by_its_brand_label() -> None:
+    """Registry labels do not always equal the installed brand; the command name is exact."""
+    instances = {"falcon_prod": ("active", ["cs-falcon-contain-host"])}
+    out = run(ctx(product=FALCON, EndPointID="a1"), instances=instances)
+    assert offered(out) == ["soc-isolate-endpoint"]
+
+
+def test_a_product_whose_only_instance_is_switched_off_is_not_offered_and_says_why() -> None:
+    """The product is on the tenant but off: listed without a link, with that reason."""
+    instances = dict(CORE_INSTANCE, falcon_lab=("disabled", ["cs-falcon-contain-host"]))
+    out = run(ctx(product=FALCON, EndPointID="a1", Hash="abc"), instances=instances)
+    assert offered(out) == ["soc-block-indicators"]
+    assert unlinked(out) == ["_Isolate host — network_ — CrowdStrike Falcon has no active instance"]
+
+
+def test_one_active_instance_is_enough_when_another_is_switched_off() -> None:
+    """Two instances of one product, one off: the product can still act."""
+    instances = {"falcon_old": ("disabled", ["cs-falcon-contain-host"]),
+                 "falcon_prod": ("active", ["cs-falcon-contain-host"])}
+    out = run(ctx(product=FALCON, EndPointID="a1"), instances=instances)
+    assert offered(out) == ["soc-isolate-endpoint"]
+
+
+def test_when_the_tenant_cannot_be_read_every_routed_product_counts() -> None:
+    """A check that cannot be read must not be the reason a working link disappears."""
+    out = run(ctx(product=FALCON, EndPointID="a1", Hash="abc"), instances=None)
+    assert offered(out) == ["soc-block-indicators", "soc-isolate-endpoint"]
+
+
+def test_a_response_that_names_no_command_counts_as_available() -> None:
+    """Nothing to look up, so nothing to hide it on."""
+    entry = {"responses": {CORE: {"inline_args": {"endpoint_id": "${SOCFramework.Artifacts.EndPointID}"}}}}
+    served = ({"some-other-command"}, set())
+    assert pa.availability(entry, None, ctx(product={"response": CORE}, EndPointID="a1"), served) == (CORE, "")
