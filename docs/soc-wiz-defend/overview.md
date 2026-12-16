@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | ID | `soc-wiz-defend` |
-| Version | `1.0.0` |
+| Version | `1.0.1` |
 | Category | Cloud IR |
 | Pack Path | `Packs/soc-wiz-defend` |
 | Manifest | [`Packs/soc-wiz-defend/xsoar_config.json`](https://github.com/Palo-Cortex/secops-framework/blob/main/Packs/soc-wiz-defend/xsoar_config.json) |
@@ -30,4 +30,4 @@ Additional custom packs the installer pulls in alongside this pack.
 
 | Pack | System | Source |
 |---|---|---|
-| `soc-wiz-defend.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-wiz-defend-v1.0.0/soc-wiz-defend-v1.0.0.zip) |
+| `soc-wiz-defend.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-wiz-defend-v1.0.1/soc-wiz-defend-v1.0.1.zip) |
