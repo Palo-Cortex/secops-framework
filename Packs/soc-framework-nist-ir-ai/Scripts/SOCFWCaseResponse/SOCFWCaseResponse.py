@@ -832,7 +832,8 @@ def flat(rows, keys):
         str(r.get(k)) for k in keys if r.get(k))) for r in rows)
 
 
-def phase_targets(phase, results, state, contract, declared, report=None, routing_now=""):
+def phase_targets(phase: str, results: list, state: str, contract: dict, declared: list,
+                  report: tuple | None = None) -> dict:
     """The values of the phase's declared targets, from the step results.
 
     Everything here is derived, never decided: the arrays hold the targets of
@@ -853,7 +854,6 @@ def phase_targets(phase, results, state, contract, declared, report=None, routin
                              "by_step": [{k: r.get(k) for k in ("step", "action", "target", "status", "issue", "vendor",
                                                                 "shadow", "reason")}
                                          for r in results],
-                             "routing": routing_now,
                              "updated_at": utc_now()}}
     for r in ran:
         key = TARGET_OF.get(r.get("action"))
@@ -936,7 +936,7 @@ def carried_forward(phase: str, results: list, contract: dict) -> dict:
 
 
 def respond(case_id: str, ledger_rows: list, policy: dict, actions: dict, declared: dict,
-            brands: set | None, routing_now: str = "") -> dict:
+            brands: set | None) -> dict:
     """Work one case's response plan phase by phase, write what changed to the case and post its row."""
     contract, err = read_contract(case_id)
     if err:
@@ -944,6 +944,7 @@ def respond(case_id: str, ledger_rows: list, policy: dict, actions: dict, declar
     if str(contract.get("response_recommended")).lower() != "true":
         return {"case_id": case_id, "note": "analysis did not recommend a response", "phases": {}}
     ledger = ledger_index(ledger_rows)
+    routing_now = routing()
     members = member_issues(case_id)
     contexts = {}
     # The phase record goes up through any member issue; the first evidenced one will do.
@@ -972,8 +973,8 @@ def respond(case_id: str, ledger_rows: list, policy: dict, actions: dict, declar
         recorded_steps = (contract.get("recorded_steps") or {}).get(phase)
         if write_from and results and (story != contract["recorded"].get(phase)
                                        or step_signature(results) != recorded_steps or rerouted):
-            values = phase_targets(phase, results, state, contract, declared.get(phase) or [], report,
-                                   routing_now)
+            values = phase_targets(phase, results, state, contract, declared.get(phase) or [], report)
+            values["Execution"]["routing"] = routing_now
             if write_phase(case_id, write_from, phase, values):
                 changed = True
     if not changed:
@@ -1074,13 +1075,12 @@ def main() -> None:
     actions = {k: v for k, v in (get_list(ACTIONS_LIST) or {}).items() if isinstance(v, dict)}
     declared = (get_list(CONTRACT_LIST) or {}).get("writes_by_phase") or {}
     brands = active_brands()
-    routing_now = routing()
     still_open = open_cases(case_ids)
     results = []
     for cid in still_open[:limit]:
         if out_of_time():
             break
-        results.append(respond(cid, ledger, policy, actions, declared, brands, routing_now))
+        results.append(respond(cid, ledger, policy, actions, declared, brands))
     lines = run_summary(len(case_ids), len(ledger), len(still_open), results, limit)
     if out_of_time():
         lines.insert(2, "Stopped at the {:.0f}-second time budget; what is left continues on the next pass.".format(

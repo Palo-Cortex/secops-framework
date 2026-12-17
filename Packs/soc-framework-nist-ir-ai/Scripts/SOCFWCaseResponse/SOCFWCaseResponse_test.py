@@ -37,6 +37,7 @@ import SOCFWCaseResponse as cr  # noqa: E402,N813
 
 REAL_RUN_STEP = cr.run_step
 REAL_READ_CONTRACT = cr.read_contract
+REAL_ROUTING = cr.routing
 
 POLICY = {"phases": {"containment": {"enabled": True, "mode": "execute"},
                      "eradication": {"enabled": True, "mode": "directions_only"},
@@ -398,7 +399,8 @@ def _respond_once(recorded_story, recorded_steps, finished=None, recorded_routin
     cr.post_to_case = lambda case_id, md: None
     cr.write_phase = lambda case_id, issue, phase, values: writes.append((phase, values)) or True
     SENT.clear()
-    out = cr.respond("500", [], POLICY, ACTIONS, DECLARED, None, routing_now)
+    cr.routing = lambda: routing_now
+    out = cr.respond("500", [], POLICY, ACTIONS, DECLARED, None)
     return [w[0] for w in writes], out, writes
 
 
@@ -875,6 +877,7 @@ def test_routing_reads_the_respond_with_section(monkeypatch):
     """The routing text is the respond_with section; nothing named reads as an empty string."""
     lists = {"SOCFWTenantConfig": {"respond_with": {"identity": "Active Directory Query v2"}}}
     monkeypatch.setattr(cr, "get_list", lambda name: lists.get(name, {}))
+    monkeypatch.setattr(cr, "routing", REAL_ROUTING)
     assert cr.routing() == '{"identity": "Active Directory Query v2"}'
     lists["SOCFWTenantConfig"] = {"respond_with": {}}
     assert cr.routing() == ""

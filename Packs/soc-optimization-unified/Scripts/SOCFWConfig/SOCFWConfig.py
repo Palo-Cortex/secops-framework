@@ -2526,8 +2526,9 @@ def _respond_with_result(outputs: dict) -> CommandResults:
     for product in sorted({c["to"] for c in outputs["changes"] if c["changed"] and c["to"]}):
         md += ["", f"Nothing runs for real through {product} until Shadow Mode is turned off: its actions "
                    "only record. Turn one on when it is proven on this tenant:"]
+        its_own = [s for s in moved if s.get("product") == product]
         md += [f"- `!SOCFWConfig command=shadow action={s['action']} actor={s['actor']} value=off apply=yes`"
-               for s in moved if s.get("product") == product] or ["- `!SOCFWConfig command=shadow action=<action> actor=<actor> value=off "
+               for s in its_own] or ["- `!SOCFWConfig command=shadow action=<action> actor=<actor> value=off "
                                    "apply=yes` (`!SOCFWConfig command=status` shows each action)"]
     if any(c["changed"] and c["to"] is None for c in outputs["changes"]):
         md += ["", SHADOW_LEFT]
