@@ -37,6 +37,7 @@ import SOCFWCaseResponse as cr  # noqa: E402,N813
 
 REAL_RUN_STEP = cr.run_step
 REAL_READ_CONTRACT = cr.read_contract
+REAL_ROUTING = cr.routing
 
 POLICY = {"phases": {"containment": {"enabled": True, "mode": "execute"},
                      "eradication": {"enabled": True, "mode": "directions_only"},
@@ -74,7 +75,8 @@ marked = []
 
 
 def run(phase, plan, decisions, ledger=(set(), set()), prior=0, finished=None, last=None,
-        policy=POLICY, actions=ACTIONS, done_before=None, verdict="malicious", confidence="high"):
+        policy=POLICY, actions=ACTIONS, done_before=None, verdict="malicious", confidence="high",
+        retry=False):
     """Run one phase; decisions maps action -> the executor's answer. Returns (rows, outstanding, sent)."""
     sent = []
     marked.clear()
@@ -94,7 +96,8 @@ def run(phase, plan, decisions, ledger=(set(), set()), prior=0, finished=None, l
     posted.clear()
     cr.post_row = lambda payload: posted.append(payload)
     rows, outstanding = cr.run_phase(phase, c, "500", (done, no_instance),
-                                     policy, actions, None, ["11", "12", "13"], {}, prior, done_before=done_before)
+                                     policy, actions, None, ["11", "12", "13"], {}, prior, done_before=done_before,
+                                     retry=retry)
     return rows, outstanding, sent
 
 
@@ -376,29 +379,35 @@ def test_a_missing_or_stale_step_record_counts_as_a_change():
     assert cr.step_signature(rows) != cr.step_signature([dict(rows[0], issue=None)])
 
 
-def _respond_once(recorded_story, recorded_steps):
+SENT = []
+
+
+def _respond_once(recorded_story, recorded_steps, finished=None, recorded_routing="", routing_now=""):
     """Respond once."""
     writes = []
     contract_ = {"verdict": "tp", "response_recommended": "true", "scope": SCOPE, "verify_by_human": [],
                  "recorded": {"containment": recorded_story}, "recorded_steps": {"containment": recorded_steps},
-                 "finished": {}, "containment": [step(1, "soc-isolate-endpoint", "h1", refs=("12",))],
+                 "finished": finished or {}, "routing": {"containment": recorded_routing},
+                 "containment": [step(1, "soc-isolate-endpoint", "h1", refs=("12",))],
                  "eradication": [], "recovery": []}
     cr.read_contract = lambda case_id: (contract_, None)
     cr.member_issues = lambda case_id: ["11", "12", "13"]
     cr.case_telemetry = lambda members, contexts: "EDR"
     cr.get_context = lambda inv: CONTEXTS.get(str(inv), {})
-    cr.run_step = lambda s, e, ph, c, i: dict(SHADOW)
+    cr.run_step = lambda s, e, ph, c, i: SENT.append(s["action"]) or dict(SHADOW)
     cr.post_row = lambda payload: None
     cr.post_to_case = lambda case_id, md: None
-    cr.write_phase = lambda case_id, issue, phase, values: writes.append(phase) or True
+    cr.write_phase = lambda case_id, issue, phase, values: writes.append((phase, values)) or True
+    SENT.clear()
+    cr.routing = lambda: routing_now
     out = cr.respond("500", [], POLICY, ACTIONS, DECLARED, None)
-    return writes, out
+    return [w[0] for w in writes], out, writes
 
 
 def test_same_story_with_no_step_record_is_still_written():
     """Same story with no step record is still written."""
     story = ["✅ 1. soc-isolate-endpoint -> ws-01 (simulated - shadow mode)"]
-    writes, out = _respond_once(story, [])
+    writes, out, _ = _respond_once(story, [])
     assert writes == ["containment"]
 
 
@@ -407,7 +416,7 @@ def test_same_story_and_same_steps_write_nothing():
     story = cr.phase_story([{"step": 1, "action": "soc-isolate-endpoint", "target": "ws-01",
                              "status": "shadow", "shadow": True, "why": "w"}])
     steps = [("soc-isolate-endpoint", "ws-01", "ran", "12")]
-    writes, out = _respond_once(story, steps)
+    writes, out, _ = _respond_once(story, steps)
     assert writes == [] and out.get("note") == "unchanged"
 
 
@@ -554,13 +563,13 @@ def test_candidates_are_found_behind_a_large_ledger() -> None:
     assert len(cr.query_results(ctx, "socfw_response_ledger")) == LARGE_LEDGER
 
 
-def _main(monkeypatch, candidates, still_open, ledger=(), investigation="1518580"):
+def _main(monkeypatch, candidates, still_open, ledger=(), investigation="1518580", args=None):
     """Main."""
     ctx = {"PaloAltoNetworksXQL": {"GenericQuery": [
         _result_set("socfw_response_candidates", [{"case_id": c} for c in candidates]),
         _result_set("socfw_response_ledger", list(ledger))]}}
     returned = []
-    monkeypatch.setattr(cr.demisto, "args", lambda: {}, raising=False)
+    monkeypatch.setattr(cr.demisto, "args", lambda: dict(args or {}), raising=False)
     monkeypatch.setattr(cr.demisto, "investigation", lambda: {"id": investigation}, raising=False)
     monkeypatch.setattr(cr.demisto, "context", lambda: ctx, raising=False)
     monkeypatch.setattr(cr, "get_list", lambda name: {})
@@ -771,6 +780,7 @@ def test_the_time_budget_starts_when_the_run_starts(monkeypatch: pytest.MonkeyPa
     assert not cr.out_of_time()
     cr.start_clock(0)
     assert cr.out_of_time()
+    cr.start_clock(cr.TIME_BUDGET_SECONDS)
 
 
 APPENDED = load_json(os.path.join(HERE, "..", "SOCFWDisplayCaseResponse", "test_data_case_context_appended.json"))
@@ -814,3 +824,68 @@ def test_a_phase_clear_from_the_job_still_runs_in_the_case(monkeypatch: pytest.M
     monkeypatch.setattr(cr, "api", lambda uri, body: posted.append(body))
     cr.clear_phase("52949", "containment")
     assert posted == [{"investigationId": "INCIDENT-52949", "data": "!DeleteContext key=SOCFramework.Containment"}]
+
+
+def test_a_contract_gap_from_the_last_pass_is_reported_not_sent_or_posted_again():
+    """An argument the issue could not fill last pass is not sent again: each send wrote the row again."""
+    reason = "unresolved arguments: SOCFramework.Artifacts.FilePath"
+    rows, _, sent = run("eradication", [step(1, "soc-delete-file", "h1")], {"soc-delete-file": SHADOW},
+                        finished={("soc-delete-file", "ws-01", "11"): {"status": "contract_gap", "reason": reason}},
+                        last={("soc-delete-file", "ws-01"): ("contract_gap", reason)})
+    assert sent == [] and posted == []
+    assert rows[0]["status"] == "contract_gap" and rows[0]["reason"] == reason
+
+
+def test_no_integration_from_the_last_pass_is_reported_not_sent_again():
+    """A capability with no enabled integration last pass is not sent again."""
+    reason = "no enabled integration for this capability"
+    rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1")], {"soc-isolate-endpoint": SHADOW},
+                        finished={("soc-isolate-endpoint", "ws-01", "12"):
+                                  {"status": "integration_unavailable", "reason": reason}})
+    assert sent == [] and rows[0]["status"] == "integration_unavailable"
+
+
+def test_retry_sends_a_reported_step_again():
+    """With retry (respond_with changed, or the case button) a reported step goes to the executor again."""
+    rows, _, sent = run("containment", [step(1, "soc-isolate-endpoint", "h1")], {"soc-isolate-endpoint": SHADOW},
+                        finished={("soc-isolate-endpoint", "ws-01", "12"):
+                                  {"status": "skipped", "reason": "no implementation for source vendor"}},
+                        retry=True)
+    assert sent == [("soc-isolate-endpoint", "12")] and rows[0]["status"] == "shadow"
+
+
+def test_a_changed_respond_with_sends_reported_steps_again_and_records_the_routing():
+    """Naming a product can make a skipped step runnable, so the change re-sends it once and is recorded."""
+    finished = {"containment": {("soc-isolate-endpoint", "ws-01", "12"):
+                                {"status": "skipped", "reason": "no implementation for source vendor"}}}
+    routing = '{"endpoint": {"default": "Cortex Core - IR"}}'
+    writes, _, raw = _respond_once([], [], finished=finished, routing_now=routing)
+    assert SENT == ["soc-isolate-endpoint"] and writes == ["containment"]
+    assert raw[0][1]["Execution"]["routing"] == routing
+
+
+def test_an_unchanged_respond_with_leaves_reported_steps_alone():
+    """The same routing as the record: the skip is carried forward and nothing is sent."""
+    finished = {"containment": {("soc-isolate-endpoint", "ws-01", "12"):
+                                {"status": "skipped", "reason": "no implementation for source vendor"}}}
+    routing = '{"endpoint": {"default": "Cortex Core - IR"}}'
+    _respond_once([], [], finished=finished, recorded_routing=routing, routing_now=routing)
+    assert SENT == []
+
+
+def test_routing_reads_the_respond_with_section(monkeypatch):
+    """The routing text is the respond_with section; nothing named reads as an empty string."""
+    lists = {"SOCFWTenantConfig": {"respond_with": {"identity": "Active Directory Query v2"}}}
+    monkeypatch.setattr(cr, "get_list", lambda name: lists.get(name, {}))
+    monkeypatch.setattr(cr, "routing", REAL_ROUTING)
+    assert cr.routing() == '{"identity": "Active Directory Query v2"}'
+    lists["SOCFWTenantConfig"] = {"respond_with": {}}
+    assert cr.routing() == ""
+    lists.pop("SOCFWTenantConfig")
+    assert cr.routing() == ""
+
+
+def test_one_case_given_as_the_argument_is_worked(monkeypatch):
+    """cases=52950 parses as a number; it is one case, not a crash."""
+    out = _main(monkeypatch, [], {"52950"}, args={"cases": "52950"})
+    assert "case 52950" in out["readable_output"] and "worked 1" in out["readable_output"]
