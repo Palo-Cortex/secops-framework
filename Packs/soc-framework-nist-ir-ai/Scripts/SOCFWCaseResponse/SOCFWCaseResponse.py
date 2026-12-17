@@ -43,6 +43,7 @@ PLAN_LEAF = {"containment": "containment_plan", "eradication": "eradication_plan
              "recovery": "recovery_plan"}
 ANALYSIS_ROOT = "SOCFramework.Analysis.AI"
 POLICY_LIST = "SOCFrameworkPhasePolicy_V3"
+TENANT_CONFIG_LIST = "SOCFWTenantConfig"
 ACTIONS_LIST = "SOCFrameworkActions_V3"
 CONTRACT_LIST = "SOCFrameworkPhaseContract_V3"
 # The wrapper's statuses that mean the action happened, live or simulated.
@@ -52,9 +53,13 @@ DONE_STATUSES = ("success", "simulated", "shadow", "executed", "completed")
 # "dispatched" is what contracts written before soc-optimization-unified 3.31.8
 # recorded; it still counts, so those steps are not sent again.
 RAN = ("done", "executed", "shadow", "dispatched")
-# A step the wrapper skipped (no implementation for the source, nothing to act
-# on) is reported from the last pass, not sent again every few minutes.
-REPORTED = ("skipped",)
+# A step that came back from the executor unable to run - skipped (no
+# implementation for the source, nothing to act on), a contract gap (an argument
+# the issue cannot fill) or no integration - is reported from the last pass, not
+# sent again every few minutes: each send wrote the same row again. It is sent
+# again when the tenant's respond_with changes, or when an analyst presses the
+# button on the case.
+REPORTED = ("skipped", "contract_gap", "integration_unavailable")
 # Fields of an issue's artifacts that name each kind of scope entity: the paths
 # SOCFrameworkNormalizeMap_NIST_IR writes, which a test holds this table to. A
 # path the map never writes can never match, and a step aimed at that entity
@@ -181,14 +186,16 @@ def get_context(inv_id):
     return raw if isinstance(raw, dict) else {}
 
 
-def get_list(name):
+def get_list(name: str) -> dict:
+    """A JSON list as a dict; {} when it is missing or unreadable."""
     try:
         res = demisto.executeCommand("getList", {"listName": name})
         raw = res[0].get("Contents") if res else None
-        return json.loads(raw) if isinstance(raw, str) else (raw or {})
+        found = json.loads(raw) if isinstance(raw, str) else (raw or {})
     except Exception as e:
         demisto.debug("SOCFWCaseResponse: cannot read {} ({})".format(name, e))
         return {}
+    return found if isinstance(found, dict) else {}
 
 
 def post_row(payload):
@@ -252,7 +259,19 @@ def read_contract(case_id: str) -> tuple:
             for r in (execution.get("by_step") or [])
             if isinstance(r, dict) and r.get("issue") and r.get("status") in RAN + REPORTED}
         out.setdefault("last", {})[phase] = last_reported(execution.get("by_step") or [])
+        out.setdefault("routing", {})[phase] = execution.get("routing") or ""
     return out, None
+
+
+def routing() -> str:
+    """The tenant's respond_with section as text, or "" when nothing is named.
+
+    A step reported as unable to run is sent again only when this changes:
+    naming a product can make a skipped step runnable. A tenant that names
+    nothing reads "", the same as a record written before this was kept.
+    """
+    section = get_list(TENANT_CONFIG_LIST).get("respond_with")
+    return json.dumps(section, sort_keys=True) if isinstance(section, dict) and section else ""
 
 
 def last_reported(rows):
@@ -641,12 +660,13 @@ def step_policy(phase: str, cfg: dict, hold: str | None, position: int, gate: tu
 
 def run_phase(phase: str, contract: dict, case_id: str, ledger: tuple, policy: dict, actions: dict,
               brands: set | None, members: list, contexts: dict, prior_outstanding: int,
-              done_before: dict | None = None) -> tuple:
+              done_before: dict | None = None, retry: bool = False) -> tuple:
     """Every step of one phase. Returns (results, outstanding).
 
     done_before holds what earlier phases did this pass: "contained" (from
     contained()) and the "eradication" rows. Recovery reads it to undo only what
     was contained, in the mode it ran in, once the target's eradication is done.
+    retry sends again a step the last pass reported as unable to run.
     """
     cfg = (policy.get("phases") or {}).get(phase) or {}
     executes = cfg.get("enabled", False) and cfg.get("mode") == "execute"
@@ -690,7 +710,7 @@ def run_phase(phase: str, contract: dict, case_id: str, ledger: tuple, policy: d
             elif not issue:
                 row.update(status="contract_gap", reason=(gaps or ["step names no evidence issue"])[0])
                 outstanding += 1
-            elif prior and prior.get("status") in REPORTED:
+            elif prior and prior.get("status") in REPORTED and not retry:
                 # Reported as last time; its row is already in the dataset.
                 row.update(status=prior["status"], reason=prior.get("reason"), issue=issue,
                            vendor=prior.get("vendor"))
@@ -812,7 +832,7 @@ def flat(rows, keys):
         str(r.get(k)) for k in keys if r.get(k))) for r in rows)
 
 
-def phase_targets(phase, results, state, contract, declared, report=None):
+def phase_targets(phase, results, state, contract, declared, report=None, routing_now=""):
     """The values of the phase's declared targets, from the step results.
 
     Everything here is derived, never decided: the arrays hold the targets of
@@ -833,6 +853,7 @@ def phase_targets(phase, results, state, contract, declared, report=None):
                              "by_step": [{k: r.get(k) for k in ("step", "action", "target", "status", "issue", "vendor",
                                                                 "shadow", "reason")}
                                          for r in results],
+                             "routing": routing_now,
                              "updated_at": utc_now()}}
     for r in ran:
         key = TARGET_OF.get(r.get("action"))
@@ -915,7 +936,7 @@ def carried_forward(phase: str, results: list, contract: dict) -> dict:
 
 
 def respond(case_id: str, ledger_rows: list, policy: dict, actions: dict, declared: dict,
-            brands: set | None) -> dict:
+            brands: set | None, routing_now: str = "") -> dict:
     """Work one case's response plan phase by phase, write what changed to the case and post its row."""
     contract, err = read_contract(case_id)
     if err:
@@ -933,8 +954,10 @@ def respond(case_id: str, ledger_rows: list, policy: dict, actions: dict, declar
     report = ([], [], telemetry)
     done_before = {}
     for phase in PHASES:
+        rerouted = (contract.get("routing") or {}).get(phase, "") != routing_now
         results, outstanding = run_phase(phase, contract, case_id, ledger, policy, actions, brands,
-                                         members, contexts, outstanding, done_before=done_before)
+                                         members, contexts, outstanding, done_before=done_before,
+                                         retry=rerouted or in_case(case_id))
         done_before.update(carried_forward(phase, results, contract))
         if phase == "eradication":
             report = artifact_report(contract, results, telemetry)
@@ -948,8 +971,9 @@ def respond(case_id: str, ledger_rows: list, policy: dict, actions: dict, declar
         # must not write the same story and post the same entry every time.
         recorded_steps = (contract.get("recorded_steps") or {}).get(phase)
         if write_from and results and (story != contract["recorded"].get(phase)
-                                       or step_signature(results) != recorded_steps):
-            values = phase_targets(phase, results, state, contract, declared.get(phase) or [], report)
+                                       or step_signature(results) != recorded_steps or rerouted):
+            values = phase_targets(phase, results, state, contract, declared.get(phase) or [], report,
+                                   routing_now)
             if write_phase(case_id, write_from, phase, values):
                 changed = True
     if not changed:
@@ -1033,7 +1057,8 @@ def main() -> None:
     cases = as_obj(args.get("cases")) or query_results(ctx, args.get("cases_query") or "socfw_response_candidates")
     ledger = as_obj(args.get("ledger")) or query_results(ctx, args.get("ledger_query") or "socfw_response_ledger")
     cases = cases or own_case()
-    if isinstance(cases, dict):
+    if not isinstance(cases, list):
+        # One case given as the argument parses as a number (cases=52950), or one row as a dict.
         cases = [cases]
     case_ids = []
     for c in cases:
@@ -1049,12 +1074,13 @@ def main() -> None:
     actions = {k: v for k, v in (get_list(ACTIONS_LIST) or {}).items() if isinstance(v, dict)}
     declared = (get_list(CONTRACT_LIST) or {}).get("writes_by_phase") or {}
     brands = active_brands()
+    routing_now = routing()
     still_open = open_cases(case_ids)
     results = []
     for cid in still_open[:limit]:
         if out_of_time():
             break
-        results.append(respond(cid, ledger, policy, actions, declared, brands))
+        results.append(respond(cid, ledger, policy, actions, declared, brands, routing_now))
     lines = run_summary(len(case_ids), len(ledger), len(still_open), results, limit)
     if out_of_time():
         lines.insert(2, "Stopped at the {:.0f}-second time budget; what is left continues on the next pass.".format(

@@ -2455,7 +2455,8 @@ def _into_shadow(cfg: dict, actions: dict, classes: dict, changes: list[dict]) -
             live = [actor for actor in ACTORS if not effective(cfg, action, row, actor)[0]]
             if live:
                 cfg, _ = _with_shadow(cfg, action, row, live, "on")
-                moved += [{"action": action, "actor": actor, "from": "live", "to": "shadow"} for actor in live]
+                moved += [{"action": action, "actor": actor, "from": "live", "to": "shadow",
+                           "product": change["to"]} for actor in live]
     return cfg, moved
 
 
@@ -2526,7 +2527,7 @@ def _respond_with_result(outputs: dict) -> CommandResults:
         md += ["", f"Nothing runs for real through {product} until Shadow Mode is turned off: its actions "
                    "only record. Turn one on when it is proven on this tenant:"]
         md += [f"- `!SOCFWConfig command=shadow action={s['action']} actor={s['actor']} value=off apply=yes`"
-               for s in moved] or ["- `!SOCFWConfig command=shadow action=<action> actor=<actor> value=off "
+               for s in moved if s.get("product") == product] or ["- `!SOCFWConfig command=shadow action=<action> actor=<actor> value=off "
                                    "apply=yes` (`!SOCFWConfig command=status` shows each action)"]
     if any(c["changed"] and c["to"] is None for c in outputs["changes"]):
         md += ["", SHADOW_LEFT]
