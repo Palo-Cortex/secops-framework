@@ -14,7 +14,7 @@ Every row has an `event_type`. Most also carry `incident_id` or `case_id`, `life
 |---|---|---|---|
 | `command` | `SOCCommandWrapper` | Framework action run, shadowed or live | What was done or would have been, by which vendor, and whether it failed (`vendor`, `vendor_command`, `action_status`, `has_error`, `error_message`, `action_time_minutes`) |
 | `config_change` | `SOCFWConfig` | Applied tenant setting | Who changed a switch, a job or a mode, and when |
-| `ai_reasoning` | `SOCFWPromoteAssessment` | Issue assessment | The AI's verdict on an issue: `verdict`, `confidence`, `exposure`, `already_contained`, `escalate_recommended`, `closure_recommended`, `closure_confidence`, and the `story` and `closure_blockers` that explain it |
+| `ai_reasoning` | `SOCFWPromoteAssessment` | Issue assessment | The AI's verdict on an issue: `verdict`, `confidence`, `exposure`, `already_contained`, `escalate_recommended`, `closure_recommended`, `closure_confidence`, the `story` and `closure_blockers` that explain it, and the reply's size (`prompt_output_bytes`, `prompt_output_tokens_est`) |
 | `ai_feedback` | `SOCFWAssessmentFeedback` | Analyst press of Correct, Wrong or Missing context | Whether analysts agree with the AI (`feedback`, `feedback_axis`, `feedback_note`, with the verdict as it stood) |
 | `ai_close_decision` | `SOCFWCloseDecision` | Issue assessed | Whether the AI would close the issue and whether it did (`would_close`, `did_close`, `decision_reason`) |
 | `elevate_decision`, `emergency_decision` | `SOCFWElevateCase`, `SOCFWEmergencyResponse` | Issue assessed | Whether the case was starred or raised, or emergency response acted, and why not (`status`, `decision_reason`) |
@@ -25,7 +25,7 @@ Every row has an `event_type`. Most also carry `incident_id` or `case_id`, `life
 | `auto_triage` | `SOCAutoTriageScoreFilter` | Case closed | Auto Triage closes and their minutes |
 | `analyst_assignment`, `on_duty_sync` | `SOCFWAnalystSelect`, `SOCFWOnDutySync` | Assignment, and roster sync | Who got a case, and who was on duty |
 
-Two things it does not hold. The token and compute cost of each AI call is platform data, on the tenant's LLM consumption dashboard; the `*_tokens_est` fields on a `case_analysis` row are estimates from the prompt's size. And how long each playbook ran is in the platform's `playbook_runs` dataset.
+Two things it does not hold. The token and compute cost of each AI call is platform data, on the tenant's LLM consumption dashboard: the AI task hands back no token count. The `*_tokens_est` fields are estimates, the size in characters divided by four. A `case_analysis` row carries both the prompt's size and the reply's; an `ai_reasoning` row carries only the reply's, because the issue prompt is assembled from its inputs by the platform and its size is not visible to the framework. And how long each playbook ran is in the platform's `playbook_runs` dataset.
 
 A second dataset, `xsiam_socfw_case_ledger_raw`, holds one row per issue with the contract Foundation built for it (`case_ledger`): what the issue's product, shape and fields were when the lifecycle started.
 
@@ -75,7 +75,7 @@ The rows let you judge the AI on the tenant's own issues, before anything it dec
 config timeframe = 30d
 | dataset = xsiam_socfw_ir_execution_raw
 | filter event_type = "ai_reasoning"
-| comp count() as assessments by alert_category, verdict, confidence
+| comp count() as assessments, avg(prompt_output_tokens_est) as avg_reply_tokens_est by alert_category, verdict, confidence
 | sort desc assessments
 ```
 

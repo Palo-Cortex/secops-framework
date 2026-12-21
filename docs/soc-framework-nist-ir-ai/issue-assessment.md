@@ -60,7 +60,7 @@ config timeframe = 7d
 |---|---|
 | Issue War Room and the layout's Assessment tab | Verdict, story, closure blockers; the feedback buttons record whether the analyst agreed |
 | Case War Room, when the case holds only this issue | The same rendered assessment as a note (tag `socfw-case-issue-assessment`), headed as standing for the case; posted once per issue, and superseded by the first case verdict once a second issue joins |
-| Dataset rows `ai_reasoning` | One per assessment: the verdict fields, plus `story` and `closure_blockers` flattened to one string each, joinable to the decision rows that read it |
+| Dataset rows `ai_reasoning` | One per assessment: the verdict fields, plus `story` and `closure_blockers` flattened to one string each, and the reply's size (`prompt_output_bytes`, `prompt_output_tokens_est`, characters divided by four), joinable to the decision rows that read it |
 | Dataset rows `ai_feedback` | Analyst agreement, by verdict and confidence, which is how the prompt is tuned |
 | Dashboards `NIST IR - …` | Time to investigate per issue, and the would-close and would-star counts the decisions derive from this assessment |
 
