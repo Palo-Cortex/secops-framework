@@ -27,4 +27,4 @@ The stages follow an issue from the vendor's data to a verdict: [Alert flow](../
 
 ## Opening a TAC case
 
-Give only what was observed: the tenant, the rule or playbook id, times in UTC, counts, and the query that shows it. The XQL on these pages, and the shareable result of `povkit health`, are written to be pasted into a case.
+Give only what was observed: the tenant, the rule or playbook id, the times as the tenant shows them with their time zone, counts, and the query that shows it. Times follow the time zone set for the tenant or your user, so name it rather than converting. The XQL on these pages, and the shareable result of `povkit health`, are written to be pasted into a case.
