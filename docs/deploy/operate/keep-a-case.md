@@ -15,6 +15,6 @@ Star a case and automation leaves it alone: Auto Triage will not close it, the A
 
 ## Why it works this way
 
-Starring and assigning are the two signals a person has decided. Both guards are in code, not in a list, so no tenant setting can make automation close a case a person has claimed. Severity is raise-only for the same reason: the framework never lowers a case or removes a star.
+Starring and assigning are the two signals a person has decided. Both guards are in code, not in a list, so no tenant setting can make automation close a case a person has claimed. Severity is raise-only for the same reason: the framework never lowers a case or removes a star. A third guard needs no action from anyone: a case the AI's case analysis flagged (malicious or suspicious, a response recommended, or a star requested) is skipped by Auto Triage with the reason `AI verdict says a person must see this case`, so it waits for a person even where the star that would have protected it is still shadowed.
 
 Related: [Let Auto Triage close a case](let-auto-triage-close.md) · [Set who is on duty for assignment](on-duty.md)

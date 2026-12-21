@@ -30,7 +30,7 @@ Two rules the prompt is built around, because they are where analysts' hand-clos
 | AI Prompt `SOCFWIssueAssessment` (tenant) | model settings | Flash tier · temperature 0 · max output tokens 16000 · timeout 120s · output `Assessment.AI` · structured output off | as shipped | as shipped; raise the tier only on a measured agreement number |
 | AI Prompt `SOCFWIssueAssessment` (tenant) | eight inputs, each `SetIfEmpty` → `no content` | per the prompt master | as master | as master |
 | `EP_IR_NIST - AI` | the aiTask named `SOCFWIssueAssessment` → `aiTaskId` | authoring tenant's id | bound at install | re-bound after upgrade |
-| `SOCOptimizationConfig_V3` | `Case Analysis JOB.fields.CaseIntelRoots` (shared with the case job) | `DBotScore,File,IP,Domain,URL,WildFire,AttackPattern,Tactic` | as shipped | add a provider root (for example a new reputation feed) here and both prompts see it |
+| `SOCOptimizationConfig_V3` | `Case Analysis JOB.fields.CaseIntelRoots` (shared with the case job) | `DBotScore,File,IP,Domain,URL,WildFire,AttackPattern,Tactic` | as shipped | add a provider root (for example a new reputation feed) here and both prompts see it. For the issue prompt this is the floor, not the whole list: `SOCFWCollectIntel` also collects every root the enrichment lanes' answers wrote (`SOCFramework.EnrichFromList.intel_roots`), so a feed that writes its own root reaches the assessment without an entry here; a lane marked `intel: false` in `SOCFrameworkEnrichmentMap_NIST_IR` keeps its answers out. Over the size budget, reported roots are dropped before the configured ones |
 
 > The prompt body and its settings are created by hand on each tenant from the recipe file in the pack. The recipe is the current copy; a tenant prompt that drifts from it voids any measurement taken on that tenant.
 
@@ -59,10 +59,11 @@ config timeframe = 7d
 | Surface | What you see |
 |---|---|
 | Issue War Room and the layout's Assessment tab | Verdict, story, closure blockers; the feedback buttons record whether the analyst agreed |
-| Dataset rows `ai_reasoning` | One per assessment, joinable to the decision rows that read it |
+| Case War Room, when the case holds only this issue | The same rendered assessment as a note (tag `socfw-case-issue-assessment`), headed as standing for the case; posted once per issue, and superseded by the first case verdict once a second issue joins |
+| Dataset rows `ai_reasoning` | One per assessment: the verdict fields, plus `story` and `closure_blockers` flattened to one string each, joinable to the decision rows that read it |
 | Dataset rows `ai_feedback` | Analyst agreement, by verdict and confidence, which is how the prompt is tuned |
 | Dashboards `NIST IR - …` | Time to investigate per issue, and the would-close and would-star counts the decisions derive from this assessment |
 
 ---
 
-Verified against **soc-framework-nist-ir-ai 1.6.0** source (`SOCFWPromoteAssessment`, `SOCFWRenderAssessment`) and the prompt master page · Tenant run: **pending** · Internal mapping: Notion, AI › Issue Assessment
+Verified against **soc-framework-nist-ir-ai 1.10.0** source (`SOCFWPromoteAssessment`, `SOCFWRenderAssessment`, `SOCFWAssessmentDecisions`) and the prompt master page · Tenant run: **pending** · Internal mapping: Notion, AI › Issue Assessment

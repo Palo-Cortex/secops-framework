@@ -1,106 +1,61 @@
 # Value Metrics
 
-How the framework measures itself: MTTD, MTTC, MTTE, MTTR, dashboards,
-and the dataset they all read from.
+What the framework records about every action and decision, and how the lifecycle's dashboards turn those rows into time-to-detect, time-to-investigate, time-to-contain and analyst time saved.
 
-## The four metrics
+## One dataset
 
-The framework tracks four mean-time metrics, one per NIST IR phase plus
-detection:
+Every framework action, decision and job writes rows to `xsiam_socfw_ir_execution_raw`. Each row has an `event_type`: `command` for an action run through the universal command, and one type per decision or job (`ai_reasoning`, `ai_close_decision`, `elevate_decision`, `emergency_decision`, `auto_triage`, `case_analysis` and others). A `command` row carries, among others:
 
-| Metric | Phase    | What it measures                                    |
-|--------|----------|-----------------------------------------------------|
-| MTTD   | Detect   | Vendor-side event timestamp → alert creation       |
-| MTTC   | Contain  | Alert creation → Containment.attempted = true      |
-| MTTE   | Eradicate| Alert creation → Eradication.attempted = true      |
-| MTTR   | Recover  | Alert creation → Recovery.attempted = true         |
+| Field | What it holds |
+|---|---|
+| `universal_command`, `vendor`, `vendor_command` | The framework action, and the vendor and command that served it |
+| `action_actor` | Who asked: `analyst`, `automation`, `ai` or `issue_emergency` |
+| `execution_mode` | `shadow` or `production` |
+| `action_status`, `has_error`, `error_message` | What happened, including `simulated`, `no_instance` and `failed` |
+| `action_time_minutes`, `action_time_category` | The analyst minutes the action stands for, and its category, from `SOCActionTimeMap_V3` |
+| `lifecycle` | The lifecycle that called the action |
 
-These are the framework's primary value drivers. A SOC's "before" state
-is typically slow MTTC/MTTE/MTTR because containment, eradication, and
-recovery are manual. The framework's payoff shows up as those numbers
-collapsing once Shadow Mode flips to production.
+Because every row carries `execution_mode`, any measure can be split into what would have happened and what did.
 
-## How metrics get written
+## Analyst minutes
 
-Every action that runs through `SOCCommandWrapper` writes a record to
-the **`xsiam_socfw_ir_execution_raw`** dataset. The record includes:
+`SOCActionTimeMap_V3` gives every action a category and the minutes a person would spend doing it by hand. The universal command writes both onto each row as it runs; a tenant value set with `!setValueTags` wins over the shipped one. Every action in `SOCFrameworkActions_V3` has an entry, and an Auto Triage close carries the value of `soc-auto-triage-close`.
 
-- `playbook_name`, `playbook_id` — which playbook called the wrapper
-- `action_name` — e.g., `soc-isolate-host`
-- `action_category` — pulled from `SOCActionTimeMap_V3`
-- `action_time_minutes` — pulled from `SOCActionTimeMap_V3`
-- `execution_mode` — `shadow` or `production`
-- `phase` — analysis / containment / eradication / recovery
-- `vendor`, `product`, `category`
-- timestamps for the action and the alert it ran on
+Minutes are credited only for work that happened or would have happened: a failed call, or a simulated call with no enabled instance on the tenant (`no_instance`), records 0. The value is the sum across the issue volume, read from the tenant's own rows; the framework ships no typical figure.
 
-Dashboards roll these records up into the four MT* metrics by phase,
-category, and vendor.
+## The dashboards that read it
 
-## Two dashboards: shadow and production
+| Dashboard | Comes from | What it reads |
+|---|---|---|
+| `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics` | The NIST IR AI lifecycle, added and updated through the dashboards API by povkit | Production rows |
+| `NIST IR - Value Metrics Shadow Mode` | Same | Shadow rows only |
+| `SOCFW Framework Health - Command Errors` | `soc-optimization-unified` | Command error rate, failed commands, minutes credited to failures, failure reasons, write failures |
 
-The framework ships two parallel dashboards:
+The lifecycle's dashboards measure the lifecycle, using the framework's rows:
 
-- **`XSIAM_SOC_Value_Metrics_V3`** — filtered to `execution_mode =
-  "production"`. The real story.
-- **`XSIAM_SOC_Value_Metrics_Shadow`** — filtered to `execution_mode =
-  "shadow"`. The "if you flipped this to production right now, here's
-  what your numbers would look like" story.
+| Measure | From | To |
+|---|---|---|
+| MTTD | The issue's observation time (the point product's detection time) | The issue being created, for issues the lifecycle assessed |
+| MTTI | The issue being created | The lifecycle's verdict (the `ai_close_decision` row) |
+| MTTC | The issue being created | The first `containment` row in the dashboard's mode; plan rows are not counted |
+| Time saved | | The sum of `action_time_minutes` on `command` rows with `has_error = false`, by category |
 
-This split is the operating advantage of Shadow Mode (see [Universal
-Command & Shadow Mode](universal-command-shadow-mode.md)). During a
-preview deployment, only the Shadow dashboard has data — but it
-populates with realistic numbers from realistic alerts, not from
-synthetic load. When actions flip to production, those same alerts
-start contributing to the production dashboard, and the comparison
-between the two becomes the rollout's measurable proof.
+The issue-created time comes from `playbook_runs` (`issue_create_time`). MTTI and MTTC leave out an issue whose verdict or first containment came a day or more after it was created, so a rerun on an old issue does not count. Value widgets read the last 30 days and the two open-case tiles the last 7. A single-number tile with nothing in its window reads 0. The time-saved widgets count one row per issue, run, action and vendor command, so a run that takes several actions through one vendor command counts each.
 
-## Why not use `xsiam_playbookmetrics_raw`?
+The dashboards also show cases eradicated and recovered, alerts by source, ingestion lag and cases auto-triaged.
 
-XSIAM has a built-in playbook metrics dataset that captures wall-clock
-timings of every playbook run. The framework intentionally does not
-read from it for its primary metrics, for three reasons:
+## Why not the platform's playbook metrics
 
-- **Granularity mismatch.** Playbook metrics measure playbook duration.
-  Value metrics measure phase duration, which is action-bounded, not
-  playbook-bounded.
-- **Mode awareness.** Playbook metrics don't carry the
-  `execution_mode` field. There's no way to filter shadow vs production
-  in that dataset.
-- **Category awareness.** Playbook metrics know the playbook id, not
-  the action category — which is what dashboards need to slice by
-  endpoint / email / identity.
+XSIAM records how long every playbook run takes, and the framework leaves that to the platform. Playbook duration does not say which action ran, which actor asked, or whether it ran in shadow, and those are what the value measures need. The platform's playbook metrics stay the place to find a slow playbook.
 
-`xsiam_playbookmetrics_raw` may still be useful for performance
-debugging (which playbook is slow?) but it's not the value-metrics
-source.
+## Check that rows are arriving
 
-## Action time semantics
+```
+config timeframe = 24h
+| dataset = xsiam_socfw_ir_execution_raw
+| comp count() as rows by event_type, execution_mode
+```
 
-`SOCActionTimeMap_V3` is a Lookup that gives every action a category
-and a "if this action ran manually, how long would it take?" minutes
-estimate. The wrapper looks the action up at execution time and writes
-both fields onto the dataset record.
+**Expected:** `command` rows in the mode each action is set to, plus a row type for each decision and job that is running. An empty dataset means the dataset writer instance is missing or the lifecycle is not running, and every dashboard will read empty or 0.
 
-This matters because the *value* the framework demonstrates isn't
-"computer is faster than human" — that's obvious. The value is
-**accumulated time saved across the whole alert volume**. A 1,500-alerts-
-per-year SOC where each alert previously took 3h 8m of analyst handling
-saves a measurable, dollarable amount of time when the framework
-collapses that to ~30 seconds. The minutes-saved math runs off
-`SOCActionTimeMap_V3`'s `time_minutes` field, summed across the
-dataset.
-
-## Reading the dashboards
-
-When you open either dashboard, the layout is roughly:
-
-- **Top row** — the four big numbers (MTTD, MTTC, MTTE, MTTR), as
-  averages over the chosen time window
-- **Volume row** — alerts by category, alerts by phase outcome
-- **Distribution row** — phase duration histograms, per-action heatmap
-- **Bottom row** — running sum of analyst time saved (the dollar number)
-
-The dashboards are the framework's most visible artifact. If the
-lifecycle isn't writing to `xsiam_socfw_ir_execution_raw`, the
-dashboards stay empty — which is also a useful signal.
+Related: [Shadow Mode](../soc-optimization-unified/shadow-mode.md) · [NIST IR AI](../soc-framework-nist-ir-ai/nist-ir-ai.md)
