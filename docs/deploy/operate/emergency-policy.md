@@ -26,7 +26,7 @@ Emergency response acts on a single issue, without waiting for the case, when a 
     !SOCFWConfig command=emergency protect=host:dc-*,cidr:10.0.0.0/8 apply=yes
     ```
 
-**Expected:** the listing shows the policy's `enabled` state and the protect list. A policy that matched but was blocked by protection escalates the case to the configured severity instead of acting.
+**Expected:** the listing shows the policy's `enabled` state and the protect list. A policy that matched but was blocked by protection escalates the case to the configured severity instead of acting. A `list:` entry in `protect` or `containable_hosts` that names a list the tenant does not have or cannot read, or a `SOCFWTenantConfig` that exists but cannot be read, is never read as "nothing protected": the guarded actions are held and the case is escalated so a person decides. An action the case has already taken on the same target is reported as already done (or as shadow, when the earlier run was simulated), not as a failure.
 
 ## Why it works this way
 

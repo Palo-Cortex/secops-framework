@@ -12,6 +12,8 @@ Every framework action runs through the universal command (`SOCCommandWrapper`).
 
 The flag can be set per action, or per action *and* actor, so an analyst can run an action live from a layout button while unattended automation and AI stay shadowed. If the flag cannot be read, a changing action is simulated.
 
+A shadow row says "this would have run". When no enabled instance on the tenant serves the vendor command, it would not have: the row is still written, with `action_status = no_instance` and `action_time_minutes = 0`, and the War Room entry names the command that needs an integration. A simulated action therefore never credits time to a product the tenant does not have.
+
 ## 2. Where the switch lives
 
 | Where | Key | Shipped default | Evaluation | Production |
@@ -20,7 +22,7 @@ The flag can be set per action, or per action *and* actor, so an analyst can run
 | List `SOCFrameworkActions_V3` | `<action>.shadow_mode_by_actor.{analyst, ai, automation, issue_emergency}` | `true` for all actors on `soc-isolate-endpoint`, `soc-deisolate-endpoint`, `soc-assign-case`, `soc-close-issue-contained`, `soc-raise-case-severity`; `soc-star-case` is `false` for analyst only | leave as shipped | flip one actor at a time |
 | Tenant override (`SOCFWTenantConfig`) | `shadow.<action>.<actor>`, written by `!SOCFWConfig` | unset | unset | set here, not in the list, so the value survives pack upgrades |
 
-> The wrapper's own `shadow_mode` argument is ignored; the list and the tenant override are authoritative. A named deployment mode (`!SOCFWConfig command=mode`) sets a bundle of these flags in one step.
+> The wrapper's own `shadow_mode` argument is ignored; the list and the tenant override are authoritative. A named deployment mode (`!SOCFWConfig command=mode`) sets a bundle of these flags in one step. Naming a responding product (`!SOCFWConfig command=respond_with`) puts every live changing action that product can do back into Shadow Mode, for every actor, so nothing runs for real through a newly named product until it is turned on again; removing the name does not restore the switches.
 
 ## 3. Turn an action on
 
@@ -51,8 +53,8 @@ The `!SOCFWConfig command=status` table is the quickest second check and needs n
 
 | Surface | What you see |
 |---|---|
-| Dataset `xsiam_socfw_ir_execution_raw` | `execution_mode` on every `command` row, so any metric can be split shadow vs production |
-| War Room | One entry per shadowed action stating what it would have done and against which target |
+| Dataset `xsiam_socfw_ir_execution_raw` | `execution_mode` on every `command` row, so any metric can be split shadow vs production; `action_status` is `simulated`, or `no_instance` when nothing on the tenant serves the command |
+| War Room | One entry per shadowed action stating what it would have done and against which target, or that no enabled instance serves the command |
 | Lifecycle dashboards (for NIST IR AI: `NIST IR - Value Metrics Shadow Mode` and `NIST IR - Value Metrics`) | Each lifecycle's dashboards read `execution_mode` from the same dataset to show would-have-done against did |
 
 ## Why it is per actor
@@ -61,4 +63,4 @@ One flag per action was the original design. In practice an analyst needs to act
 
 ---
 
-Verified against **soc-optimization-unified 3.31.1** source · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Shadow Mode*
+Verified against **soc-optimization-unified** source on `main` (newer than 3.33.2) · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Shadow Mode*

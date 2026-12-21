@@ -17,15 +17,19 @@ How a change gets from your editor to a tenant: author it, run the gate, open a 
 |---|---|---|
 | `normalize_contribution.py` | A tenant export carries `_copy` suffixes, UUID ids, a non-standard version | Exports are not pack files until normalized |
 | `correlation_rule_preflight.py` | A rule would be rejected by the platform with an uninformative error | The platform's `101704` says nothing; this says which field |
+| `check_issue_field_targets.py` | A correlation rule writes into an issue field the platform owns (the blocked list and the reason for each field: `policies/restricted_issue_fields.json`) | Such a rule saves, installs and alerts without error, but the issue's playbook can be left pending |
+| `playbook_condition_lint.py` | Playbook YAML that parses but fails at runtime: a broken `${X / Y}` interpolation, an AND-impossible condition | The playbook editor prevents these by construction; hand-written YAML bypasses it |
 | `pack_prep.py` → `demisto-sdk validate --marketplace marketplacev2` | Content breaks the SDK schema | The default marketplace silently skips XSIAM content |
 | `check_contracts.py` | A Workflow playbook calls `setIssue`/`setIncident`, or writes another layer's namespace | Layer contracts are what keep lifecycles vendor-generic |
 | `run_pack_tests.py` | A test file in the pack or in `tools/` fails, or runs no tests | A test nobody runs protects nothing; each file runs in its own process because the scripts' test stubs collide in a shared one |
 | `check_readme_coverage.py` | A pack adds a script, list or list key that no page or README mentions | Capabilities nobody can find do not exist |
+| `check_private_content.py` | A prompt body, an input binding or another private pattern (`policies/private_content.json`) lands in the public tree | Reasoning stays in the private repo |
 | `check_action_args.py` | A response in `SOCFrameworkActions_V3` names a command or argument the vendor does not have, leaves out a required one, or uses a value the command does not accept | Checked against `policies/vendor_command_specs.json`, built from demisto/content by `build_command_specs.py`. Otherwise a wrong argument only shows up the first time the action runs live |
+| `check_rule_xql_practices.py` | A correlation rule the change adds or edits has more XQL-practice findings (an `alter` before the first `filter`, a function wrapped around a dataset column in a `filter`, the same JSON extraction three or more times, `dedup` before `fields`, `config case_sensitive`, no contract naming the rule) than its version on `main`; a new rule must have none | The rules already on `main` do not all meet the practices yet, so the bar is "never worse": findings go as rules are worked on. `--all` lists every rule's findings without failing |
 | `validate_shadow_mode.py --all` | A changing action ships live outside the documented policy | Shadow Mode is the safety contract |
 | `prep_docs.py --check` | A generated page is stale | The site is built from the repo; drift is a lie on the site |
 
-The CI PR gate repeats the scan for customer data, the vendor command arguments, the version-label check, JSON integrity, shadow mode, the changed packs' unit tests and SDK validation. It does not deploy anywhere: content reaches a tenant from your gate run, and production from a release.
+The CI PR gate runs `check_contribution.py --no-upload` itself, so anything added to the local gate runs on every pull request (the tenant-only steps skip themselves there). It also adds the checks that need the base branch: `check_test_data.py` (test data uses only allowed values), `check_ruff_no_new.py` (a changed file gains no ruff findings, Bandit's rules included, and a touched function has a docstring and type hints), `check_fix_test_fails_on_main.py` (a `fix` pull request's tests fail on `main`) and the `tools/` tests; see [Engineering practices](engineering-practices.md). It does not deploy anywhere: content reaches a tenant from your gate run, and production from a release.
 
 ## Describing contract entries
 

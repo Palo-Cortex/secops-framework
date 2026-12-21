@@ -11,9 +11,9 @@ One command runs every framework action. You name the action (`soc-isolate-endpo
 The command is the script `SOCCommandWrapper`. For each call it:
 
 1. Reads the action's row in the action registry list `SOCFrameworkActions_V3`: which vendors implement it (`responses`), what arguments each needs, and the action's shadow flags.
-2. Picks the vendor. The action's class (endpoint, identity, email, indicator) comes from `SOCActionClassMap_V3`; the alert's product map row (`SOCProductCategoryMap_V3`) says which vendor answers that class for this data source. A platform action with only a `Builtin` response needs no vendor. An action marked `dispatch = all_applicable` runs on every vendor that implements it.
+2. Picks the vendor. The action's class (endpoint, identity, email, indicator) comes from `SOCActionClassMap_V3`; the alert's product map row (`SOCProductCategoryMap_V3`) says which vendor answers that class for this data source. A platform action with only a `Builtin` response needs no vendor. An action marked `dispatch = all_applicable` runs on every vendor that implements it. A product the tenant has named with `!SOCFWConfig command=respond_with` wins over the product map row: one product for the whole tenant for identity and for email actions, and for endpoint actions the product named for the issue's data source (`SOCFramework.Product.key`) or the `default`. When the named product has no implementation of the action, the call is skipped and the War Room entry names the setting; no other product is tried. With nothing named, the product map row decides.
 3. Resolves Shadow Mode for the action and the actor making the call.
-4. Runs the vendor command, or simulates it, and posts the result to the War Room.
+4. Runs the vendor command, or simulates it, and posts the result to the War Room. A simulated call checks that an enabled instance serves the vendor command; when none does, the row is written with `action_status = no_instance` and no minutes, so time is never credited to a product the tenant lacks. When a live call fails (a rate limit, a timeout, a vendor error), a read-only action (enrichment or investigation) records the failure and returns a warning so the playbook continues without that result; an action that changes something still stops the playbook, so a failed isolate or block is never read as one that ran. The wrapper returns the vendor's own result and writes no copy of it under a key of its own, so playbooks and layouts read the integration's context (`DBotScore`, `File`, `IP` and so on).
 5. Writes one `command` row to `xsiam_socfw_ir_execution_raw` carrying the action, vendor, target, `execution_mode`, the analyst minutes from the time map, and the lifecycle that called it.
 
 Because the vendor is resolved from lists, the same playbook or button works on a tenant with CrowdStrike for endpoints and Entra ID for identities as on one with Defender and Okta. Swapping a vendor is a list edit, never a playbook edit.
@@ -29,6 +29,7 @@ Because the vendor is resolved from lists, the same playbook or button works on 
 | List `SOCFrameworkActions_V3` | `<action>.responses.<Vendor>.command` and its argument map | one row per action and vendor the framework knows | leave as shipped | add a row when a customer brings a vendor the pack lacks |
 | List `SOCFrameworkActions_V3` | `<action>.dispatch` | absent (one vendor) except `all_applicable` on `soc-block-domain`, `soc-block-network-indicator`, `soc-sync-on-duty`, `soc-assign-case` | leave as shipped | leave as shipped |
 | List `SOCProductCategoryMap_V3` | `ds_<source>.responses.<class>` | one row per data source the pack knows | confirm the row for each evaluation source | add rows for the customer's sources |
+| Tenant override (`SOCFWTenantConfig`) | `respond_with.identity`, `respond_with.email`, `respond_with.endpoint.<data source>`, `respond_with.endpoint.default`, written by `!SOCFWConfig command=respond_with` | unset (the product map row decides) | unset, or the product the evaluation responds with | the products that respond on this tenant; see [Tenant Configuration](tenant-configuration.md) |
 
 > The `shadow_mode` argument on the command is ignored. Shadow Mode is decided by the action registry and the tenant override; see [Shadow Mode](shadow-mode.md).
 
@@ -58,7 +59,7 @@ config timeframe = 1h
 | sort desc _time
 ```
 
-**Expected:** one row per call, `vendor` naming the integration the command chose for this tenant, `execution_mode` matching the action's shadow flag for that actor. A call that could not resolve a vendor still writes a row and says so in the War Room; the health dashboard counts it under failed commands.
+**Expected:** one row per call, `vendor` naming the integration the command chose for this tenant, `execution_mode` matching the action's shadow flag for that actor. A call that could not resolve a vendor, or whose vendor command failed, still writes a row (`action_status = failed`, `has_error = true`; `integration_unavailable` when the integration is missing or disabled) and says so in the War Room; the health dashboard and `!SOCFWHealthCheck` count it under failed commands.
 
 ## 5. What it feeds
 
@@ -84,4 +85,4 @@ config timeframe = 1h
 
 ---
 
-Verified against **soc-optimization-unified 3.31.1** source · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Universal Command*
+Verified against **soc-optimization-unified** source on `main` (newer than 3.33.2) · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Universal Command*
