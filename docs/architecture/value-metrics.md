@@ -15,7 +15,7 @@ Every framework action, decision and job writes rows to `xsiam_socfw_ir_executio
 | `action_time_minutes`, `action_time_category` | The analyst minutes the action stands for, and its category, from `SOCActionTimeMap_V3` |
 | `lifecycle` | The lifecycle that called the action |
 
-Because every row carries `execution_mode`, any measure can be split into what would have happened and what did.
+Because every row carries `execution_mode`, any measure can be split into what would have happened and what did. Every row type, and how to query it for troubleshooting and for measuring the AI, is on [The Execution Dataset](../soc-optimization-unified/execution-dataset.md).
 
 ## Analyst minutes
 

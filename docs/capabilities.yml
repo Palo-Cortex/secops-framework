@@ -81,7 +81,8 @@ soc-optimization-unified:
       does: "Every execution row carries `time_minutes` and `action_category` from `SOCActionTimeMap_V3` (tenant override wins); the dashboards sum them. Every action in `SOCFrameworkActions_V3` has an entry, and an Auto Triage close carries the value of `soc-auto-triage-close`."
     - name: "Execution dataset writer"
       asked_for: "Audit every automated action and decision."
-      does: "Posts events to an HTTP Collector through a named integration instance; never blocks a playbook."
+      does: "Posts one row per action, decision and job run to `xsiam_socfw_ir_execution_raw` through a named integration instance; never blocks a playbook. The rows are how the dashboards count, how the AI is measured, and where troubleshooting starts."
+      page: soc-optimization-unified/execution-dataset.md
     - name: "Health dashboard"
       asked_for: "Which automated actions are failing, and why?"
       does: "Command error rate, failed commands, minutes credited to failures, failure reasons, write failures."
