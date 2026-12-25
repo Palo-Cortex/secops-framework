@@ -8,7 +8,7 @@ A mode is a named bundle of switches: which automated actions run for real, whic
 
 ## 1. What it does
 
-Four modes ship in the list `SOCFWConfigModes`. Each sets the shadow flag for the same eleven automated actions and the state of the same two jobs. These four never change analyst actions, the Auto Triage threshold or window, or the emergency-response protect and role settings; those are set separately.
+Six modes ship in the list `SOCFWConfigModes`: four that step a tenant from evaluation to full automated containment, and two that set only the analyst's buttons. Each of the four sets the shadow flag for the same eleven automated actions and the state of the same two jobs. These four never change analyst actions, the Auto Triage threshold or window, or the emergency-response protect and role settings; those are set separately.
 
 | Mode | What runs for real | What stays in shadow |
 |---|---|---|
@@ -69,4 +69,4 @@ config timeframe = 1h
 
 ---
 
-Verified against **soc-optimization-unified 3.31.1** source (`SOCFWConfigModes`, `SOCFWConfig`) · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Deployment modes*
+Verified against **soc-optimization-unified 3.33.2** source (`SOCFWConfigModes`, `SOCFWConfig`) · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Deployment modes*

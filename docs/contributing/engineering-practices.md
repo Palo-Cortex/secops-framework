@@ -103,4 +103,5 @@ ruff check $(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- '*.py
 | Security | PR gate: `check_ruff_no_new.py` with Bandit's rules (S): a changed file may not gain a security finding. GitHub code scanning (CodeQL) on every pull request; Dependabot alerts. What a tool can't see: the review checklist's Security items | mypy, as the platform's own pipeline runs it |
 | Test data | PR gate: `check_test_data.py`, with exemptions and their reasons in `policies/test_data_allowed.json` | |
 | Tests first for fixes | PR gate: `check_fix_test_fails_on_main.py`. For a pull request titled `fix...` that changes code, the tests it adds or changes must fail on `main` | |
+| XQL practices in correlation rules | `check_contribution` and the PR gate (which runs `check_contribution.py --no-upload`): `check_rule_xql_practices.py`. A rule the pull request adds or edits may not have more findings than its version on `main`; a new rule has none | |
 | Review checklist | The author, before opening the pull request | An automated reviewer, once a second regular contributor or a missed problem calls for one |
