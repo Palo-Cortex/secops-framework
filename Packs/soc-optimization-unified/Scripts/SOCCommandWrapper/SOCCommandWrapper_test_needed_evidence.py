@@ -17,12 +17,17 @@ import os
 from SOCCommandWrapper_test import load_script
 
 _LISTS = os.path.join(os.path.dirname(__file__), "..", "..", "Lists")
-ACTIONS = json.load(open(os.path.join(
-    _LISTS, "SOCFrameworkActions_V3", "SOCFrameworkActions_V3_data.json")))
-PRODUCT_MAP = json.load(open(os.path.join(
-    _LISTS, "SOCProductCategoryMap_V3", "SOCProductCategoryMap_V3_data.json")))
-CLASS_MAP = json.load(open(os.path.join(
-    _LISTS, "SOCActionClassMap_V3", "SOCActionClassMap_V3_data.json")))
+
+
+def _list(name: str) -> dict:
+    """A shipped list's data, as the tenant would hold it."""
+    with open(os.path.join(_LISTS, name, name + "_data.json")) as handle:
+        return json.load(handle)
+
+
+ACTIONS = _list("SOCFrameworkActions_V3")
+PRODUCT_MAP = _list("SOCProductCategoryMap_V3")
+CLASS_MAP = _list("SOCActionClassMap_V3")
 
 ACTION = "soc-kill-process"
 COMMAND = "core-run-script-kill-process"
@@ -104,3 +109,14 @@ def test_with_no_process_named_the_simulation_skips_too():
     demisto = run({})
     assert "skipped" in said(demisto)
     assert "SHADOW MODE (Command Not Executed)" not in said(demisto)
+
+
+def test_each_named_process_is_stopped_once_and_blanks_are_dropped():
+    """
+    Given an issue that names two processes, one of them twice, and a blank
+    When the live analyst runs stop process
+    Then each process is stopped once, on that host, and nothing is sent for the blank
+    """
+    demisto = run({"Name": ["installer.exe", "", "helper.exe", "installer.exe"]}, tenant=LIVE)
+    assert sent(demisto) == [{"endpoint_ids": AGENT, "process_name": "installer.exe"},
+                             {"endpoint_ids": AGENT, "process_name": "helper.exe"}]
