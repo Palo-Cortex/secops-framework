@@ -28,7 +28,7 @@ Requires `soc-optimization-unified`, which carries the universal command and the
 | Let analysts tell us when the AI got it wrong. | Analyst feedback | Correct, wrong or missing-context against the verdict as it stood, with an optional note. | page pending |
 | Give analysts a contain button that only offers what works on this tenant. | Containment options from the layout | Computes at click time which actions the tenant can run for this issue and offers them as buttons. | page pending |
 | A printable record of the incident for the report. | War Room export | Exports the issue War Room verbatim to a printable HTML file attached to the issue. | page pending |
-| Prove our time to detect and respond improved. | Value Driver and Value Metrics dashboards | MTTD, MTTI, MTTC, cases eradicated and recovered, alerts by source, ingestion lag, cases auto-triaged, time saved by category. | page pending |
+| Prove our time to detect and respond improved. | Value Driver and Value Metrics dashboards | MTTD, MTTI, MTTC, issues contained, eradicated and recovered (live, and what Shadow Mode recorded), alerts by source, ingestion lag, cases auto-triaged, time saved by category. | page pending |
 | Add our own step to the incident response lifecycle. | Phase contract | Declares per-phase reads, writes and routing for the lifecycle; consumers validate and build rows from it. | page pending |
 
 <!-- capabilities:end -->

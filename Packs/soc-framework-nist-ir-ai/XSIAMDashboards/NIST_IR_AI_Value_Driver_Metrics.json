@@ -1,6 +1,7 @@
 {
     "dashboards_data": [
         {
+            "id": "c46dd751a18c48869b1d227c05c66f5b",
             "name": "NIST IR AI - Value Driver Metrics",
             "description": "XSIAM SOC Value Driver Metrics V3 - adds MTTD/MTTI/MTTC/MTTE/MTTR to V2.",
             "status": "ENABLED",
@@ -12,8 +13,8 @@
                             "key": "xql_1776910000005_ai",
                             "data": {
                                 "type": "Custom XQL",
-                                "width": 50,
-                                "height": 400,
+                                "width": 17,
+                                "height": 180,
                                 "phrase": "dataset = cases  \n| comp count_distinct(xdm.case.id) as total_cases  \n| sort desc total_cases\n\n\n\n\n| view graph type = single subtype = standard yaxis = total_cases ",
                                 "time_frame": {
                                     "relativeTime": 2592000000
@@ -40,11 +41,42 @@
                             }
                         },
                         {
+                            "key": "xql_1776910000001_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 17,
+                                "height": 180,
+                                "phrase": "dataset = cases  \n| filter xdm.case.status_progress = \"NEW\"  or xdm.case.status_progress  = \"UNDER_INVESTIGATION\"\n| comp count_distinct(xdm.case.id) as total_cases\n| sort desc total_cases\n\n\n\n| view graph type = single subtype = standard yaxis = total_cases ",
+                                "time_frame": {
+                                    "relativeTime": 604800000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "total_cases"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
                             "key": "xql_1776910000002_ai",
                             "data": {
                                 "type": "Custom XQL",
-                                "width": 50,
-                                "height": 400,
+                                "width": 17,
+                                "height": 180,
                                 "phrase": "dataset = cases  \n| filter xdm.case.status_progress = \"NEW\"  or xdm.case.status_progress  = \"UNDER_INVESTIGATION\"\n| filter xdm.case.starred = true\n| comp count_distinct(xdm.case.id) as total_cases  \n| sort desc total_cases\n\n\n\n\n\n| view graph type = single subtype = standard yaxis = total_cases ",
                                 "time_frame": {
                                     "relativeTime": 604800000
@@ -69,18 +101,44 @@
                                     ]
                                 }
                             }
-                        }
-                    ]
-                },
-                {
-                    "id": "row-2",
-                    "data": [
+                        },
+                        {
+                            "key": "xql_1776910000003_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 17,
+                                "height": 180,
+                                "phrase": "dataset = cases   \n| filter xdm.case.status_progress = \"RESOLVED\" and (xdm.case.status.resolution_comment  = \"Resolved by the Auto Triage Job\" or xdm.case.status.resolution_comment = \"Auto-resolved by Cortex XSIAM because all of the alerts contained in this incident are excluded or resolved\")\n| comp count_distinct(xdm.case.id) as total_cases  \n| sort desc total_cases\n\n| view graph type = single subtype = standard yaxis = total_cases ",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "total_cases"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
                         {
                             "key": "xql_1776910000007_ai",
                             "data": {
                                 "type": "Custom XQL",
-                                "width": 50,
-                                "height": 400,
+                                "width": 16,
+                                "height": 180,
                                 "phrase": "dataset = alerts\n| filter uppercase(severity) = \"CRITICAL\" or uppercase(severity) = \"HIGH\"\n| comp count_distinct(alert_id) as critical_alerts\n| view graph type = single subtype = standard yaxis = critical_alerts ",
                                 "time_frame": {
                                     "relativeTime": 2592000000
@@ -110,8 +168,8 @@
                             "key": "xql_1776910000009_ai",
                             "data": {
                                 "type": "Custom XQL",
-                                "width": 50,
-                                "height": 400,
+                                "width": 16,
+                                "height": 180,
                                 "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| comp count_distinct(data_source) as security_tools\n| view graph type = single subtype = standard yaxis = security_tools ",
                                 "time_frame": {
                                     "relativeTime": 2592000000
@@ -140,15 +198,15 @@
                     ]
                 },
                 {
-                    "id": "row-3",
+                    "id": "row-2",
                     "data": [
                         {
-                            "key": "xql_1776910000003_ai",
+                            "key": "xql_1776910000011_ai",
                             "data": {
                                 "type": "Custom XQL",
-                                "width": 50,
-                                "height": 400,
-                                "phrase": "dataset = cases   \n| filter xdm.case.status_progress = \"RESOLVED\" and (xdm.case.status.resolution_comment  = \"Resolved by the Auto Triage Job\" or xdm.case.status.resolution_comment = \"Auto-resolved by Cortex XSIAM because all of the alerts contained in this incident are excluded or resolved\")\n| comp count_distinct(xdm.case.id) as total_cases  \n| sort desc total_cases\n\n| view graph type = single subtype = standard yaxis = total_cases ",
+                                "width": 17,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| alter avg_mttd_sec = coalesce(avg_mttd_sec, 0)\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
                                 "time_frame": {
                                     "relativeTime": 2592000000
                                 },
@@ -166,7 +224,7 @@
                                             "command": {
                                                 "op": "=",
                                                 "name": "yaxis",
-                                                "value": "total_cases"
+                                                "value": "avg_mttd_sec"
                                             }
                                         }
                                     ]
@@ -174,14 +232,14 @@
                             }
                         },
                         {
-                            "key": "xql_1776910000001_ai",
+                            "key": "xql_1776910000012_ai",
                             "data": {
                                 "type": "Custom XQL",
-                                "width": 50,
-                                "height": 400,
-                                "phrase": "dataset = cases  \n| filter xdm.case.status_progress = \"NEW\"  or xdm.case.status_progress  = \"UNDER_INVESTIGATION\"\n| comp count_distinct(xdm.case.id) as total_cases\n| sort desc total_cases\n\n\n\n| view graph type = single subtype = standard yaxis = total_cases ",
+                                "width": 17,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_verdict, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mtti_min = coalesce(divide(secs, 60), 0)\n| view graph type = single subtype = standard yaxis = avg_mtti_min",
                                 "time_frame": {
-                                    "relativeTime": 604800000
+                                    "relativeTime": 2592000000
                                 },
                                 "viewOptions": {
                                     "type": "single",
@@ -197,7 +255,260 @@
                                             "command": {
                                                 "op": "=",
                                                 "name": "yaxis",
-                                                "value": "total_cases"
+                                                "value": "avg_mtti_min"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1776910000013_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 17,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = coalesce(divide(secs, 60), 0)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "avg_mttc_min"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1776910000016_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 17,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"containment\" and execution_mode = \"production\" and action_status in (\"success\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_contained\n| view graph type = single subtype = standard yaxis = issues_contained",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "issues_contained"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1776910000014_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 16,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"eradication\" and execution_mode = \"production\" and action_status in (\"success\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_eradicated\n| view graph type = single subtype = standard yaxis = issues_eradicated",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "issues_eradicated"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1776910000015_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 16,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"recovery\" and execution_mode = \"production\" and action_status in (\"success\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_recovered\n| view graph type = single subtype = standard yaxis = issues_recovered",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "issues_recovered"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "id": "row-3",
+                    "data": [
+                        {
+                            "key": "xql_1776910000008_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 25,
+                                "height": 180,
+                                "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = coalesce(divide(avg_lag_ms, 1000), 0)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "avg_lag_seconds"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1776910000017_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 25,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"containment\" and execution_mode = \"shadow\" and action_status in (\"simulated\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_would_contain\n| view graph type = single subtype = standard yaxis = issues_would_contain",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "issues_would_contain"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1776910000018_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 25,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"eradication\" and execution_mode = \"shadow\" and action_status in (\"simulated\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_would_eradicate\n| view graph type = single subtype = standard yaxis = issues_would_eradicate",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "issues_would_eradicate"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "key": "xql_1776910000019_ai",
+                            "data": {
+                                "type": "Custom XQL",
+                                "width": 25,
+                                "height": 180,
+                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"recovery\" and execution_mode = \"shadow\" and action_status in (\"simulated\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_would_recover\n| view graph type = single subtype = standard yaxis = issues_would_recover",
+                                "time_frame": {
+                                    "relativeTime": 2592000000
+                                },
+                                "viewOptions": {
+                                    "type": "single",
+                                    "commands": [
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "subtype",
+                                                "value": "standard"
+                                            }
+                                        },
+                                        {
+                                            "command": {
+                                                "op": "=",
+                                                "name": "yaxis",
+                                                "value": "issues_would_recover"
                                             }
                                         }
                                     ]
@@ -305,41 +616,10 @@
                     "id": "row-5",
                     "data": [
                         {
-                            "key": "xql_1776910000008_ai",
-                            "data": {
-                                "type": "Custom XQL",
-                                "width": 30,
-                                "height": 400,
-                                "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = divide(avg_lag_ms, 1000)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
-                                "time_frame": {
-                                    "relativeTime": 2592000000
-                                },
-                                "viewOptions": {
-                                    "type": "single",
-                                    "commands": [
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "subtype",
-                                                "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "yaxis",
-                                                "value": "avg_lag_seconds"
-                                            }
-                                        }
-                                    ]
-                                }
-                            }
-                        },
-                        {
                             "key": "xql_1776910000010_ai",
                             "data": {
                                 "type": "Custom XQL",
-                                "width": 70,
+                                "width": 100,
                                 "height": 400,
                                 "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp count(alert_id) as alert_count, avg(lag_ms) as avg_lag_ms by data_source\n| alter avg_lag_seconds = divide(avg_lag_ms, 1000)\n| fields data_source, alert_count, avg_lag_seconds\n| sort desc avg_lag_seconds\n| limit 20",
                                 "time_frame": {
@@ -352,168 +632,9 @@
                             }
                         }
                     ]
-                },
-                {
-                    "id": "row-6",
-                    "data": [
-                        {
-                            "key": "xql_1776910000011_ai",
-                            "data": {
-                                "type": "Custom XQL",
-                                "width": 20,
-                                "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = issues | alter iid = to_string(xdm.issue.id), t_obs = xdm.issue.observation_time, t_created = _insert_time | fields iid, t_obs, t_created) as i i.iid = incident_id\n| alter secs = timestamp_diff(t_created, t_obs, \"SECOND\")\n| filter secs >= 0\n| comp avg(secs) as avg_mttd_sec\n| alter avg_mttd_sec = coalesce(avg_mttd_sec, 0)\n| view graph type = single subtype = standard yaxis = avg_mttd_sec",
-                                "time_frame": {
-                                    "relativeTime": 2592000000
-                                },
-                                "viewOptions": {
-                                    "type": "single",
-                                    "commands": [
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "subtype",
-                                                "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "yaxis",
-                                                "value": "avg_mttd_sec"
-                                            }
-                                        }
-                                    ]
-                                }
-                            }
-                        },
-                        {
-                            "key": "xql_1776910000012_ai",
-                            "data": {
-                                "type": "Custom XQL",
-                                "width": 20,
-                                "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter event_type = \"ai_close_decision\"\n| comp min(_time) as t_verdict by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_verdict, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mtti_min = coalesce(divide(secs, 60), 0)\n| view graph type = single subtype = standard yaxis = avg_mtti_min",
-                                "time_frame": {
-                                    "relativeTime": 2592000000
-                                },
-                                "viewOptions": {
-                                    "type": "single",
-                                    "commands": [
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "subtype",
-                                                "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "yaxis",
-                                                "value": "avg_mtti_min"
-                                            }
-                                        }
-                                    ]
-                                }
-                            }
-                        },
-                        {
-                            "key": "xql_1776910000013_ai",
-                            "data": {
-                                "type": "Custom XQL",
-                                "width": 20,
-                                "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter phase = \"containment\" and execution_mode in (\"production\")\n| comp min(_time) as t_act by incident_id\n| join type = inner (dataset = playbook_runs | filter is_sub_playbook = false | comp min(issue_create_time) as t_issue by entity_id) as r r.entity_id = incident_id\n| alter secs = timestamp_diff(t_act, t_issue, \"SECOND\")\n| filter secs >= 0 and secs < 86400\n| comp avg(secs) as secs\n| alter avg_mttc_min = coalesce(divide(secs, 60), 0)\n| view graph type = single subtype = standard yaxis = avg_mttc_min",
-                                "time_frame": {
-                                    "relativeTime": 2592000000
-                                },
-                                "viewOptions": {
-                                    "type": "single",
-                                    "commands": [
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "subtype",
-                                                "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "yaxis",
-                                                "value": "avg_mttc_min"
-                                            }
-                                        }
-                                    ]
-                                }
-                            }
-                        },
-                        {
-                            "key": "xql_1776910000014_ai",
-                            "data": {
-                                "type": "Custom XQL",
-                                "width": 20,
-                                "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"shadow\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_erad = if(phase = \"eradication\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_erad) as erad_ms by incident_id\n| filter erad_ms != null\n| alter mtte_ms = subtract(erad_ms, first_ms)\n| filter mtte_ms > 0\n| alter mtte_minutes = divide(mtte_ms, 60000)\n| comp avg(mtte_minutes) as avg_mtte_min\n| view graph type = single subtype = standard yaxis = avg_mtte_min",
-                                "time_frame": {
-                                    "relativeTime": 2592000000
-                                },
-                                "viewOptions": {
-                                    "type": "single",
-                                    "commands": [
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "subtype",
-                                                "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "yaxis",
-                                                "value": "avg_mtte_min"
-                                            }
-                                        }
-                                    ]
-                                }
-                            }
-                        },
-                        {
-                            "key": "xql_1776910000015_ai",
-                            "data": {
-                                "type": "Custom XQL",
-                                "width": 20,
-                                "height": 400,
-                                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| filter execution_mode = \"shadow\"\n| alter t_ms = to_epoch(_time, \"millis\")\n| alter t_rec = if(phase = \"recovery\", t_ms, null)\n| comp min(t_ms) as first_ms, min(t_rec) as rec_ms by incident_id\n| filter rec_ms != null\n| alter mttr_ms = subtract(rec_ms, first_ms)\n| filter mttr_ms > 0\n| alter mttr_minutes = divide(mttr_ms, 60000)\n| comp avg(mttr_minutes) as avg_mttr_min\n| view graph type = single subtype = standard yaxis = avg_mttr_min",
-                                "time_frame": {
-                                    "relativeTime": 2592000000
-                                },
-                                "viewOptions": {
-                                    "type": "single",
-                                    "commands": [
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "subtype",
-                                                "value": "standard"
-                                            }
-                                        },
-                                        {
-                                            "command": {
-                                                "op": "=",
-                                                "name": "yaxis",
-                                                "value": "avg_mttr_min"
-                                            }
-                                        }
-                                    ]
-                                }
-                            }
-                        }
-                    ]
                 }
             ],
+            "default_dashboard_id": 1,
             "global_id": "c46dd751a18c48869b1d227c05c66f5b",
             "metadata": {
                 "params": []
@@ -842,7 +963,7 @@
             "creation_time": 1776770373957,
             "description": "Average delay (seconds) from event capture (_time) to alert record creation (alert_arrival_timestamp), across all DS-tagged sources.",
             "data": {
-                "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = divide(avg_lag_ms, 1000)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
+                "phrase": "dataset = alerts\n| alter ds_tags = arrayfilter(original_tags, \"@element\" contains \"DS:\")\n| alter ds_raw = arrayindex(ds_tags, 0)\n| alter data_source = replace(ds_raw, \"DS:\", \"\")\n| filter data_source != null\n| alter arrival_ms = to_integer(alert_arrival_timestamp)\n| alter time_ms = to_epoch(_time, \"millis\")\n| alter lag_ms = subtract(arrival_ms, time_ms)\n| filter lag_ms >= 0 and lag_ms < 86400000\n| comp avg(lag_ms) as avg_lag_ms\n| alter avg_lag_seconds = coalesce(divide(avg_lag_ms, 1000), 0)\n| view graph type = single subtype = standard yaxis = avg_lag_seconds ",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -1069,11 +1190,11 @@
         },
         {
             "widget_key": "xql_1776910000014_ai",
-            "title": "Cases Eradicated",
+            "title": "Issues Eradicated",
             "creation_time": 1776900000003,
-            "description": "Cases that reached the eradication phase. Returns as MTTE (min) once the case job runs that phase.",
+            "description": "Issues where a eradication action ran live. An action already taken on the same target for another issue counts for this one too.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(uppercase(phase) = \"ERADICATION\", incident_id, null)\n| comp count_distinct(hit) as cases_eradicated\n| view graph type = single subtype = standard yaxis = cases_eradicated",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"eradication\" and execution_mode = \"production\" and action_status in (\"success\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_eradicated\n| view graph type = single subtype = standard yaxis = issues_eradicated",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -1091,7 +1212,7 @@
                             "command": {
                                 "op": "=",
                                 "name": "yaxis",
-                                "value": "cases_eradicated"
+                                "value": "issues_eradicated"
                             }
                         }
                     ]
@@ -1110,11 +1231,11 @@
         },
         {
             "widget_key": "xql_1776910000015_ai",
-            "title": "Cases Recovered",
+            "title": "Issues Recovered",
             "creation_time": 1776900000004,
-            "description": "Cases that reached the recovery phase. Returns as MTTR (min) once the case job runs that phase.",
+            "description": "Issues where a recovery action ran live. An action already taken on the same target for another issue counts for this one too.",
             "data": {
-                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(uppercase(phase) = \"RECOVERY\", incident_id, null)\n| comp count_distinct(hit) as cases_recovered\n| view graph type = single subtype = standard yaxis = cases_recovered",
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"recovery\" and execution_mode = \"production\" and action_status in (\"success\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_recovered\n| view graph type = single subtype = standard yaxis = issues_recovered",
                 "time_frame": {
                     "relativeTime": 2592000000
                 },
@@ -1132,7 +1253,171 @@
                             "command": {
                                 "op": "=",
                                 "name": "yaxis",
-                                "value": "cases_recovered"
+                                "value": "issues_recovered"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "xsiam_socfw_ir_execution_raw"
+                ],
+                "query_uses_library": false
+            },
+            "creator_mail": "N/A",
+            "is_public": true,
+            "is_predefined": false
+        },
+        {
+            "widget_key": "xql_1776910000016_ai",
+            "title": "Issues Contained",
+            "creation_time": 1796342400000,
+            "description": "Issues where a containment action ran live. An action already taken on the same target for another issue counts for this one too.",
+            "data": {
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"containment\" and execution_mode = \"production\" and action_status in (\"success\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_contained\n| view graph type = single subtype = standard yaxis = issues_contained",
+                "time_frame": {
+                    "relativeTime": 2592000000
+                },
+                "viewOptions": {
+                    "type": "single",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "standard"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "issues_contained"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "xsiam_socfw_ir_execution_raw"
+                ],
+                "query_uses_library": false
+            },
+            "creator_mail": "N/A",
+            "is_public": true,
+            "is_predefined": false
+        },
+        {
+            "widget_key": "xql_1776910000017_ai",
+            "title": "Issues XSIAM Would Contain",
+            "creation_time": 1796342400000,
+            "description": "Issues where a containment action was recorded in Shadow Mode and an integration was there to run it. Nothing was changed.",
+            "data": {
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"containment\" and execution_mode = \"shadow\" and action_status in (\"simulated\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_would_contain\n| view graph type = single subtype = standard yaxis = issues_would_contain",
+                "time_frame": {
+                    "relativeTime": 2592000000
+                },
+                "viewOptions": {
+                    "type": "single",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "standard"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "issues_would_contain"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "xsiam_socfw_ir_execution_raw"
+                ],
+                "query_uses_library": false
+            },
+            "creator_mail": "N/A",
+            "is_public": true,
+            "is_predefined": false
+        },
+        {
+            "widget_key": "xql_1776910000018_ai",
+            "title": "Issues XSIAM Would Eradicate",
+            "creation_time": 1796342400000,
+            "description": "Issues where a eradication action was recorded in Shadow Mode and an integration was there to run it. Nothing was changed.",
+            "data": {
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"eradication\" and execution_mode = \"shadow\" and action_status in (\"simulated\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_would_eradicate\n| view graph type = single subtype = standard yaxis = issues_would_eradicate",
+                "time_frame": {
+                    "relativeTime": 2592000000
+                },
+                "viewOptions": {
+                    "type": "single",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "standard"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "issues_would_eradicate"
+                            }
+                        }
+                    ]
+                }
+            },
+            "support_time_range": true,
+            "additional_info": {
+                "query_tables": [
+                    "xsiam_socfw_ir_execution_raw"
+                ],
+                "query_uses_library": false
+            },
+            "creator_mail": "N/A",
+            "is_public": true,
+            "is_predefined": false
+        },
+        {
+            "widget_key": "xql_1776910000019_ai",
+            "title": "Issues XSIAM Would Recover",
+            "creation_time": 1796342400000,
+            "description": "Issues where a recovery action was recorded in Shadow Mode and an integration was there to run it. Nothing was changed.",
+            "data": {
+                "phrase": "dataset = xsiam_socfw_ir_execution_raw\n| alter hit = if(event_type = \"command\" and lowercase(phase) = \"recovery\" and execution_mode = \"shadow\" and action_status in (\"simulated\", \"duplicate\"), incident_id, null)\n| comp count_distinct(hit) as issues_would_recover\n| view graph type = single subtype = standard yaxis = issues_would_recover",
+                "time_frame": {
+                    "relativeTime": 2592000000
+                },
+                "viewOptions": {
+                    "type": "single",
+                    "commands": [
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "subtype",
+                                "value": "standard"
+                            }
+                        },
+                        {
+                            "command": {
+                                "op": "=",
+                                "name": "yaxis",
+                                "value": "issues_would_recover"
                             }
                         }
                     ]
