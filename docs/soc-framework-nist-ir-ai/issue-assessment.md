@@ -66,4 +66,4 @@ config timeframe = 7d
 
 ---
 
-Verified against **soc-framework-nist-ir-ai 1.10.0** source (`SOCFWPromoteAssessment`, `SOCFWRenderAssessment`, `SOCFWAssessmentDecisions`) and the prompt master page · Tenant run: **pending** · Internal mapping: Notion, AI › Issue Assessment
+Verified against **soc-framework-nist-ir-ai 1.10.1** source (`SOCFWPromoteAssessment`, `SOCFWRenderAssessment`, `SOCFWAssessmentDecisions`) and the prompt master page · Tenant run: **pending** · Internal mapping: Notion, AI › Issue Assessment

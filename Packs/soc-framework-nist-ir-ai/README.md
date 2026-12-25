@@ -184,7 +184,7 @@ Keep the interval well clear of run duration. Runs take minutes on a busy tenant
 
 The layout section shows the case verdict beneath the issue assessment where the case JOB has also run, with a note that the case verdict is the one to act on when they differ.
 
-**Cost and concurrency.** One Flash call per issue on the trigger path, so both scale with issue volume. This is the step to watch on a busy tenant — measure wall time in shadow before pointing a high-volume trigger at this playbook.
+**Cost and concurrency.** One Flash call per issue on the trigger path, so both scale with issue volume. This is the step to watch on a busy tenant — measure wall time in shadow before pointing a high-volume trigger at this playbook. Each `ai_reasoning` row records the size of the reply (`prompt_output_bytes`, `prompt_output_tokens_est`, characters divided by four); the prompt's input size is not recorded, because the platform assembles it from the input bindings. Token and compute cost stay on the tenant's LLM consumption dashboard.
 
 **If every verdict comes back `inconclusive`**, the contract is not reaching the prompt. Check that `SOCFrameworkNormalizeMap_NIST_IR` and `SOCFrameworkEnrichmentMap_NIST_IR` are installed and parse, and that the alert's source has a category in `SOCProductCategoryMap_V3` — a source with no category falls through to `generic`, which has no `Artifacts.*` structure and fires no enrichment lanes.
 
