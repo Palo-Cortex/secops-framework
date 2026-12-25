@@ -51,3 +51,11 @@ def test_attempts_count_each_time_a_case_is_picked() -> None:
     column = source_of(query, "sum", "attempts")
     assert re.search(r"\b" + column + r' = if\(action_actor = "framework", 1, 0\)', query)
     assert source_of(query, "sum", "analyses") == "produced"
+
+
+def test_the_watermark_carries_when_each_produced_pass_ran() -> None:
+    """The selector counts analyses inside its rate window, so it needs the time of each produced pass, not only their total."""
+    query = watermark_query()
+    m = re.search(r"\b(\w+) = if\(produced = 1, _time, null\)", query)
+    assert m, "no column holds the time of a produced pass"
+    assert source_of(query, "values", "analysis_times") == m.group(1)

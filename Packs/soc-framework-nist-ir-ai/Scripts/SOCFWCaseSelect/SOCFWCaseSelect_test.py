@@ -311,3 +311,39 @@ def test_the_reply_seen_inside_the_job_reads_as_empty():
     stats = ctx["SOCFramework.Case.SelectStats"]
     assert picked(ctx) == ["52254"]
     assert stats["case_reads_empty"] == 1 and "{'response': ''}" in stats["case_read_note"]
+
+
+def analysed(case_id, issues, hours_ago):
+    """A watermark row for a case with one produced pass at each of hours_ago, all at the same issue count."""
+    return {"case_id": str(case_id), "analyses": len(hours_ago), "attempts": len(hours_ago),
+            "analysed_issue_count": issues, "analysed_covered_issues": issues,
+            "analysed_total_issues": issues,
+            "analysis_times": [NOW_MS - int(h * 60 * 60 * 1000) for h in hours_ago]}
+
+
+def test_analyses_older_than_the_rate_window_do_not_count_against_the_cap():
+    """
+    Given a slow attack: a case analysed twice, the last time at 17 issues, both passes
+    more than the rate window ago
+    When the case has grown to 25 issues
+    Then it is analysed again, because the cap counts analyses inside the window, not
+    over the case's life
+    """
+    watermark = json.dumps([analysed(52806, 17, hours_ago=[8, 7])])
+    ctx = run([case(52806, alert_count=25)], max_analyses="2", analysis_rate_hours="6",
+              watermark_rows=watermark)
+    assert picked(ctx) == ["52806"]
+    assert ctx["SOCFramework.Case.SelectStats"]["skipped_max_analyses"] == 0
+
+
+def test_analyses_inside_the_rate_window_still_reach_the_cap():
+    """
+    Given a case analysed twice inside the rate window
+    When it has grown again
+    Then it is skipped at the cap, as a fast-growing case is today
+    """
+    watermark = json.dumps([analysed(52806, 17, hours_ago=[2, 1])])
+    ctx = run([case(52806, alert_count=25)], max_analyses="2", analysis_rate_hours="6",
+              watermark_rows=watermark)
+    assert picked(ctx) == []
+    assert ctx["SOCFramework.Case.SelectStats"]["skipped_max_analyses"] == 1
