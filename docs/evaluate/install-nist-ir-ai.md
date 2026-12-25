@@ -23,7 +23,7 @@ From the Playground:
 !SOCFWPackManager action=apply pack_id=soc-framework-nist-ir-ai
 ```
 
-This delivers the scripts, the two layouts and their rule, the lists, and the `SOC Case Analysis` job definition (installed off). Confirm the scripts landed: Settings → Automations should list `SOCFWCollectIntel`, `SOCFWRenderAssessment`, `SOCFWPromoteAssessment`, `SOCFWCloseDecision`, `SOCFWCaseIterationSetup` and `SOCFWCaseVerdictReport`.
+This delivers the scripts, the two issue layouts and their two layout rules, the case layout and its case layout rule, the lists, the two case JOB playbooks, and the `SOC Case Analysis` and `SOC Case Response` job definitions (both installed off). Confirm the scripts landed: Settings → Automations should list `SOCFWCollectIntel`, `SOCFWRenderAssessment`, `SOCFWPromoteAssessment`, `SOCFWAssessmentDecisions`, `SOCFWCloseDecision`, `SOCFWCaseIterationSetup`, `SOCFWCaseVerdictReport`, `SOCFWCaseResponse` and `SOCFWCaseContractWrite`.
 
 ## 2. Create the two AI Prompts
 
@@ -111,7 +111,20 @@ config timeframe = 30d
 | sort desc issues
 ```
 
-The platform applies its own floor underneath any rule. Automation rules act on Medium and higher severity issues, on Low severity Analytic issues (`MAGNIFIER` in the `issues` dataset), and on Low severity ABIOC issues (`ANALYTICS_BIOC`) tagged Identity or Cloud. A Low issue raised by a correlation rule never starts a playbook, however the rule is written. If a Low issue you expected is missing from the lifecycle, check its detection method and category before touching the rule.
+The platform applies its own floor underneath any rule. Automation rules act on Medium and higher severity issues, on Low severity Analytic issues (`MAGNIFIER` in the `issues` dataset), and on Low severity ABIOC issues (`ANALYTICS_BIOC`) tagged Identity or Cloud. A Low issue raised by a correlation rule never starts a playbook, however the rule is written.
+
+The vendor packs work within that floor. Each pack's schema page carries its exact rule:
+
+| Vendor rule | Drops | Raises Low to Medium when |
+|---|---|---|
+| CrowdStrike Falcon | Informational detections left after the raise | Low or Informational, and the tactic is Execution, Command and Control, Credential Access, Lateral Movement or Discovery, or CrowdStrike's own triage calls it a true positive (never one it calls a false positive) |
+| CrowdStrike Falcon Identity Protection | Informational detections left after the raise | Low, and the tactic is one of the five above |
+| CrowdStrike Falcon SaaS | Informational detections | never |
+| Microsoft Graph: Defender Endpoint, Defender for Identity, Defender for Cloud, Defender for Cloud Apps, Entra ID Protection, Purview DLP | Informational alerts | Low, and the tactic is one of the five above or Persistence |
+
+A raised issue says so at the end of its description (`severity raised by SOCFW`).
+
+If a Low issue you expected is missing from the lifecycle, check its detection method and category before touching the rule. An analyst who thinks a Low issue matters can start the lifecycle on it by hand: the **Run lifecycle** button on `NIST IR Default Issue Layout` (`SOCFWRunLifecycle`) starts the entry playbook named by the `Lifecycle` entry in `SOCOptimizationConfig_V3`, `EP_IR_NIST - AI` when unset, and leaves an issue already on that playbook alone.
 
 Keep the rule under the tenant's playbook throughput. Each matching issue starts its own run, and runs above what the tenant processes per hour wait in a queue, delaying every issue behind them. Volume grows without warning when a data source is connected: a new identity source fires new-baseline analytics (new country, new operating system) for every user until profiles settle. With the detection-method branch in place, every one of those Low Analytic issues starts its own run. After connecting a source, watch how many issues actually start the playbook each hour:
 
@@ -142,7 +155,7 @@ The automation rule is set by hand. The layout rules install with the pack, but 
 
 1. Open both uploaded playbooks: no missing-component warning, and the two tasks show their prompt names.
 2. Run `EP_IR_NIST - AI` on one issue from the Playbooks page. The issue's War Room shows the rendered verdict, and context holds `Assessment.AI`.
-3. Open the issue: the layout shows the **Assessment** tab with the verdict, the containment and feedback buttons, and the **Context** tab. If the Assessment section is missing, the layout rule did not install; re-upload the whole pack zipped, since a layout rule cannot be uploaded on its own.
+3. Open the issue: the layout shows the **Assessment** tab with the verdict, the containment and feedback buttons, and the **Context** tab. If the Assessment section is missing, the layout rules did not install; re-upload the whole pack zipped, since a layout rule cannot be uploaded on its own. Open the issue's case: the **Case Analysis** tab is there, with its verdict, response plan and scope sections empty until case analysis has run, and the **Run Response Plan** button.
 4. Query the execution dataset:
 
 ```
@@ -153,7 +166,7 @@ config timeframe = 1h
 | sort desc _time
 ```
 
-**Expected:** an `ai_reasoning` row for the issue, and one decision row each from close, elevate and emergency, all `execution_mode = shadow` in evaluation mode. `!SOCFWHealthCheck` shows **JOB: SOC Case Analysis** on with your owner.
+**Expected:** an `ai_reasoning` row for the issue, and one decision row each from close, elevate and emergency, all `execution_mode = shadow` in evaluation mode. `!SOCFWHealthCheck` shows **JOB: SOC Case Analysis** on with your owner, and **JOB: SOC Case Response** off (it ships off; `!SOCFWConfig command=job job="SOC Case Response" value=on apply=yes` turns it on).
 
 ## Next
 
@@ -164,4 +177,4 @@ config timeframe = 1h
 
 ---
 
-Verified against **soc-framework-nist-ir-ai 1.6.0** and the AI playbooks' source · Tenant run: **pending** · Internal mapping: Notion, Evaluate track › AI layer
+Verified against **soc-framework-nist-ir-ai 1.10.0** and the AI playbooks' source · Tenant run: **pending** · Internal mapping: Notion, Evaluate track › AI layer

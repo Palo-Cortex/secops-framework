@@ -4,6 +4,14 @@ Write content that fits the framework and get it through the gates: the contract
 
 <div class="grid cards" markdown>
 
+-   **Use framework actions**
+
+    ---
+
+    Call an action from your own playbook with one task, and get vendor routing, Shadow Mode and dashboard rows with it.
+
+    [Call a framework action →](call-a-framework-action.md)
+
 -   **Architecture**
 
     ---

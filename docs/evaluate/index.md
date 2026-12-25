@@ -56,7 +56,7 @@ Agreed with the customer, in writing, before anything is installed:
 
 1. [Install the SOC Framework](install.md): Package Manager, the pack, two collectors, two writers, `mode=pov`, health check. The framework alone does nothing on an issue.
 2. [Install NIST IR AI](install-nist-ir-ai.md): the lifecycle. The pack, two prompts, two hand-uploaded playbooks (including the entry point, which is lifecycle content that calls the framework), bindings, the automation rule sized on the tenant, the case job.
-3. *Hand-made tenant settings*: confirm the automation rule and layout rule by hand, since the framework cannot check them.
+3. *Hand-made tenant settings*: confirm the automation rule and the two layout rules by hand, since the framework cannot check them.
 
 Evidence: `!SOCFWHealthCheck` with no `FAIL`; one issue run through the entry point with a verdict.
 

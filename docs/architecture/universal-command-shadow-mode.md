@@ -1,100 +1,46 @@
-# Universal Command & Shadow Mode
+# Universal Command and Shadow Mode
 
-How every action in the framework is gated, and how to flip from preview
-to production.
+Why every framework action runs through one command, and why whether it runs for real is decided per action and per actor. For the switches and the steps, read the Reference pages: [Universal Command](../soc-optimization-unified/universal-command.md), [Shadow Mode](../soc-optimization-unified/shadow-mode.md) and [Deployment Modes](../soc-optimization-unified/deployment-modes.md).
 
-## Universal Command
+## One command between the request and the vendor
 
-The framework never invokes vendor commands directly. Every containment,
-eradication, or recovery action goes through a single wrapper script:
-**`SOCCommandWrapper`**.
+A playbook, a layout button or a job never calls a vendor directly. It names a framework action, such as `soc-isolate-endpoint` or `soc-revoke-tokens`, and the universal command (`SOCCommandWrapper`) does the rest: it picks the vendor for this issue from lists, decides whether the action runs for real, runs or simulates it, and writes one row to `xsiam_socfw_ir_execution_raw`.
 
-When a phase playbook needs to "isolate the host" or "reset the user
-password," it calls `SOCCommandWrapper` with an action name like
-`soc-isolate-host` or `soc-reset-password`. The wrapper:
+Three things follow from putting one command in that position:
 
-1. Looks up the action in `SOCFrameworkActions_V3` to find which vendor
-   integration handles it
-2. Reads the `shadow_mode` flag for that action
-3. Either executes the vendor command (production) or writes a
-   simulated entry to the warroom and dataset (shadow mode)
-4. Writes the execution record to `xsiam_socfw_ir_execution_raw`
+- **Vendor-independent content.** The same playbook or button works whether the tenant isolates hosts with Cortex XDR, CrowdStrike or Defender. Swapping a vendor is a list change, never a playbook change.
+- **One record of every action.** Every call writes the same row, shadowed or live, so the dashboards and the audit trail read one dataset.
+- **One place to hold an action back.** Shadow Mode lives in the command, so nothing that calls it can get around it.
 
-This indirection is the framework's most important single design
-choice. It lets every alert show the *full* lifecycle that would run —
-including which actions would have fired against which assets — without
-touching anything in the customer's environment until they're ready.
+## Shadow Mode: would have run, against did run
 
-## Shadow Mode
+A changing action in Shadow Mode prints what it would have done and against which target, and writes its row with `execution_mode = shadow`, without calling the vendor. Read-only actions, such as enrichment, always run. An unreadable flag means simulated.
 
-Shadow Mode is the framework's safe-by-default execution mode. When an
-action's `shadow_mode` flag is `true`:
+This is what lets a tenant run the whole lifecycle on real issues from the first day. The rows show which actions would have fired, on which assets, how often and how fast, before anything in the environment changes.
 
-- The wrapper logs what *would* have happened to the warroom
-- The execution dataset captures the action as if it ran
-- Downstream playbooks see a "success" response and continue
-- The vendor integration is never called
+## Why per action and per actor
 
-When the flag is `false`, the wrapper actually executes the vendor
-command. Same code path either side; just one boolean flips.
+The flag is set for each action, and within an action for each actor that can call it:
 
-## The single source of truth
+| Actor | Who calls the action |
+|---|---|
+| `analyst` | A person, from a layout button |
+| `automation` | A playbook or job acting on its own, such as starring or assignment |
+| `ai` | A lifecycle decision made from an AI verdict, such as closing an issue |
+| `issue_emergency` | Emergency response acting on one issue before the case is analysed |
 
-Shadow mode is set in **one place**: `SOCFrameworkActions_V3`, per
-action. Every action has its own `shadow_mode: true|false`.
+One flag per action would force a choice between letting an analyst isolate a host now and keeping automation from doing the same thing unattended. Per actor, both are true at once, and the move to production happens one action and one actor at a time.
 
-```
-SOCFrameworkActions_V3
-├── soc-isolate-host       → shadow_mode: true
-├── soc-reset-password     → shadow_mode: true
-├── soc-revoke-tokens      → shadow_mode: true
-├── soc-block-domain       → shadow_mode: true
-└── ...
-```
+## How a tenant moves to production
 
-`SOCCommandWrapper` reads this list directly. **It does not read
-`args.shadow_mode` from the calling playbook** — that argument is
-preserved only for backward compatibility and is ignored. The list is
-authoritative.
+Nothing about the move changes a playbook. Each step is a setting written to the tenant override `SOCFWTenantConfig` with `!SOCFWConfig`, so it survives pack upgrades and is recorded as a `config_change` row. The usual order is a deployment mode at a time:
 
-This has one important consequence: **flipping a pack to production is
-one edit per action**. There's no script to run, no dashboard to update,
-no environment variable to flip. You change the boolean in
-`SOCFrameworkActions_V3` and the next time the action runs it executes
-for real.
+1. `pov`: everything that changes something is in shadow except starring, assignment and the AI close of benign issues.
+2. `star_and_triage`, then `contain_identity_and_hosts`, then `contain_all`, each as the customer approves what the shadow rows showed.
+3. `contain_by_analysts`, at any point, to let analysts' Contain and Undo Containment buttons act for real without changing what automation does.
 
-## What Shadow Mode is NOT
+Edit the shipped lists only if you want the change gone on the next upgrade; a customer's choices go through `!SOCFWConfig`.
 
-- **Not** a global toggle. There's no master switch. Every action
-  is independently flag-able. This is intentional — production rollouts
-  proceed action-by-action as confidence builds.
-- **Not** a development feature. Shadow mode is a *deployment* feature.
-  PoVs run entirely in shadow. Production rollouts flip actions over
-  as the customer signs off on each one.
+## Reading the two side by side
 
-## A typical rollout
-
-A common deployment pattern:
-
-1. **Day 0** — pack installed, all actions in shadow mode. Lifecycle
-   runs end-to-end on real alerts; nothing actually changes.
-2. **Week 1** — analyst reviews the shadow execution log, confirms the
-   right actions fire on the right alerts. Customer signs off.
-3. **Phase 1 production** — flip the lowest-risk actions (e.g.,
-   logging-only ACL adds, tag-only quarantines). Eradication and
-   Recovery stay in shadow.
-4. **Phase 2 production** — flip Containment actions (host isolation,
-   user disable). Eradication still in shadow.
-5. **Phase 3 production** — flip Eradication and Recovery.
-
-Each step is one edit per action in `SOCFrameworkActions_V3`. The
-playbooks don't change. The contracts don't change. Only the boolean.
-
-## Where to look in the dataset
-
-Every wrapper invocation writes to `xsiam_socfw_ir_execution_raw` with
-an `execution_mode` field set to either `shadow` or `production`. The
-[Value Metrics](value-metrics.md) dashboards pivot on this field — there
-are two dashboards, one filtered to shadow and one to production, so
-you can watch the same lifecycle behavior with and without the actions
-firing.
+Every row carries `execution_mode`, so any measure can be split into shadow and production. The lifecycle's dashboards do this: `NIST IR - Value Metrics Shadow Mode` reads only shadow rows, and `NIST IR - Value Metrics` and `NIST IR - Value Driver Metrics` read production rows. See [Value metrics](value-metrics.md).
