@@ -139,4 +139,4 @@ config timeframe = 24h
 
 ---
 
-Verified against **soc-optimization-unified** and **soc-framework-nist-ir-ai 1.10.0** writer scripts on `main` · Tenant run: **pending**
+Verified against **soc-optimization-unified** and **soc-framework-nist-ir-ai 1.10.1** writer scripts on `main` · Tenant run: **pending**
