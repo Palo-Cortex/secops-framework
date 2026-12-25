@@ -104,3 +104,24 @@ def test_model_text_is_escaped_in_the_layout(monkeypatch):
     ai = dict(ANSWER, story=["subject was <b>Invoice</b> & more"])
     html = render(monkeypatch, {"Assessment": {"AI": ai}})
     assert "&lt;b&gt;Invoice&lt;/b&gt; &amp; more" in html
+
+
+# A control acting on the thing (a blocked process, a quarantined message) is not
+# the host or account being contained, so the badge names what the control did.
+@pytest.mark.parametrize("exposure,label", [
+    ("attempted", "Blocked by a security control"),
+    ("none", "Blocked by a security control"),
+    ("delivered", "Remediated by a security control"),
+    ("executed", "Remediated by a security control"),
+    ("unknown", "Stopped by a security control"),
+])
+def test_a_control_that_acted_is_named_for_what_it_did(monkeypatch, exposure, label):
+    ai = dict(ANSWER, exposure=exposure, already_contained=True)
+    html = render(monkeypatch, {"Assessment": {"AI": ai}})
+    assert label in html
+    assert "contained" not in html.lower()
+
+
+def test_no_control_badge_when_nothing_acted(monkeypatch):
+    html = render(monkeypatch, {"Assessment": {"AI": dict(ANSWER, already_contained=False)}})
+    assert "security control" not in html

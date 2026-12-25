@@ -39,6 +39,16 @@ EXPOSURE_NOTE = {
     "unknown": "exposure unknown",
 }
 
+# already_contained means a control already acted on the thing itself (a blocked
+# process, a quarantined message), not that the host or account was contained.
+# The badge says what the control did so analysts don't read it as isolation.
+CONTROL_ACTED = {
+    "none": "Blocked by a security control",
+    "attempted": "Blocked by a security control",
+    "delivered": "Remediated by a security control",
+    "executed": "Remediated by a security control",
+}
+
 
 def esc(value):
     """Model output and artifact values carry attacker-controlled text: email
@@ -150,7 +160,7 @@ def main():
         if exposure:
             head += _badge(EXPOSURE_NOTE.get(exposure, exposure), "#1a237e") + "&nbsp;"
         if contained:
-            head += _badge("Already contained", "#2e7d32") + "&nbsp;"
+            head += _badge(CONTROL_ACTED.get(exposure, "Stopped by a security control"), "#2e7d32") + "&nbsp;"
         if escalate:
             head += _badge("Needs an analyst", "#c62828")
         out += f"<div style='margin-bottom:12px;'>{head}</div>"

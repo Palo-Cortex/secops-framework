@@ -71,7 +71,7 @@ def test_the_decision_sits_on_the_first_lines():
     lines = ra.render(ANSWER).split("\n")
     assert lines[0] == "🔴 **ASSESSMENT** — MALICIOUS   ●●● high"
     assert lines[2] == "  action        escalate to an analyst"
-    assert lines[3] == "  exposure      executed on the asset   ·  already contained"
+    assert lines[3] == "  exposure      executed on the asset   ·  remediated by a security control"
 
 
 @pytest.mark.parametrize("obj,action", [
@@ -134,3 +134,19 @@ def test_a_bad_blocker_limit_falls_back_to_the_default(monkeypatch):
     obj = dict(ANSWER, closure_blockers=[f"b{i}" for i in range(9)])
     out = run_main(monkeypatch, {"Assessment.AI": obj}, {"max_blockers": "lots"})
     assert f"  · … and {9 - ra.MAX_BLOCKER_LINES} more" in out
+
+
+@pytest.mark.parametrize("exposure,note", [
+    ("attempted", "blocked by a security control"),
+    ("delivered", "remediated by a security control"),
+    ("unknown", "stopped by a security control"),
+])
+def test_a_control_that_acted_is_named_for_what_it_did(exposure, note):
+    line = ra.render(dict(ANSWER, exposure=exposure)).split("\n")[3]
+    assert line.endswith("·  " + note)
+    assert "contained" not in line
+
+
+def test_no_control_note_when_nothing_acted():
+    line = ra.render(dict(ANSWER, already_contained=False)).split("\n")[3]
+    assert "·" not in line

@@ -30,6 +30,15 @@ EXPOSURE_NOTE = {
     'unknown': 'unknown',
 }
 
+# already_contained means a control already acted on the thing itself (a blocked
+# process, a quarantined message), not that the host or account was contained.
+CONTROL_ACTED = {
+    'none': 'blocked by a security control',
+    'attempted': 'blocked by a security control',
+    'delivered': 'remediated by a security control',
+    'executed': 'remediated by a security control',
+}
+
 # Past this the entry trips XSIAM's Partial View truncation.
 MAX_STORY_LINES = 6
 MAX_BLOCKER_LINES = 6
@@ -116,7 +125,8 @@ def render(obj, max_blockers=MAX_BLOCKER_LINES):
         "",
         f"  action        {action}",
         f"  exposure      {EXPOSURE_NOTE.get(exposure, exposure)}"
-        + ("   ·  already contained" if obj.get('already_contained') else ""),
+        + (f"   ·  {CONTROL_ACTED.get(exposure, 'stopped by a security control')}"
+           if obj.get('already_contained') else ""),
     ]
 
     facts = [
