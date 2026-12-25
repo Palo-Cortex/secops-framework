@@ -222,30 +222,39 @@ SETTINGS = [
 ]
 
 
+def _wrapper_products(script: types.ModuleType, action: str, entry: dict, ctx: dict, config: dict | None) -> list:
+    """The products the wrapper's own planning step picks for the action; none when it skips."""
+    call = {"action": action, "ctx": ctx, "output_key": None, "shadow_mode": True, "tags": [],
+            "tenant_config": config}
+    plan = script._plan(call, entry, script._dispatch_mode(action, entry)) or []
+    return sorted(vendor for vendor, binding in plan if binding)
+
+
 def test_the_buttons_and_the_wrapper_pick_the_same_products() -> None:
     """Given every shipped action and data source, with nothing set and with several settings,
-    when the wrapper routes the action and the buttons work out its products, then both name
+    when the wrapper plans the action and the buttons work out its products, then both name
     the same products. A difference means a link would be offered for one product and the
     click sent to another."""
     sys.path.insert(0, WRAPPER)
-    import SOCCommandWrapper_test_effective_config as wrapper  # noqa: PLC0415
+    import SOCCommandWrapper_test_effective_config as shipped  # noqa: PLC0415
 
-    differences = []
+    # The wrapper is loaded once: loading it per case takes minutes where no bytecode is kept.
+    script, tenant = shipped.load_script()
+    tenant._command_responses = {"getList": [{"Contents": json.dumps(shipped.CLASS_MAP)}]}
+    differences, compared = [], 0
     for respond_with in SETTINGS:
-        tenant_config = None if respond_with is None else {"respond_with": respond_with}
-        for source in sorted(wrapper.SOURCES):
-            product = wrapper.SOURCES[source]
-            ctx = {"SOCFramework": {"Product": {"key": source, "response": product.get("response"),
+        config = None if respond_with is None else {"respond_with": respond_with}
+        for source, product in sorted(shipped.SOURCES.items()):
+            ctx = {"SOCFramework": {"RunID": "run-1",
+                                    "Product": {"key": source, "response": product.get("response"),
                                                 "responses": product.get("responses")}}}
-            for action, entry in wrapper.ACTIONS.items():
-                responses = entry.get("responses") or {}
-                # A dispatch with a command is a product the wrapper picked, even when it
-                # then held the call (a customer value not set). One without a command is
-                # the wrapper finding no product that can do the action.
-                picked = sorted(d["vendor"] for d in wrapper._route(action, source, tenant_config)["dispatches"]
-                                if d.get("command"))
-                routed = SOCFWPhaseActions.routed_vendors(entry, wrapper.CLASS_MAP.get(action), ctx, tenant_config)
-                considered = sorted(vendor for vendor in routed if vendor in responses)
+            tenant._context = ctx
+            for action, entry in shipped.ACTIONS.items():
+                picked = _wrapper_products(script, action, entry, ctx, config)
+                routed = SOCFWPhaseActions.routed_vendors(entry, shipped.CLASS_MAP.get(action), ctx, config)
+                considered = sorted(vendor for vendor in routed if entry["responses"].get(vendor))
+                compared += bool(picked)
                 if picked != considered:
                     differences.append((respond_with, source, action, picked, considered))
     assert differences == [], "{} differences, first: {}".format(len(differences), differences[:3])
+    assert compared, "the wrapper picked no product at all, so nothing was compared"
