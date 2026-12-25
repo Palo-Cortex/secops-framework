@@ -34,8 +34,8 @@ Two consequences of the test:
 | Shadow Mode per action and per actor; the tenant override `SOCFWTenantConfig`; `!SOCFWConfig`; deployment modes | The decisions: issue assessment, promote and render, emergency response, elevate case, close decision, and the order they run in |
 | Policy *mechanisms*: authority levels, environment tiers, the phase plan builder and executor | Policy *content*: which phases exist, which actions each may call, the closure bar (`SOCFWClosurePolicy`), the elevate and emergency rules |
 | The execution dataset `xsiam_socfw_ir_execution_raw`, the case ledger, the dataset writers, the collectors | The case analysis job, the case analysis phase, the case verdict |
-| Value accounting: `SOCActionTimeMap_V3`, minutes on every row | The issue and case layouts, the layout rule, the feedback and containment buttons |
-| Health check, framework health dashboard, Package Manager | The lifecycle's dashboards (`NIST IR - … (AI)`), which read the framework's dataset |
+| Value accounting: `SOCActionTimeMap_V3`, minutes on every row | The issue and case layouts, the layout rules, the feedback and containment buttons |
+| Health check, framework health dashboard, Package Manager | The lifecycle's dashboards (`NIST IR - …`), which read the framework's dataset |
 | Auto Triage and Analyst Assignment jobs (they act on cases through framework actions, with no phase) | The phase contract `SOCFrameworkPhaseContract_V3` (what each NIST phase reads and writes) |
 
 ## 4. Why the line matters
