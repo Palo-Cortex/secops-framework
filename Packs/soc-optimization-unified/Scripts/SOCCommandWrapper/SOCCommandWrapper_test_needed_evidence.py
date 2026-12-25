@@ -33,11 +33,15 @@ ACTION = "soc-kill-process"
 COMMAND = "core-run-script-kill-process"
 SOURCE = "ds_panw_xdr_agent"
 AGENT = "0a1b2c3d4e5f60718293a4b5c6d7e8f9"
+OTHER_AGENT = "f9e8d7c6b5a493827160f5e4d3c2b1a0"
 LIVE = {"shadow": {ACTION: {"analyst": False}}}
 
 
-def run(process: dict, tenant: dict | None = None):
-    """Run the shipped stop-process row as the analyst on an agent issue that names this process."""
+def run(process: dict, tenant: dict | None = None, agent: str = AGENT, done: list | None = None):
+    """Run the shipped stop-process row as the analyst on an agent issue that names this process.
+
+    done is what the case has already recorded as performed.
+    """
     product = PRODUCT_MAP[SOURCE]
     script, demisto = load_script()
     demisto._args = {"action": ACTION, "list_name": "SOCFrameworkActions_V3",
@@ -45,8 +49,8 @@ def run(process: dict, tenant: dict | None = None):
     demisto._context = {"SOCFramework": {
         "Product": {"key": SOURCE, "category": product["category"],
                     "response": product.get("response"), "responses": product.get("responses")},
-        "Artifacts": {"EndPointID": AGENT, "Endpoint": {"AgentID": AGENT}, "Process": process},
-        "RunID": "run-1"}}
+        "Artifacts": {"EndPointID": agent, "Endpoint": {"AgentID": agent}, "Process": process},
+        "RunID": "run-1", "Performed": done or []}}
 
     def lists(args: dict) -> list:
         name = (args or {}).get("listName")
@@ -71,6 +75,12 @@ def run(process: dict, tenant: dict | None = None):
 def sent(demisto) -> list:
     """The arguments of each stop-process command that reached the agent."""
     return [args for command, args in demisto._commands if command == COMMAND]
+
+
+def performed(demisto) -> list:
+    """What the run recorded as done, as the case would hold it for the next issue."""
+    return [args["value"] for command, args in demisto._commands
+            if command == "Set" and args.get("key") == "SOCFramework.Performed"]
 
 
 def said(demisto) -> str:
@@ -120,3 +130,27 @@ def test_each_named_process_is_stopped_once_and_blanks_are_dropped():
     demisto = run({"Name": ["installer.exe", "", "helper.exe", "installer.exe"]}, tenant=LIVE)
     assert sent(demisto) == [{"endpoint_ids": AGENT, "process_name": "installer.exe"},
                              {"endpoint_ids": AGENT, "process_name": "helper.exe"}]
+
+
+def test_the_same_process_on_another_host_in_the_case_is_still_stopped():
+    """
+    Given a case where two named processes were stopped on one host
+    When stop process runs on an issue from another host that names the same processes
+    Then they are stopped there too: done on one host is not done on the other
+    """
+    names = {"Name": ["installer.exe", "helper.exe"]}
+    first = run(names, tenant=LIVE)
+    assert len(performed(first)) == len(names["Name"])
+    second = run(names, tenant=LIVE, agent=OTHER_AGENT, done=performed(first))
+    assert [args["endpoint_ids"] for args in sent(second)] == [OTHER_AGENT, OTHER_AGENT]
+
+
+def test_the_same_process_on_the_same_host_is_stopped_once_per_case():
+    """
+    Given a case where a named process was stopped on a host
+    When another issue from that host names it, alone or in a list
+    Then nothing is sent again
+    """
+    first = run({"Name": ["installer.exe"]}, tenant=LIVE)
+    for name in (["installer.exe"], "installer.exe"):
+        assert sent(run({"Name": name}, tenant=LIVE, done=performed(first))) == []
