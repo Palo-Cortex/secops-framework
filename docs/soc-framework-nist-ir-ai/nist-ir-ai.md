@@ -77,6 +77,7 @@ config timeframe = 24h
 | Issue layout `NIST IR Default Issue Layout` | Verdict, story, closure blockers, containment buttons, feedback buttons and export on the Assessment and Context tabs. Both pack layout rules serve it, so every Security issue gets the same layout; the tabs fill once the lifecycle has run |
 | Case layout tab `Case Analysis` (`SOCFramework NIST IR AI Case Layout`, served by the `NIST IR AI Case` case layout rule to every Security case) | The case verdict, what needs a person, each planned response step with what happened to it, the scope, and a **Run Response Plan** button that runs the case response on that case under the same shadow and phase policy |
 | Dashboards `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics`, `NIST IR - Value Metrics Shadow Mode` (added and updated through the dashboards API with povkit, not by the pack) | Time to detect, investigate and contain; cases auto-triaged and AI-would-close; analyst minutes returned (the time-saved widgets count only `command` rows with `has_error = false`, and the Shadow Mode dashboard reads only `execution_mode = shadow` rows); shadow against live |
+| Dashboard `NIST IR - Mitigation Check` | Each mitigation that ran and each that would have run, with who asked, the product and the result. Read it before turning a response mode on, and again after |
 | Dataset `xsiam_socfw_ir_execution_raw` | Every assessment and decision as a row, each carrying the assessment's `story` and `closure_blockers` flattened to one string, joinable to the framework's `command` rows |
 
 ---

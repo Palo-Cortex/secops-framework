@@ -51,11 +51,11 @@ They carry `aiTask` tasks, so they are not in the pack. They are distributed wit
 
 Order matters: `JOB - SOC Case Analysis`, installed with the pack, resolves `SOC Case Analysis Phase` as its sub-playbook.
 
-The three dashboards are not in the pack either. A pack can install a dashboard but cannot update or remove it afterwards, so they are distributed with the lifecycle's content and added through the dashboards API by the same `povkit install <name>`, which also updates them in place when they change: `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics` and `NIST IR - Value Metrics Shadow Mode`.
+The four dashboards are not in the pack either. A pack can install a dashboard but cannot update or remove it afterwards, so they are distributed with the lifecycle's content and added through the dashboards API by the same `povkit install <name>`, which also updates them in place when they change: `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics`, `NIST IR - Value Metrics Shadow Mode` and `NIST IR - Mitigation Check`.
 
 A dashboard added through the API is Restricted, private to whoever it is shared with. Open each one to the SOC once: Dashboards & Reports → Dashboard Manager, right-click the dashboard, **Share** (or **Manage Access**), set **General access** to **Public**, **Save**. The tenant keeps the setting through later updates.
 
-**Expected:** the Dashboard Manager lists the three dashboards with Access `Public`.
+**Expected:** the Dashboard Manager lists the four dashboards with Access `Public`.
 
 A tenant that installed `soc-framework-nist-ir-ai` 1.8.3 or earlier also has three older dashboards named `NIST IR AI - …`, which that version of the pack installed. They stay as first installed until the pack is uninstalled.
 
@@ -172,6 +172,7 @@ config timeframe = 1h
 
 - **Run a scenario** — replay a known attack and watch the assessment, the case verdict and the shadowed containment.
 - **Read the dashboards** — `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics` and `NIST IR - Value Metrics Shadow Mode`.
+- **Check before turning a response mode on** — `NIST IR - Mitigation Check` lists each mitigation that ran and each that would have run, with who asked, the product and the result.
 - **Take NIST IR AI live** (Deploy to production) — close decision, elevate and emergency response, one actor and one action at a time.
 
 ---
