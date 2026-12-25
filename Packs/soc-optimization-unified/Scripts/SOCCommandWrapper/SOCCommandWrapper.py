@@ -1635,7 +1635,10 @@ def _target_values(shared: dict, template: dict, inline_args: dict, target_arg: 
     if _is_ctx_template(raw_tmpl):
         s = str(raw_tmpl).strip()
         m = CTX_REF_RE.match(s)
-        return _resolve_ctx_path_list(shared["ctx"], m.group(1) if m else s)
+        resolved = _resolve_ctx_path_list(shared["ctx"], m.group(1) if m else s)
+        # Nothing on the issue for the target is no target at all, not a call
+        # with the target left blank: the host alone does not say what to stop.
+        return [] if resolved in (None, "") else resolved
     value = inline_args.get(target_arg)
     return value if isinstance(value, list) else None
 
