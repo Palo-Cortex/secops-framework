@@ -1,60 +1,38 @@
 # Entry Points
 
-The inventory of `EP_*` playbooks and their categories.
+An entry point is the playbook that starts one lifecycle on an issue. It names the lifecycle, runs the framework's Foundation chain, and then hands the issue to that lifecycle's own steps.
 
-## What an Entry Point playbook is
+## The entry points today
 
-An Entry Point (EP) playbook is the **named doorway** for a specific
-lifecycle into the framework. Today there's exactly one in production:
+| Lifecycle | Entry point | Where it comes from |
+|---|---|---|
+| NIST IR AI | `EP_IR_NIST - AI` | Not in a pack: povkit installs it with the lifecycle's AI prompts, because it carries `aiTask` tasks bound to prompts on one tenant. See [AI Entry Point](../soc-framework-nist-ir-ai/entry-point.md) |
 
-- **`EP_IR_NIST (800-61)_V3`** — the NIST IR 800-61 lifecycle entry point
+An automation rule on the tenant decides which issues an entry point runs on. The rule is created by hand at install; pointing it at another playbook, or removing it, is the rollback.
 
-This playbook is what Upon Trigger references on every alert layout. When
-the alert is created, this playbook fires.
+## What goes inside one
 
-## Why call it an "Entry Point" if there's only one
+An entry point is a short, fixed sequence:
 
-Two reasons it's parameterized this way:
+1. Stamp the lifecycle (`SOCFramework.lifecycle`, `SOCFramework.lifecycle_version`), so every row the issue writes says which lifecycle produced it.
+2. Call `Foundation - Upon Trigger V3` ([Upon Trigger](upon-trigger.md)).
+3. Run the lifecycle's own steps, which read only `SOCFramework.*`.
+4. End with a `Done` task.
 
-**Future lifecycle support.** The framework's structural separation
-between Foundation and NIST IR (see [Foundation](../foundation/index.md))
-exists precisely so a different lifecycle can plug in. A future
-`EP_IR_SANS_V3` or `EP_PostureManagement_V3` would be a peer to
-`EP_IR_NIST (800-61)_V3`, sharing the same Foundation but implementing
-a different phase model. Naming the doorway makes that swap clean.
+It holds no vendor branches and no copies of framework logic. Product categories come from `SOCProductCategoryMap_V3`, field mapping from the lifecycle's normalize map, and whether an action runs for real from the action registry and the tenant override.
 
-**Disambiguation in logs.** When the dataset shows `playbook_name =
-"EP_IR_NIST (800-61)_V3"`, you know unambiguously which lifecycle ran.
-If multiple lifecycles existed, the dataset would still answer "which
-one fired" without inferring it from the action chain.
+## Why the entry point is named for its lifecycle
 
-## What goes inside an EP playbook
+The framework is built so that more than one lifecycle can run on it, each sharing the Foundation chain and the actions. A named entry point keeps that clean in two places:
 
-EP playbooks are **slim orchestrators**. They:
+- **On the tenant:** the automation rule and the layout rules match on the playbook, so each lifecycle's issues get its own handling.
+- **In the dataset:** every row carries the lifecycle, so a dashboard or a query can tell which lifecycle ran without inferring it from the actions.
 
-- Set up the framework context (`Foundation_-_Set_Framework_Context_V3`)
-- Resolve product category
-- Normalize artifacts (`Foundation_-_Normalize_Artifacts_V3`)
-- Call the lifecycle phase playbooks in sequence
+## Adding a lifecycle
 
-They do **not** contain routing decisions, conditional branches, or
-vendor-specific logic. Those concerns live in lower layers:
+1. Create a pack for it under `Packs/`, with its own normalize, enrichment, profile and phase-contract lists.
+2. Add an `EP_*` playbook that follows the four steps above.
+3. Add the lifecycle's phase steps, calling framework actions through the universal command.
+4. Point an automation rule at the new entry point, and a layout rule at its layout.
 
-- Categorization → `SOCProductCategoryMap_V3`
-- Vendor specifics → per-product Normalize playbooks
-- Action gating → Shadow Mode in `SOCFrameworkActions_V3`
-
-## How to find them
-
-The NIST IR AI lifecycle has one entry point, `EP_IR_NIST - AI`. It is not in a pack: povkit installs it with the lifecycle's AI prompts. See [Entry point](../soc-framework-nist-ir-ai/entry-point.md).
-
-## Adding a new EP playbook
-
-If you need a new lifecycle:
-
-1. Create a new pack under `Packs/` (e.g., `soc-framework-posture`).
-2. Add an `EP_*` playbook that orchestrates the new phase model.
-3. Implement the phase playbooks the EP calls.
-4. Register the EP in any layouts that should use the new lifecycle.
-
-The Foundation pack does not change. That's the value of this split.
+`soc-optimization-unified` does not change to add a lifecycle; that is the point of the split. Read [Contributing](../contributing/index.md) for the gate every new pack goes through.

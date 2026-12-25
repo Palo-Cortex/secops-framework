@@ -173,8 +173,8 @@ class) under the same contract. Each entry has the same structure:
 correlation_rules:
   - subtype: passthrough               # passthrough | analytics
     fromversion: "6.10.0"
-    global_rule_id: 'SOC Proofpoint TAP - Threat Detected'
-    name: 'SOC Proofpoint TAP - Threat Detected'
+    global_rule_id: 'SOC Proofpoint TAP - Threat Detected All Alerts'
+    name: 'SOC Proofpoint TAP - Threat Detected All Alerts'
     description: >-
       Multi-line description...
     tags: [SOCFramework, Detection, Email, ...]
@@ -222,6 +222,11 @@ a computed column, or normalizes a value. The contract's pipeline ends with
 the **canonical core normalization** block, which every vendor pack must
 emit:
 
+The order of the stages is checked by the gate: in a new or changed rule the
+gate filters come first, above the vendor and product line. The example below
+is an older rule and still has them second. See
+[XQL practices for rules](xql-practices-for-rules.md).
+
 ```yaml
 pre_alter: |
   // Vendor / product (required for SOCProductCategoryMap routing)
@@ -246,8 +251,8 @@ pre_alter: |
       vendor                              = vendor_name,
       product                             = product_name,
       ...
-      action_file_sha256                  = proofpointsha256,
-      action_local_ip                     = clickip,
+      action_file_sha256                  = threat_attachment_sha256,
+      action_local_ip                     = clickIP,
       action_remote_ip                    = null
 ```
 
@@ -332,7 +337,7 @@ Inserted before canonical core because canonical core consumes it.
 
 ```yaml
 actor_effective_username = recipient_local,   # was: recipient
-action_local_ip          = clickip,           # was: null
+action_local_ip          = clickIP,           # was: null
 action_remote_ip         = null               # was: senderip
 ```
 
@@ -369,7 +374,7 @@ header.
 
 ### What I did NOT change
 
-- `raw_schema` — no new fields referenced; `recipient` and `clickip` were already declared
+- `raw_schema` — no new fields referenced; `recipient` and `clickIP` were already declared
 - `modeling_rule` — XDM unchanged
 - `mitre_defs`, `suppression`, `investigation_query_link`, etc. — no semantic change to the rule's identity
 - The 29 canonical core column names — still exactly 29
@@ -451,6 +456,15 @@ edits, no schema changes, no contract-breaking moves.
   reference
 - Mismatched casing between `pre_alter` output column names and
   `alert_fields` `source:` values
+- Reading a dataset column the vendor sends only sometimes (CrowdStrike's
+  `user_principal`, `dns_requests` or `files_written`, say) — the rule
+  validates where the column exists and the install is rejected with `101704`
+  on a tenant whose data has never carried it. Read optional fields from
+  `rawJSON` instead (`json_extract_scalar(originalrawlog, "$.field")`), as
+  the CrowdStrike Falcon, Falcon Identity Protection, Falcon SaaS and
+  Defender contracts do; keep as columns only the fields every event carries
+  and the integration rewrites, since `rawJSON` holds the value before the
+  rewrite
 - `yaml.dump` anywhere in your edit workflow — reorders keys, corrupts
   Upon Trigger semantics. Use `str_replace` on raw text, or hand-edit
   in a YAML-aware editor that preserves order

@@ -351,12 +351,12 @@
     "soc-assign-case | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Core REST API",
-          "command": "core-api-post",
           "args": {
-            "uri": "/public_api/v1/incidents/update_incident",
-            "body": ""
-          }
+            "body": "",
+            "uri": "/public_api/v1/incidents/update_incident"
+          },
+          "command": "core-api-post",
+          "vendor": "Core REST API"
         }
       ]
     },
@@ -970,11 +970,11 @@
     "soc-audit-inbox-rules | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-audit-inbox-rules.responses; available: ['Microsoft Graph']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-audit-inbox-rules.responses; available: ['Microsoft Graph']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -2028,27 +2028,27 @@
     "soc-block-domain | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "ThreatStopv2",
-          "command": "threatstopv2-update-domain-list",
           "args": {
             "action": "add",
+            "comments": "Blocked by SOC Framework containment",
             "ioc_domain": "v:SOCFramework.Artifacts.Network.DNS.Query",
-            "list_id": "",
-            "comments": "Blocked by SOC Framework containment"
+            "list_id": ""
           },
+          "command": "threatstopv2-update-domain-list",
+          "skip_reason": "not configured: set list_id for ThreatStopv2 in SOCFWTenantConfig",
           "skipped": true,
-          "skip_reason": "not configured: set list_id for ThreatStopv2 in SOCFWTenantConfig"
+          "vendor": "ThreatStopv2"
         },
         {
-          "vendor": "Zscaler",
-          "command": "zscaler-category-add-url",
           "args": {
-            "url": "v:SOCFramework.Artifacts.Network.DNS.Query",
             "category-id": "",
+            "url": "v:SOCFramework.Artifacts.Network.DNS.Query",
             "using": ""
           },
+          "command": "zscaler-category-add-url",
+          "skip_reason": "not configured: set category-id for Zscaler in SOCFWTenantConfig",
           "skipped": true,
-          "skip_reason": "not configured: set category-id for Zscaler in SOCFWTenantConfig"
+          "vendor": "Zscaler"
         }
       ]
     },
@@ -3034,11 +3034,11 @@
     "soc-block-indicators | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Cortex Core - IR",
-          "command": "core-blocklist-files",
           "args": {
             "hash_list": "v:SOCFramework.Artifacts.Hash"
-          }
+          },
+          "command": "core-blocklist-files",
+          "vendor": "Cortex Core - IR"
         }
       ]
     },
@@ -4646,46 +4646,46 @@
     "soc-block-network-indicator | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Cortex Core - IOC",
-          "command": "core-add-indicator-rule",
           "args": {
+            "comment": "SOCFramework containment block",
             "indicator": "v:SOCFramework.Artifacts.Network.Destination.IP",
-            "type": "IP",
             "severity": "HIGH",
-            "comment": "SOCFramework containment block"
-          }
+            "type": "IP"
+          },
+          "command": "core-add-indicator-rule",
+          "vendor": "Cortex Core - IOC"
         },
         {
-          "vendor": "Microsoft Defender Advanced Threat Protection",
-          "command": "microsoft-atp-sc-indicator-create",
           "args": {
-            "indicator_value": "v:SOCFramework.Artifacts.Network.Destination.IP",
-            "indicator_type": "IpAddress",
             "action": "Block",
-            "severity": "High",
+            "indicator_description": "Blocked by SOC Framework containment",
             "indicator_title": "SOCFramework C2 block",
-            "indicator_description": "Blocked by SOC Framework containment"
-          }
+            "indicator_type": "IpAddress",
+            "indicator_value": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "severity": "High"
+          },
+          "command": "microsoft-atp-sc-indicator-create",
+          "vendor": "Microsoft Defender Advanced Threat Protection"
         },
         {
-          "vendor": "Panorama",
-          "command": "pan-os-create-address",
           "args": {
-            "name": "socfw-block-v:SOCFramework.Artifacts.Network.Destination.IP",
+            "description": "SOCFramework containment block",
             "ip_netmask": "v:SOCFramework.Artifacts.Network.Destination.IP",
-            "description": "SOCFramework containment block"
-          }
+            "name": "socfw-block-v:SOCFramework.Artifacts.Network.Destination.IP"
+          },
+          "command": "pan-os-create-address",
+          "vendor": "Panorama"
         },
         {
-          "vendor": "Zscaler",
-          "command": "zscaler-category-add-ip",
           "args": {
-            "ip": "v:SOCFramework.Artifacts.Network.Destination.IP",
             "category-id": "",
+            "ip": "v:SOCFramework.Artifacts.Network.Destination.IP",
             "using": ""
           },
+          "command": "zscaler-category-add-ip",
+          "skip_reason": "not configured: set category-id for Zscaler in SOCFWTenantConfig",
           "skipped": true,
-          "skip_reason": "not configured: set category-id for Zscaler in SOCFWTenantConfig"
+          "vendor": "Zscaler"
         }
       ]
     },
@@ -6115,15 +6115,15 @@
     "soc-block-sender | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": "mimecast-create-block-sender-policy",
           "args": {
             "description": "SOCFramework block sender v:SOCFramework.Artifacts.Email.From",
-            "option": "block_sender",
             "fromType": "individual_email_address",
             "fromValue": "v:SOCFramework.Artifacts.Email.From",
+            "option": "block_sender",
             "toType": "everyone"
-          }
+          },
+          "command": "mimecast-create-block-sender-policy",
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -6713,11 +6713,11 @@
     "soc-clear-sessions | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-clear-sessions.responses; available: ['Okta v2']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-clear-sessions.responses; available: ['Okta v2']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -7367,13 +7367,13 @@
     "soc-close-issue | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Builtin",
-          "command": "closeInvestigation",
           "args": {
-            "id": "v:incident.id",
+            "closeNotes": "Closed by SOC Framework assessment: v:Assessment.verdict, v:Assessment.closure_confidence closure confidence. v:Assessment.closure_reason",
             "closeReason": "v:Assessment.closure_reason",
-            "closeNotes": "Closed by SOC Framework assessment: v:Assessment.verdict, v:Assessment.closure_confidence closure confidence. v:Assessment.closure_reason"
-          }
+            "id": "v:incident.id"
+          },
+          "command": "closeInvestigation",
+          "vendor": "Builtin"
         }
       ]
     },
@@ -8069,13 +8069,13 @@
     "soc-close-issue-contained | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Builtin",
-          "command": "closeInvestigation",
           "args": {
-            "id": "v:incident.id",
+            "closeNotes": "v:SOCFramework.Emergency.close_notes",
             "closeReason": "Resolved - True Positive",
-            "closeNotes": "v:SOCFramework.Emergency.close_notes"
-          }
+            "id": "v:incident.id"
+          },
+          "command": "closeInvestigation",
+          "vendor": "Builtin"
         }
       ]
     },
@@ -8771,13 +8771,13 @@
     "soc-close-issue-unassessed | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Builtin",
-          "command": "closeInvestigation",
           "args": {
-            "id": "v:incident.id",
+            "closeNotes": "v:SOCFramework.CloseWithoutAssessment.note",
             "closeReason": "Resolved - Other",
-            "closeNotes": "v:SOCFramework.CloseWithoutAssessment.note"
-          }
+            "id": "v:incident.id"
+          },
+          "command": "closeInvestigation",
+          "vendor": "Builtin"
         }
       ]
     },
@@ -9415,11 +9415,11 @@
     "soc-close-ticket | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-close-ticket.responses; available: ['Jira V3', 'ServiceNow v2']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-close-ticket.responses; available: ['Jira V3', 'ServiceNow v2']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -10009,11 +10009,11 @@
     "soc-create-ticket | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-create-ticket.responses; available: ['Jira V3', 'ServiceNow v2']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-create-ticket.responses; available: ['Jira V3', 'ServiceNow v2']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -10310,7 +10310,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10321,7 +10321,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10332,7 +10332,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10343,7 +10343,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10354,7 +10354,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "AWS - IAM"
         }
@@ -10365,7 +10365,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "Azure Active Directory Identity And Access"
         }
@@ -10376,7 +10376,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10387,7 +10387,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10398,7 +10398,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10409,7 +10409,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10420,7 +10420,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10431,7 +10431,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10442,7 +10442,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10453,7 +10453,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10476,7 +10476,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10547,7 +10547,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10558,7 +10558,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "Google Workspace"
         }
@@ -10569,7 +10569,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10614,12 +10614,12 @@
     "soc-deisolate-endpoint | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "CrowdStrike Falcon",
-          "command": "cs-falcon-lift-host-containment",
           "args": {
             "ids": "v:SOCFramework.Artifacts.Endpoint.AgentID",
             "using": ""
-          }
+          },
+          "command": "cs-falcon-lift-host-containment",
+          "vendor": "CrowdStrike Falcon"
         }
       ]
     },
@@ -10628,7 +10628,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "Microsoft Graph User"
         }
@@ -10663,7 +10663,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10674,7 +10674,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "Okta v2"
         }
@@ -10742,7 +10742,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10844,10 +10844,10 @@
     "soc-deisolate-endpoint | ds_trend_micro_vision_one_v3_generic_alert": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
-          "skipped": true,
+          "args": {
+            "endpoint_identifiers": "v:SOCFramework.Artifacts.EndPointID"
+          },
+          "command": "trendmicro-visionone-restore-endpoint-connection",
           "vendor": "Trend Micro Vision One V3"
         }
       ]
@@ -10857,7 +10857,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10868,7 +10868,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor None in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -10879,7 +10879,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -10890,7 +10890,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-deisolate-endpoint.responses; available: ['Cortex Core - IR', 'CrowdStrike Falcon', 'Microsoft Defender Advanced Threat Protection', 'SentinelOne V2', 'Trend Micro Vision One V3']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -11234,13 +11234,13 @@
     "soc-delete-file | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "CrowdStrike Falcon",
-          "command": "cs-falcon-run-command",
           "args": {
-            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
             "command_type": "runscript",
-            "full_command": "runscript -Raw=```Remove-Item -Path 'v:SOCFramework.Artifacts.FilePath' -Force -ErrorAction SilentlyContinue```"
-          }
+            "full_command": "runscript -Raw=```Remove-Item -Path 'v:SOCFramework.Artifacts.FilePath' -Force -ErrorAction SilentlyContinue```",
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID"
+          },
+          "command": "cs-falcon-run-command",
+          "vendor": "CrowdStrike Falcon"
         }
       ]
     },
@@ -11849,11 +11849,11 @@
     "soc-detonate-file | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Cortex Core - IR",
-          "command": "core-get-hash-analytics-prevalence",
           "args": {
             "sha256": "v:SOCFramework.Artifacts.Hash"
-          }
+          },
+          "command": "core-get-hash-analytics-prevalence",
+          "vendor": "Cortex Core - IR"
         }
       ]
     },
@@ -12479,13 +12479,13 @@
     "soc-disable-user | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Active Directory Query v2",
-          "command": "disable-user",
           "args": {
             "user_email": "v:SOCFramework.Artifacts.Identity.User.Email",
-            "user_name": "v:SOCFramework.Artifacts.Identity.User.Name",
-            "user_id": "v:SOCFramework.Artifacts.Identity.User.ID"
-          }
+            "user_id": "v:SOCFramework.Artifacts.Identity.User.ID",
+            "user_name": "v:SOCFramework.Artifacts.Identity.User.Name"
+          },
+          "command": "disable-user",
+          "vendor": "Active Directory Query v2"
         }
       ]
     },
@@ -12812,7 +12812,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -12821,33 +12821,33 @@
     "soc-enable-user | ds_armis": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
-          "skipped": true,
-          "vendor": "(unresolved)"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-unblock",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
     "soc-enable-user | ds_armis_generic_alert": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
-          "skipped": true,
-          "vendor": "(unresolved)"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-unblock",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
     "soc-enable-user | ds_armis_security_activities": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
-          "skipped": true,
-          "vendor": "(unresolved)"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-unblock",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
@@ -12856,7 +12856,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "AWS - IAM"
         }
@@ -12867,7 +12867,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Azure Active Directory Identity And Access"
         }
@@ -12889,7 +12889,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -12944,7 +12944,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -12955,7 +12955,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -12977,7 +12977,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -13043,7 +13043,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -13054,7 +13054,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Google Workspace"
         }
@@ -13063,11 +13063,11 @@
     "soc-enable-user | ds_microsoft_data_loss_prevention": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
-          "skipped": true,
-          "vendor": "(unresolved)"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-unblock",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
@@ -13076,7 +13076,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -13085,10 +13085,10 @@
     "soc-enable-user | ds_microsoft_defender_identity": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
-          "skipped": true,
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-unblock",
           "vendor": "Microsoft Graph User"
         }
       ]
@@ -13098,7 +13098,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -13107,21 +13107,21 @@
     "soc-enable-user | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Active Directory Query v2",
-          "command": "ad-enable-account",
           "args": {
             "username": "v:SOCFramework.Artifacts.Identity.User.Name"
-          }
+          },
+          "command": "ad-enable-account",
+          "vendor": "Active Directory Query v2"
         }
       ]
     },
     "soc-enable-user | ds_msft_azure_ad": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
-          "skipped": true,
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-unblock",
           "vendor": "Microsoft Graph User"
         }
       ]
@@ -13129,22 +13129,22 @@
     "soc-enable-user | ds_msft_defenderxdr": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
-          "skipped": true,
-          "vendor": "Microsoft Defender Advanced Threat Protection"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-unblock",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
     "soc-enable-user | ds_msft_graph_security_alerts": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
-          "skipped": true,
-          "vendor": "Microsoft Defender Advanced Threat Protection"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-unblock",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
@@ -13188,7 +13188,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -13221,7 +13221,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -13232,7 +13232,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -13298,7 +13298,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "SentinelOne V2"
         }
@@ -13342,7 +13342,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -13364,7 +13364,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -13375,7 +13375,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-enable-user.responses; available: ['Active Directory Query v2', 'Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -13703,11 +13703,11 @@
     "soc-enrich-device-logons | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-enrich-device-logons.responses; available: ['Microsoft Defender Advanced Threat Protection']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-enrich-device-logons.responses; available: ['Microsoft Defender Advanced Threat Protection']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -14297,11 +14297,11 @@
     "soc-enrich-domain | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Cortex Core - IR",
-          "command": "core-get-domain-analytics-prevalence",
           "args": {
             "domain_name": "v:SOCFramework.Artifacts.Network.Destination.Hostname"
-          }
+          },
+          "command": "core-get-domain-analytics-prevalence",
+          "vendor": "Cortex Core - IR"
         }
       ]
     },
@@ -14893,11 +14893,11 @@
     "soc-enrich-endpoint | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "CrowdStrike Falcon",
-          "command": "cs-falcon-search-device",
           "args": {
             "ids": "v:SOCFramework.Artifacts.Endpoint.AgentID"
-          }
+          },
+          "command": "cs-falcon-search-device",
+          "vendor": "CrowdStrike Falcon"
         }
       ]
     },
@@ -15487,11 +15487,11 @@
     "soc-enrich-file | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Cortex Core - IR",
-          "command": "core-get-hash-analytics-prevalence",
           "args": {
             "sha256": "v:SOCFramework.Artifacts.Hash"
-          }
+          },
+          "command": "core-get-hash-analytics-prevalence",
+          "vendor": "Cortex Core - IR"
         }
       ]
     },
@@ -16081,11 +16081,11 @@
     "soc-enrich-ioc | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Cortex Core - IR",
-          "command": "core-get-hash-analytics-prevalence",
           "args": {
             "sha256": "v:SOCFramework.Artifacts.Hash"
-          }
+          },
+          "command": "core-get-hash-analytics-prevalence",
+          "vendor": "Cortex Core - IR"
         }
       ]
     },
@@ -16675,11 +16675,11 @@
     "soc-enrich-ip | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Cortex Core - IR",
-          "command": "core-get-IP-analytics-prevalence",
           "args": {
             "ip_address": "v:SOCFramework.Artifacts.Network.IP"
-          }
+          },
+          "command": "core-get-IP-analytics-prevalence",
+          "vendor": "Cortex Core - IR"
         }
       ]
     },
@@ -17274,11 +17274,11 @@
     "soc-enrich-user | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Active Directory Query v2",
-          "command": "ad-get-user",
           "args": {
             "username": "v:SOCFramework.Artifacts.Identity.User.SAM"
-          }
+          },
+          "command": "ad-get-user",
+          "vendor": "Active Directory Query v2"
         }
       ]
     },
@@ -17873,11 +17873,11 @@
     "soc-enrich-user-manager | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-enrich-user-manager.responses; available: ['Microsoft Graph User']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-enrich-user-manager.responses; available: ['Microsoft Graph User']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -18489,13 +18489,13 @@
     "soc-file-exists | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "CrowdStrike Falcon",
-          "command": "cs-falcon-run-command",
           "args": {
-            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
             "command_type": "runscript",
-            "full_command": "runscript -Raw=```Test-Path -Path 'v:SOCFramework.Artifacts.FilePath'```"
-          }
+            "full_command": "runscript -Raw=```Test-Path -Path 'v:SOCFramework.Artifacts.FilePath'```",
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID"
+          },
+          "command": "cs-falcon-run-command",
+          "vendor": "CrowdStrike Falcon"
         }
       ]
     },
@@ -19108,11 +19108,11 @@
     "soc-get-email-clicks | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-clicks.responses; available: ['Microsoft Graph Security']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-clicks.responses; available: ['Microsoft Graph Security']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -19702,11 +19702,11 @@
     "soc-get-email-forensics | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-forensics.responses; available: ['Abnormal Security', 'Proofpoint TAP v2']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-forensics.responses; available: ['Abnormal Security', 'Proofpoint TAP v2']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -20306,11 +20306,11 @@
     "soc-get-email-messages | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-messages.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Microsoft Graph Security']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-get-email-messages.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Microsoft Graph Security']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -20914,12 +20914,12 @@
     "soc-isolate-endpoint | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "CrowdStrike Falcon",
-          "command": "cs-falcon-contain-host",
           "args": {
             "ids": "v:SOCFramework.Artifacts.Endpoint.AgentID",
             "using": ""
-          }
+          },
+          "command": "cs-falcon-contain-host",
+          "vendor": "CrowdStrike Falcon"
         }
       ]
     },
@@ -21551,13 +21551,13 @@
     "soc-kill-process | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "CrowdStrike Falcon",
-          "command": "cs-falcon-run-command",
           "args": {
-            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
             "command_type": "runscript",
-            "full_command": "runscript -Raw=```Stop-Process -Id v:SOCFramework.Artifacts.Process.PID -Force -ErrorAction SilentlyContinue```"
-          }
+            "full_command": "runscript -Raw=```Stop-Process -Id v:SOCFramework.Artifacts.Process.PID -Force -ErrorAction SilentlyContinue```",
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID"
+          },
+          "command": "cs-falcon-run-command",
+          "vendor": "CrowdStrike Falcon"
         }
       ]
     },
@@ -22176,11 +22176,11 @@
     "soc-notify-user | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-notify-user.responses; available: ['Mail Sender (New)', 'Send Email v2']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-notify-user.responses; available: ['Mail Sender (New)', 'Send Email v2']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -22770,11 +22770,11 @@
     "soc-posture-correct-drift | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-correct-drift.responses; available: []",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-correct-drift.responses; available: []"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -23364,11 +23364,11 @@
     "soc-posture-remediate-compliance | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-remediate-compliance.responses; available: []",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-remediate-compliance.responses; available: []"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -23958,11 +23958,11 @@
     "soc-posture-remediate-misconfig | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-remediate-misconfig.responses; available: []",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-remediate-misconfig.responses; available: []"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -24552,11 +24552,11 @@
     "soc-posture-verify-compliance | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-compliance.responses; available: []",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-compliance.responses; available: []"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -25146,11 +25146,11 @@
     "soc-posture-verify-drift | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-drift.responses; available: []",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-drift.responses; available: []"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -25740,11 +25740,11 @@
     "soc-posture-verify-misconfig | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-misconfig.responses; available: []",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-posture-verify-misconfig.responses; available: []"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -26041,7 +26041,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26052,7 +26052,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26063,7 +26063,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26074,7 +26074,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26085,7 +26085,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "AWS - IAM"
         }
@@ -26096,7 +26096,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Azure Active Directory Identity And Access"
         }
@@ -26107,7 +26107,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26118,7 +26118,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26129,7 +26129,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26140,7 +26140,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26151,7 +26151,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26162,7 +26162,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26173,7 +26173,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26184,7 +26184,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26195,7 +26195,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'CrowdStrike Falcon' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'CrowdStrike Falcon' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "CrowdStrike Falcon"
         }
@@ -26206,7 +26206,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26217,7 +26217,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26239,7 +26239,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26272,7 +26272,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26283,7 +26283,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Google Workspace"
         }
@@ -26294,7 +26294,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26305,7 +26305,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -26316,7 +26316,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Graph User"
         }
@@ -26327,7 +26327,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -26336,11 +26336,11 @@
     "soc-quarantine-email | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -26349,7 +26349,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Graph User"
         }
@@ -26360,7 +26360,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -26371,7 +26371,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -26382,7 +26382,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26393,7 +26393,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Okta v2"
         }
@@ -26404,7 +26404,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Okta v2"
         }
@@ -26415,7 +26415,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -26426,7 +26426,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Active Directory Query v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Active Directory Query v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Active Directory Query v2"
         }
@@ -26437,7 +26437,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -26448,7 +26448,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -26459,7 +26459,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26470,7 +26470,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -26481,7 +26481,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -26492,7 +26492,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -26503,7 +26503,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -26514,7 +26514,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -26525,7 +26525,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "SentinelOne V2"
         }
@@ -26536,7 +26536,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26547,7 +26547,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -26558,7 +26558,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Trend Micro Vision One V3"
         }
@@ -26569,7 +26569,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26580,7 +26580,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor None in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -26591,7 +26591,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -26602,7 +26602,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail', 'Mimecast']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-quarantine-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -26936,11 +26936,11 @@
     "soc-quarantine-files | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-quarantine-files.responses; available: ['Cortex Core - IR', 'Microsoft Defender Advanced Threat Protection']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-quarantine-files.responses; available: ['Cortex Core - IR', 'Microsoft Defender Advanced Threat Protection']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -27544,11 +27544,11 @@
     "soc-raise-case-severity | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Builtin",
-          "command": "setParentIncidentFields",
           "args": {
             "manual_severity": ""
-          }
+          },
+          "command": "setParentIncidentFields",
+          "vendor": "Builtin"
         }
       ]
     },
@@ -27819,10 +27819,11 @@
     "soc-release-email | ds_abnormal_security_email_protection": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Abnormal Security' in soc-release-email.responses; available: ['DarktraceEmail']",
-          "skipped": true,
+          "args": {
+            "action": "unremediate",
+            "threat_id": "v:SOCFramework.Email.threat_id"
+          },
+          "command": "abnormal-security-manage-threat",
           "vendor": "Abnormal Security"
         }
       ]
@@ -27830,10 +27831,11 @@
     "soc-release-email | ds_abnormalsecurity_abx": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Abnormal Security' in soc-release-email.responses; available: ['DarktraceEmail']",
-          "skipped": true,
+          "args": {
+            "action": "unremediate",
+            "threat_id": "v:SOCFramework.Email.threat_id"
+          },
+          "command": "abnormal-security-manage-threat",
           "vendor": "Abnormal Security"
         }
       ]
@@ -27843,7 +27845,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27854,7 +27856,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27865,7 +27867,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27876,7 +27878,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27887,7 +27889,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "AWS - IAM"
         }
@@ -27898,7 +27900,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Azure Active Directory Identity And Access"
         }
@@ -27909,7 +27911,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27920,7 +27922,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27931,7 +27933,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27942,7 +27944,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27953,7 +27955,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27964,7 +27966,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27975,7 +27977,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27986,7 +27988,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -27997,7 +27999,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'CrowdStrike Falcon' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'CrowdStrike Falcon' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "CrowdStrike Falcon"
         }
@@ -28008,7 +28010,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28019,7 +28021,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28042,7 +28044,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28077,7 +28079,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28088,7 +28090,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Google Workspace"
         }
@@ -28099,7 +28101,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28110,7 +28112,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -28121,7 +28123,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Graph User"
         }
@@ -28132,7 +28134,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -28141,11 +28143,11 @@
     "soc-release-email | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-release-email.responses; available: ['DarktraceEmail']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -28154,7 +28156,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Graph User"
         }
@@ -28165,7 +28167,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -28176,7 +28178,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -28187,7 +28189,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28198,7 +28200,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Okta v2"
         }
@@ -28209,7 +28211,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Okta v2"
         }
@@ -28220,7 +28222,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -28231,7 +28233,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Active Directory Query v2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Active Directory Query v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Active Directory Query v2"
         }
@@ -28242,7 +28244,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -28253,7 +28255,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -28264,7 +28266,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28275,7 +28277,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -28286,7 +28288,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -28297,7 +28299,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -28308,7 +28310,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -28319,7 +28321,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -28330,7 +28332,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "SentinelOne V2"
         }
@@ -28341,7 +28343,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28352,7 +28354,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -28363,7 +28365,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Trend Micro Vision One V3"
         }
@@ -28374,7 +28376,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28385,7 +28387,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor None in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -28396,7 +28398,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -28407,7 +28409,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-release-email.responses; available: ['DarktraceEmail']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-release-email.responses; available: ['Abnormal Security', 'DarktraceEmail']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -28757,13 +28759,13 @@
     "soc-remove-file | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "CrowdStrike Falcon",
-          "command": "cs-falcon-run-command",
           "args": {
-            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
             "command_type": "runscript",
-            "full_command": "runscript -Raw=```Remove-Item -Path 'v:SOCFramework.Artifacts.FilePath' -Force -ErrorAction SilentlyContinue```"
-          }
+            "full_command": "runscript -Raw=```Remove-Item -Path 'v:SOCFramework.Artifacts.FilePath' -Force -ErrorAction SilentlyContinue```",
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID"
+          },
+          "command": "cs-falcon-run-command",
+          "vendor": "CrowdStrike Falcon"
         }
       ]
     },
@@ -29376,11 +29378,11 @@
     "soc-remove-inbox-rules | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-remove-inbox-rules.responses; available: ['Microsoft Graph Mail']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-remove-inbox-rules.responses; available: ['Microsoft Graph Mail']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -29992,13 +29994,13 @@
     "soc-remove-persistence | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "CrowdStrike Falcon",
-          "command": "cs-falcon-run-command",
           "args": {
-            "host_ids": "v:SOCFramework.Artifacts.EndPointID",
             "command_type": "runscript",
-            "full_command": "runscript -Raw=```Remove-ItemProperty -Path 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'v:SOCFramework.Artifacts.Process.Name' -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName 'v:SOCFramework.Artifacts.Process.Name' -Confirm:$false -ErrorAction SilentlyContinue```"
-          }
+            "full_command": "runscript -Raw=```Remove-ItemProperty -Path 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'v:SOCFramework.Artifacts.Process.Name' -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName 'v:SOCFramework.Artifacts.Process.Name' -Confirm:$false -ErrorAction SilentlyContinue```",
+            "host_ids": "v:SOCFramework.Artifacts.EndPointID"
+          },
+          "command": "cs-falcon-run-command",
+          "vendor": "CrowdStrike Falcon"
         }
       ]
     },
@@ -30626,11 +30628,11 @@
     "soc-reset-password | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Active Directory Query v2",
-          "command": "ad-expire-password",
           "args": {
             "username": "v:SOCFramework.Artifacts.Identity.User.Name"
-          }
+          },
+          "command": "ad-expire-password",
+          "vendor": "Active Directory Query v2"
         }
       ]
     },
@@ -30933,7 +30935,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -30944,7 +30946,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -30955,7 +30957,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -30966,7 +30968,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -30977,7 +30979,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "AWS - IAM"
         }
@@ -30988,7 +30990,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Azure Active Directory Identity And Access"
         }
@@ -30999,7 +31001,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31010,7 +31012,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31021,7 +31023,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31032,7 +31034,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31043,7 +31045,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31054,7 +31056,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31065,7 +31067,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31076,7 +31078,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31087,7 +31089,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'CrowdStrike Falcon' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'CrowdStrike Falcon' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "CrowdStrike Falcon"
         }
@@ -31098,7 +31100,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31109,7 +31111,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31120,7 +31122,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "DarktraceEmail"
         }
@@ -31131,7 +31133,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31142,7 +31144,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "DarktraceEmail"
         }
@@ -31153,7 +31155,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "DarktraceEmail"
         }
@@ -31164,7 +31166,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31175,7 +31177,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Google Workspace"
         }
@@ -31186,7 +31188,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31197,7 +31199,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -31208,7 +31210,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Microsoft Graph User"
         }
@@ -31219,7 +31221,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -31228,11 +31230,11 @@
     "soc-retract-email | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
-          "args": {},
-          "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']"
+          "args": {
+            "ids": "v:SOCFramework.Artifacts.Email.MessageID"
+          },
+          "command": "mimecast-reject-held-message",
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -31241,7 +31243,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Microsoft Graph User"
         }
@@ -31252,7 +31254,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -31263,7 +31265,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -31274,7 +31276,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31285,7 +31287,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Okta v2"
         }
@@ -31296,7 +31298,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Okta v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Okta v2"
         }
@@ -31307,7 +31309,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -31318,7 +31320,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Active Directory Query v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Active Directory Query v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Active Directory Query v2"
         }
@@ -31329,7 +31331,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -31340,7 +31342,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -31351,7 +31353,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31362,7 +31364,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -31373,7 +31375,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -31384,7 +31386,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -31395,7 +31397,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -31406,7 +31408,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -31417,7 +31419,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "SentinelOne V2"
         }
@@ -31428,7 +31430,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31439,7 +31441,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -31450,7 +31452,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Trend Micro Vision One V3"
         }
@@ -31461,7 +31463,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31472,7 +31474,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor None in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31483,7 +31485,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -31494,7 +31496,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-retract-email.responses; available: ['Abnormal Security', 'Gmail', 'Microsoft Graph', 'Mimecast v2']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -31505,7 +31507,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Abnormal Security' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Abnormal Security' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Abnormal Security"
         }
@@ -31516,7 +31518,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Abnormal Security' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Abnormal Security' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Abnormal Security"
         }
@@ -31527,7 +31529,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31536,33 +31538,33 @@
     "soc-revoke-tokens | ds_armis": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
-          "skipped": true,
-          "vendor": "(unresolved)"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-session-revoke",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
     "soc-revoke-tokens | ds_armis_generic_alert": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
-          "skipped": true,
-          "vendor": "(unresolved)"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-session-revoke",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
     "soc-revoke-tokens | ds_armis_security_activities": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
-          "skipped": true,
-          "vendor": "(unresolved)"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-session-revoke",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
@@ -31571,7 +31573,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'AWS - IAM' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "AWS - IAM"
         }
@@ -31582,7 +31584,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Azure Active Directory Identity And Access' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Azure Active Directory Identity And Access"
         }
@@ -31593,7 +31595,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31604,7 +31606,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31615,7 +31617,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31626,7 +31628,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31637,7 +31639,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31648,7 +31650,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31659,7 +31661,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31670,7 +31672,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31681,7 +31683,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'CrowdStrike Falcon' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'CrowdStrike Falcon' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "CrowdStrike Falcon"
         }
@@ -31692,7 +31694,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31703,7 +31705,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31714,7 +31716,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "DarktraceEmail"
         }
@@ -31725,7 +31727,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31736,7 +31738,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "DarktraceEmail"
         }
@@ -31747,7 +31749,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'DarktraceEmail' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "DarktraceEmail"
         }
@@ -31758,7 +31760,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31769,7 +31771,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Google Workspace' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Google Workspace"
         }
@@ -31778,11 +31780,11 @@
     "soc-revoke-tokens | ds_microsoft_data_loss_prevention": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
-          "skipped": true,
-          "vendor": "(unresolved)"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-session-revoke",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
@@ -31791,7 +31793,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -31800,10 +31802,10 @@
     "soc-revoke-tokens | ds_microsoft_defender_identity": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
-          "skipped": true,
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-session-revoke",
           "vendor": "Microsoft Graph User"
         }
       ]
@@ -31813,7 +31815,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Microsoft Defender Advanced Threat Protection"
         }
@@ -31822,21 +31824,21 @@
     "soc-revoke-tokens | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
     "soc-revoke-tokens | ds_msft_azure_ad": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Graph User' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
-          "skipped": true,
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-session-revoke",
           "vendor": "Microsoft Graph User"
         }
       ]
@@ -31844,22 +31846,22 @@
     "soc-revoke-tokens | ds_msft_defenderxdr": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
-          "skipped": true,
-          "vendor": "Microsoft Defender Advanced Threat Protection"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-session-revoke",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
     "soc-revoke-tokens | ds_msft_graph_security_alerts": {
       "dispatches": [
         {
-          "args": {},
-          "command": null,
-          "skip_reason": "no implementation for source vendor 'Microsoft Defender Advanced Threat Protection' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
-          "skipped": true,
-          "vendor": "Microsoft Defender Advanced Threat Protection"
+          "args": {
+            "user": "v:SOCFramework.Artifacts.Identity.User.UPN"
+          },
+          "command": "msgraph-user-session-revoke",
+          "vendor": "Microsoft Graph User"
         }
       ]
     },
@@ -31868,7 +31870,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31905,7 +31907,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -31916,7 +31918,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Active Directory Query v2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Active Directory Query v2' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Active Directory Query v2"
         }
@@ -31927,7 +31929,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -31938,7 +31940,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -31949,7 +31951,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -31960,7 +31962,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Cortex Core - IR' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Cortex Core - IR"
         }
@@ -31971,7 +31973,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -31982,7 +31984,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -31993,7 +31995,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -32004,7 +32006,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -32015,7 +32017,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'SentinelOne V2' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "SentinelOne V2"
         }
@@ -32026,7 +32028,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -32037,7 +32039,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Proofpoint TAP v2' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Proofpoint TAP v2"
         }
@@ -32048,7 +32050,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Trend Micro Vision One V3' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Trend Micro Vision One V3"
         }
@@ -32059,7 +32061,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -32070,7 +32072,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor None in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "(unresolved)"
         }
@@ -32081,7 +32083,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -32092,7 +32094,7 @@
         {
           "args": {},
           "command": null,
-          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-revoke-tokens.responses; available: ['Entra ID Users', 'Okta v2']",
+          "skip_reason": "no implementation for source vendor 'Zscaler' in soc-revoke-tokens.responses; available: ['Microsoft Graph User', 'Okta v2']",
           "skipped": true,
           "vendor": "Zscaler"
         }
@@ -32430,11 +32432,11 @@
     "soc-search-and-delete-email | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-search-and-delete-email.responses; available: ['Abnormal Security']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-search-and-delete-email.responses; available: ['Abnormal Security']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -33024,11 +33026,11 @@
     "soc-star-case | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Builtin",
-          "command": "setParentIncidentFields",
           "args": {
             "starred": "true"
-          }
+          },
+          "command": "setParentIncidentFields",
+          "vendor": "Builtin"
         }
       ]
     },
@@ -33705,14 +33707,14 @@
     "soc-sync-on-duty | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "PagerDuty v2",
-          "command": "PagerDuty-get-users-on-call-now",
           "args": {
-            "schedule_ids": "",
-            "limit": "100"
+            "limit": "100",
+            "schedule_ids": ""
           },
+          "command": "PagerDuty-get-users-on-call-now",
+          "skip_reason": "not configured: set schedule_ids for PagerDuty v2 in SOCFWTenantConfig",
           "skipped": true,
-          "skip_reason": "not configured: set schedule_ids for PagerDuty v2 in SOCFWTenantConfig"
+          "vendor": "PagerDuty v2"
         }
       ]
     },
@@ -34374,12 +34376,12 @@
     "soc-unblock-sender | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": "mimecast-update-block-sender-policy",
           "args": {
-            "policy_id": "v:SOCFramework.Containment.BlockSenderPolicyID",
-            "option": "no_action"
-          }
+            "option": "no_action",
+            "policy_id": "v:SOCFramework.Containment.BlockSenderPolicyID"
+          },
+          "command": "mimecast-update-block-sender-policy",
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -34969,11 +34971,11 @@
     "soc-update-ticket | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Mimecast v2",
-          "command": null,
           "args": {},
+          "command": null,
+          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-update-ticket.responses; available: ['Jira V3', 'ServiceNow v2']",
           "skipped": true,
-          "skip_reason": "no implementation for source vendor 'Mimecast v2' in soc-update-ticket.responses; available: ['Jira V3', 'ServiceNow v2']"
+          "vendor": "Mimecast v2"
         }
       ]
     },
@@ -35913,23 +35915,23 @@
     "soc-block-domain | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "ThreatStopv2",
-          "command": "threatstopv2-update-domain-list",
           "args": {
             "action": "add",
+            "comments": "Blocked by SOC Framework containment",
             "ioc_domain": "v:SOCFramework.Artifacts.Network.DNS.Query",
-            "list_id": "cfg:list_id",
-            "comments": "Blocked by SOC Framework containment"
-          }
+            "list_id": "cfg:list_id"
+          },
+          "command": "threatstopv2-update-domain-list",
+          "vendor": "ThreatStopv2"
         },
         {
-          "vendor": "Zscaler",
-          "command": "zscaler-category-add-url",
           "args": {
-            "url": "v:SOCFramework.Artifacts.Network.DNS.Query",
             "category-id": "cfg:category-id",
+            "url": "v:SOCFramework.Artifacts.Network.DNS.Query",
             "using": ""
-          }
+          },
+          "command": "zscaler-category-add-url",
+          "vendor": "Zscaler"
         }
       ]
     },
@@ -37764,44 +37766,44 @@
     "soc-block-network-indicator | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "Cortex Core - IOC",
-          "command": "core-add-indicator-rule",
           "args": {
+            "comment": "SOCFramework containment block",
             "indicator": "v:SOCFramework.Artifacts.Network.Destination.IP",
-            "type": "IP",
             "severity": "HIGH",
-            "comment": "SOCFramework containment block"
-          }
+            "type": "IP"
+          },
+          "command": "core-add-indicator-rule",
+          "vendor": "Cortex Core - IOC"
         },
         {
-          "vendor": "Microsoft Defender Advanced Threat Protection",
-          "command": "microsoft-atp-sc-indicator-create",
           "args": {
-            "indicator_value": "v:SOCFramework.Artifacts.Network.Destination.IP",
-            "indicator_type": "IpAddress",
             "action": "Block",
-            "severity": "High",
+            "indicator_description": "Blocked by SOC Framework containment",
             "indicator_title": "SOCFramework C2 block",
-            "indicator_description": "Blocked by SOC Framework containment"
-          }
+            "indicator_type": "IpAddress",
+            "indicator_value": "v:SOCFramework.Artifacts.Network.Destination.IP",
+            "severity": "High"
+          },
+          "command": "microsoft-atp-sc-indicator-create",
+          "vendor": "Microsoft Defender Advanced Threat Protection"
         },
         {
-          "vendor": "Panorama",
-          "command": "pan-os-create-address",
           "args": {
-            "name": "socfw-block-v:SOCFramework.Artifacts.Network.Destination.IP",
+            "description": "SOCFramework containment block",
             "ip_netmask": "v:SOCFramework.Artifacts.Network.Destination.IP",
-            "description": "SOCFramework containment block"
-          }
+            "name": "socfw-block-v:SOCFramework.Artifacts.Network.Destination.IP"
+          },
+          "command": "pan-os-create-address",
+          "vendor": "Panorama"
         },
         {
-          "vendor": "Zscaler",
-          "command": "zscaler-category-add-ip",
           "args": {
-            "ip": "v:SOCFramework.Artifacts.Network.Destination.IP",
             "category-id": "cfg:category-id",
+            "ip": "v:SOCFramework.Artifacts.Network.Destination.IP",
             "using": ""
-          }
+          },
+          "command": "zscaler-category-add-ip",
+          "vendor": "Zscaler"
         }
       ]
     },
@@ -39347,12 +39349,12 @@
     "soc-sync-on-duty | ds_mimecast_email_security": {
       "dispatches": [
         {
-          "vendor": "PagerDuty v2",
-          "command": "PagerDuty-get-users-on-call-now",
           "args": {
-            "schedule_ids": "cfg:schedule_ids",
-            "limit": "100"
-          }
+            "limit": "100",
+            "schedule_ids": "cfg:schedule_ids"
+          },
+          "command": "PagerDuty-get-users-on-call-now",
+          "vendor": "PagerDuty v2"
         }
       ]
     },

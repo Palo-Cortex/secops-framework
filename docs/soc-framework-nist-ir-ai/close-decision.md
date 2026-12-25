@@ -65,10 +65,10 @@ config timeframe = 7d
 | Surface | What you see |
 |---|---|
 | Dashboard widget `Cases AI Would Auto-Close (Shadow)` | The would-close count against the total, before anything is live |
-| Dataset rows `ai_close_decision` | `would_close`, `did_close`, `decision_reason`, `verdict`, `closure_confidence`, `closure_reason`, `blocker_count`, `truncated`, `alert_category` |
+| Dataset rows `ai_close_decision` | `would_close`, `did_close`, `decision_reason`, `verdict`, `closure_confidence`, `closure_reason`, `blocker_count`, `truncated`, `alert_category`, plus the assessment's `story` and `closure_blockers` as one string each, so a held close can be reviewed from the row alone |
 | Dataset rows `command` for `soc-close-issue` | Shadow or production, per close |
 | Issue War Room | The close, or the reason it was held, beneath the verdict entry |
 
 ---
 
-Verified against **soc-framework-nist-ir-ai 1.6.0** source (`SOCFWCloseDecision`, `SOCFWClosurePolicy`) · Tenant run: **pending** · Internal mapping: Notion, Reference — Auto-close: measuring the shadow, enabling, and tuning
+Verified against **soc-framework-nist-ir-ai 1.10.0** source (`SOCFWCloseDecision`, `SOCFWClosurePolicy`) · Tenant run: **pending** · Internal mapping: Notion, Reference — Auto-close: measuring the shadow, enabling, and tuning

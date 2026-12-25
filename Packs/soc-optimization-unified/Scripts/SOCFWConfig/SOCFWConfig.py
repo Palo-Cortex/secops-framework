@@ -455,7 +455,8 @@ def status(args: dict) -> CommandResults:
                 (partial(_triage_status, cfg), "Auto Triage settings unreadable"),
                 (partial(_assignment_status, cfg), "Analyst assignment settings unreadable"),
                 (partial(_case_status, cfg), "Case Analysis settings unreadable"),
-                (partial(_emergency_status, cfg), "Emergency response policies unreadable"))
+                (partial(_emergency_status, cfg), "Emergency response policies unreadable"),
+                (partial(_respond_with_status, cfg), "respond_with unreadable"))
     for build, unreadable in sections:
         try:
             key, value, lines = build()
@@ -2307,6 +2308,263 @@ def mode(args: dict) -> CommandResults:
     return _mode_result(outputs, plan)
 
 
+# ── respond_with ─────────────────────────────────────────────────────────────
+CLASS_LIST = "SOCActionClassMap_V3"
+SOURCE_LIST = "SOCProductCategoryMap_V3"
+RESPOND_WITH = "respond_with"
+# Kinds of action where one product answers for the whole tenant.
+ONE_PRODUCT_KINDS = ("identity", "email")
+# The kind where each data source names its own product: the integration an
+# alert arrives on is not always the one that responds.
+PER_SOURCE_KIND = "endpoint"
+RESPOND_WITH_KINDS = ONE_PRODUCT_KINDS + (PER_SOURCE_KIND,)
+SOURCE_DEFAULT = "default"
+OWN_ANSWER = "each data source's own answer"
+ENDPOINT_FORMS = ("endpoint is set per data source: `source=default endpoint=<product>` for the default, "
+                  "`source=<data source> endpoint=<product>` for one data source")
+RESPOND_WITH_USAGE = ('Name one: `!SOCFWConfig command=respond_with identity="<product>"` (or `email=`), '
+                      '`source=default endpoint="<product>"`, `source=<data source> endpoint="<product>"`. '
+                      "`default` in place of a product removes the name. Add `apply=yes` to write.")
+SHADOW_LEFT = ("Shadow Mode switches were left as they are. `!SOCFWConfig command=status` shows them; "
+               "change one with `!SOCFWConfig command=shadow action=<action> actor=<actor> value=on|off`.")
+
+
+def _load_classes() -> dict:
+    """The kind of each action (identity, email, endpoint ...), from the shipped class map."""
+    exists, classes = _read_list(CLASS_LIST)
+    if not exists or classes is None:
+        raise ConfigError(f"{CLASS_LIST} is missing or not valid JSON; reinstall soc-optimization-unified")
+    return classes
+
+
+def _data_sources() -> list[str]:
+    """The data source keys the framework knows, as issues carry them in SOCFramework.Product.key."""
+    exists, sources = _read_list(SOURCE_LIST)
+    if not exists or sources is None:
+        raise ConfigError(f"{SOURCE_LIST} is missing or not valid JSON; reinstall soc-optimization-unified")
+    return sorted(key for key, entry in sources.items() if isinstance(entry, dict) and "category" in entry)
+
+
+def _products_by_kind(actions: dict, classes: dict) -> dict:
+    """For each kind, the products with a response for at least one of its actions."""
+    products: dict = {kind: set() for kind in RESPOND_WITH_KINDS}
+    for action, row in actions.items():
+        kind = classes.get(action)
+        if kind in products:
+            products[kind] |= {vendor for vendor, binding in (row.get("responses") or {}).items()
+                               if isinstance(binding, dict)}
+    return {kind: sorted(names) for kind, names in products.items()}
+
+
+def _respond_with_section(cfg: dict) -> dict:
+    """The respond_with section, refused when it is not in the shape this command writes."""
+    section = cfg.get(RESPOND_WITH, {})
+    fix = f"in {TENANT_CONFIG_LIST} is not {{}}; fix it in Settings > Lists"
+    if not isinstance(section, dict):
+        raise ConfigError(f"'{RESPOND_WITH}' " + fix.format("an object"))
+    for kind in ONE_PRODUCT_KINDS:
+        if kind in section and not isinstance(section[kind], str):
+            raise ConfigError(f"'{RESPOND_WITH}.{kind}' " + fix.format("a product name"))
+    by_source = section.get(PER_SOURCE_KIND, {})
+    if not isinstance(by_source, dict) or not all(isinstance(v, str) for v in by_source.values()):
+        raise ConfigError(f"'{RESPOND_WITH}.{PER_SOURCE_KIND}' "
+                          + fix.format("an object of data source to product name"))
+    return section
+
+
+def _product_named(kind: str, raw: object, products: dict) -> str | None:
+    """The product as the registry spells it, or None for default (remove the name)."""
+    text = str(raw).strip()
+    if text.lower() == "default":
+        return None
+    match = {name.lower(): name for name in products[kind]}.get(text.lower())
+    if not match:
+        raise ConfigError(f"{text} is not a product that can respond for {kind}; "
+                          f"use one of: {', '.join(products[kind])}")
+    return match
+
+
+def _source_named(raw: object, sources: list[str]) -> str:
+    """The data source key, or default for the entry every other source falls back to."""
+    text = str(raw).strip().lower()
+    if text != SOURCE_DEFAULT and text not in sources:
+        raise ConfigError(f"{text} is not a data source the framework knows; "
+                          "run `!SOCFWConfig command=respond_with` to list them")
+    return text
+
+
+def _has_value(value: object) -> bool:
+    """Whether an argument was passed with something in it."""
+    return str(value if value is not None else "").strip() not in ("", "[]")
+
+
+def _respond_with_edits(args: dict, products: dict) -> list[dict]:
+    """One edit per name given: the setting's label, where it lives in the section, and the product or None."""
+    edits = [{"setting": kind, "kind": kind, "path": (kind,), "to": _product_named(kind, args[kind], products)}
+             for kind in ONE_PRODUCT_KINDS if _has_value(args.get(kind))]
+    has_endpoint, has_source = _has_value(args.get(PER_SOURCE_KIND)), _has_value(args.get("source"))
+    if has_endpoint != has_source:
+        raise ConfigError(ENDPOINT_FORMS)
+    if has_endpoint:
+        source = _source_named(args["source"], _data_sources())
+        edits.append({"setting": f"{PER_SOURCE_KIND}.{source}", "kind": PER_SOURCE_KIND,
+                      "path": (PER_SOURCE_KIND, source),
+                      "to": _product_named(PER_SOURCE_KIND, args[PER_SOURCE_KIND], products)})
+    return edits
+
+
+def _with_respond_with(cfg: dict, edits: list[dict]) -> tuple[dict, list[dict]]:
+    """A copy of cfg with each edit made, and one change row per edit. Empty parts are removed."""
+    new_cfg = json.loads(json.dumps(cfg))
+    section = new_cfg.setdefault(RESPOND_WITH, {})
+    changes = []
+    for edit in edits:
+        holder = section
+        for key in edit["path"][:-1]:
+            holder = holder.setdefault(key, {})
+        leaf = edit["path"][-1]
+        before = holder.get(leaf)
+        if edit["to"] is None:
+            holder.pop(leaf, None)
+        else:
+            holder[leaf] = edit["to"]
+        changes.append({"setting": edit["setting"], "kind": edit["kind"], "from": before, "to": edit["to"],
+                        "changed": before != edit["to"]})
+    if not section.get(PER_SOURCE_KIND):
+        section.pop(PER_SOURCE_KIND, None)
+    if not section:
+        new_cfg.pop(RESPOND_WITH, None)
+    return new_cfg, changes
+
+
+def _into_shadow(cfg: dict, actions: dict, classes: dict, changes: list[dict]) -> tuple[dict, list[dict]]:
+    """Put every live changing action a newly named product can do into Shadow Mode.
+
+    A product that starts responding because it was named has not been proven on
+    this tenant, so nothing runs for real through it until someone turns Shadow
+    Mode off for the action.
+    """
+    moved = []
+    for change in changes:
+        if not change["changed"] or change["to"] is None:
+            continue
+        for action, row in actions.items():
+            can_do = classes.get(action) == change["kind"] and change["to"] in (row.get("responses") or {})
+            if not can_do or is_read_only(row):
+                continue
+            live = [actor for actor in ACTORS if not effective(cfg, action, row, actor)[0]]
+            if live:
+                cfg, _ = _with_shadow(cfg, action, row, live, "on")
+                moved += [{"action": action, "actor": actor, "from": "live", "to": "shadow"} for actor in live]
+    return cfg, moved
+
+
+def _respond_with_rows(section: dict) -> list[tuple[str, str]]:
+    """(setting, product) rows for display, the data source's own answer where nothing is named."""
+    rows = [(kind, section.get(kind) or OWN_ANSWER) for kind in ONE_PRODUCT_KINDS]
+    by_source = section.get(PER_SOURCE_KIND) or {}
+    rows.append((f"{PER_SOURCE_KIND}, default", by_source.get(SOURCE_DEFAULT) or OWN_ANSWER))
+    rows += [(f"{PER_SOURCE_KIND}, {source}", product)
+             for source, product in sorted(by_source.items()) if source != SOURCE_DEFAULT]
+    return rows
+
+
+def _respond_with_status(cfg: dict) -> tuple[str, dict, list[str]]:
+    """The section for status: which product responds for each kind."""
+    section = _respond_with_section(cfg)
+    md = ["", "### Which product responds", "", "| Kind | Responds with |", "|---|---|"]
+    md += [f"| {setting} | {product} |" for setting, product in _respond_with_rows(section)]
+    md += ["", "Change one: `!SOCFWConfig command=respond_with`"]
+    return RESPOND_WITH, dict(section), md
+
+
+def _respond_with_listing(section: dict, products: dict) -> CommandResults:
+    """What is named now, and what can be named. Reads only."""
+    sources = _data_sources()
+    md = ["### Which product responds", "", "| Kind | Responds with |", "|---|---|"]
+    md += [f"| {setting} | {product} |" for setting, product in _respond_with_rows(section)]
+    md += ["", "| Kind | Products that can be named |", "|---|---|"]
+    md += [f"| {kind} | {', '.join(products[kind])} |" for kind in RESPOND_WITH_KINDS]
+    md += ["", "Data sources for `source=`: default, " + ", ".join(sources), "", RESPOND_WITH_USAGE]
+    return CommandResults(
+        readable_output="\n".join(md), outputs_prefix="SOCFWConfig.RespondWith",
+        outputs={"contract_version": CONTRACT_VERSION, "command": RESPOND_WITH, "settings": dict(section),
+                 "products": products, "sources": sources, "dry_run": True, "applied": False})
+
+
+def _respond_with_apply_args(args: dict) -> str:
+    """The arguments as given, for the command that writes the change."""
+    parts = [f'{kind}="{str(args[kind]).strip()}"' for kind in ONE_PRODUCT_KINDS if _has_value(args.get(kind))]
+    if _has_value(args.get(PER_SOURCE_KIND)):
+        parts.append(f'source={str(args["source"]).strip().lower()} '
+                     f'{PER_SOURCE_KIND}="{str(args[PER_SOURCE_KIND]).strip()}"')
+    return " ".join(parts)
+
+
+def _respond_with_records(changes: list[dict], shadow_changes: list[dict]) -> list[dict]:
+    """The config_change rows: one per name changed, one per Shadow Mode switch moved."""
+    rows = [{"universal_command": RESPOND_WITH, "action_status": f"set {c['setting']}",
+             "action_taken": f"{c['setting']}: {_plain(c['from'])} -> {_plain(c['to'])}"}
+            for c in changes if c["changed"]]
+    rows += [{"universal_command": s["action"], "action_actor": s["actor"], "shadow_mode_state": s["to"],
+              "action_status": "set on", "action_taken": f"{s['from']} -> {s['to']}"}
+             for s in shadow_changes]
+    return rows
+
+
+def _respond_with_result(outputs: dict) -> CommandResults:
+    """The change as a table, the Shadow Mode switches it moved, and what to do next."""
+    state = ("nothing to change" if not outputs["changed"] else "applied" if outputs["applied"]
+             else "dry run, nothing written")
+    md = [f"### Which product responds: {state}", "", "| Setting | Now | After |", "|---|---|---|"]
+    md += [f"| {c['setting']} | {_plain(c['from'])} | {_plain(c['to'])} |" for c in outputs["changes"]]
+    moved = outputs["shadow_changes"]
+    if moved:
+        md += ["", "| Put into Shadow Mode | Actor |", "|---|---|"]
+        md += [f"| {s['action']} | {s['actor']} |" for s in moved]
+    for product in sorted({c["to"] for c in outputs["changes"] if c["changed"] and c["to"]}):
+        md += ["", f"Nothing runs for real through {product} until Shadow Mode is turned off: its actions "
+                   "only record. Turn one on when it is proven on this tenant:"]
+        md += [f"- `!SOCFWConfig command=shadow action={s['action']} actor={s['actor']} value=off apply=yes`"
+               for s in moved] or ["- `!SOCFWConfig command=shadow action=<action> actor=<actor> value=off "
+                                   "apply=yes` (`!SOCFWConfig command=status` shows each action)"]
+    if any(c["changed"] and c["to"] is None for c in outputs["changes"]):
+        md += ["", SHADOW_LEFT]
+    md += _write_notes(outputs)
+    return CommandResults(readable_output="\n".join(md), outputs_prefix="SOCFWConfig.RespondWith",
+                          outputs=outputs)
+
+
+def respond_with(args: dict) -> CommandResults:
+    """Show or name which product responds for identity, email and each endpoint data source.
+
+    Naming a product puts the changing actions it can do into Shadow Mode.
+    Dry run unless apply=yes.
+    """
+    actions, classes = load_actions(), _load_classes()
+    products = _products_by_kind(actions, classes)
+    cfg, exists = load_tenant_config()
+    before = _respond_with_section(cfg)
+    edits = _respond_with_edits(args, products)
+    if not edits:
+        return _respond_with_listing(before, products)
+
+    apply = _yes(args.get("apply"))
+    new_cfg, changes = _with_respond_with(cfg, edits)
+    new_cfg, shadow_changes = _into_shadow(new_cfg, actions, classes, changes)
+    changed = any(c["changed"] for c in changes)
+    outputs = {"contract_version": CONTRACT_VERSION, "command": RESPOND_WITH, "dry_run": not apply,
+               "applied": False, "changed": changed, "changes": changes, "shadow_changes": shadow_changes,
+               "settings": new_cfg.get(RESPOND_WITH, {}), "tenant_config_list": TENANT_CONFIG_LIST,
+               "creates_list": changed and not exists, "recorded": False,
+               "apply_command": f"!SOCFWConfig command={RESPOND_WITH} {_respond_with_apply_args(args)} apply=yes"}
+    if changed and apply:
+        write_tenant_config(new_cfg, exists)
+        outputs["applied"] = True
+        outputs["recorded"] = _record(_respond_with_records(changes, shadow_changes))
+    return _respond_with_result(outputs)
+
+
 # ── entry ────────────────────────────────────────────────────────────────────
 
 # The arguments each command takes. One given to the wrong command is refused, so
@@ -2325,6 +2583,7 @@ COMMAND_ARGS = {
     "case": set(CASE_FIELDS),
     "close": set(CLOSE_FIELDS),
     "mode": {"mode", "owner"},
+    RESPOND_WITH: {"identity", "email", "endpoint", "source"},
 }
 ALWAYS_ARGS = {"command", "apply"}
 
@@ -2353,7 +2612,7 @@ def _yes(value):
 
 COMMANDS = {"status": status, "shadow": shadow, "set": set_value, "job": job, "owner": owner,
             "emergency": emergency, "triage": triage, "assignment": assignment,
-            "case": case, "close": close, "mode": mode}
+            "case": case, "close": close, "mode": mode, RESPOND_WITH: respond_with}
 
 
 def main():

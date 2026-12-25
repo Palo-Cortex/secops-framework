@@ -7,7 +7,7 @@
 | Field | Value |
 |---|---|
 | ID | `soc-optimization-unified` |
-| Version | `3.33.0` |
+| Version | `3.33.2` |
 | Category | Utility |
 | Pack Path | `Packs/soc-optimization-unified` |
 | Manifest | [`Packs/soc-optimization-unified/xsoar_config.json`](https://github.com/Palo-Cortex/secops-framework/blob/main/Packs/soc-optimization-unified/xsoar_config.json) |
@@ -33,7 +33,7 @@ Additional custom packs the installer pulls in alongside this pack.
 
 | Pack | System | Source |
 |---|---|---|
-| `soc-optimization-unified.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-optimization-unified-v3.33.0/soc-optimization-unified-v3.33.0.zip) |
+| `soc-optimization-unified.zip` | `yes` | [release](https://github.com/Palo-Cortex/secops-framework/releases/download/soc-optimization-unified-v3.33.2/soc-optimization-unified-v3.33.2.zip) |
 
 ## Marketplace Dependencies
 
@@ -103,7 +103,7 @@ Playbooks this pack exposes for use by other packs or directly from the tenant.
 
 Shipped defaults, read from each list's `_data.json`. Change them on the tenant with `!SOCFWConfig`, never by editing the pack.
 
-??? note "`SOCActionClassMap_V3` — 29 keys"
+??? note "`SOCActionClassMap_V3` — 30 keys"
 
     Maps SOC Framework action names to action classes for multi-vendor response routing. SOCCommandWrapper reads this to determine which responses.{class} key to look up in SOCProductCategoryMap_V3 whe...
 
@@ -128,6 +128,7 @@ Shipped defaults, read from each list's `_data.json`. Change them on the tenant 
     | `soc-retract-email` | `email` |  |
     | `soc-block-sender` | `email` |  |
     | `soc-unblock-sender` | `email` |  |
+    | `soc-release-email` | `email` |  |
     | `soc-get-email-forensics` | `email` |  |
     | `soc-get-email-events` | `email` |  |
     | `soc-block-indicators` | `indicator` |  |

@@ -1,174 +1,66 @@
 # Auto Triage
 
-Scheduled noise reduction. The JOB that closes low-risk cases
-automatically so analysts only see what matters.
+`JOB - Auto Triage V3` closes low-signal cases on a schedule, so analysts see the cases that matter. It works on cases that already exist and that XSIAM has already scored; it never touches an issue as it arrives.
 
-The framework ships with a scheduled JOB — `JOB - Auto Triage V3` — that
-runs on a recurring cadence, queries open cases via the XSIAM REST API,
-and auto-closes the ones that meet a noise profile: low risk score, aged
-out of the response window, and untouched by an analyst. Without it,
-even a well-tuned tenant accumulates a backlog of low-fidelity cases
-that XSIAM already scored as unimportant.
+## What a run does
 
-## What Auto Triage is
+The JOB runs one script, `SOCAutoTriageScoreFilter`, which:
 
-A **scheduled JOB**, not an alert-triggered playbook. It runs on a
-cadence (typically hourly), independent of any alert flow. Every run:
+1. Reads open `New` cases through `/public_api/v1/incidents/get_incidents`, 100 per page, filtered on the server to cases created before the window.
+2. Keeps the ones that pass every gate below.
+3. Closes each one as `Resolved - Other` with the Auto Triage comment, one `update_incident` call per case.
+4. Writes one `auto_triage` row per close to `xsiam_socfw_ir_execution_raw`, carrying the minutes of `soc-auto-triage-close` so the value dashboards count it.
 
-1. Queries open cases via `/public_api/v1/incidents/get_incidents`
-2. Filters by the eligibility criteria below
-3. Auto-closes the matching cases via `SOC Close Cases V3`
-4. Writes execution facts to `xsiam_socfw_ir_execution_raw` for the
-   Value Metrics dashboard
+A run stops cleanly before the script's timeout and returns what it has done; the next run picks up where it left off, because a closed case is no longer `New`.
 
-It runs **on cases that already exist**, after XSIAM has scored them.
-It is not a pre-filter at alert ingest — that's the automation trigger
-rule's job, which fires `EP_IR_NIST (800-61)_V3` on alerts meeting the
-trigger condition (severity, MITRE tactic, or risk score). Auto Triage
-and the lifecycle entry are separate concerns operating at different
-points in the case life.
+## Which cases close
 
-## Eligibility criteria
+A case closes only when every one of these holds:
 
-A case is eligible for auto-close when **all** of these are true:
-
-| Criterion | Default | Configured in |
+| Gate | Shipped value | Set with |
 |---|---|---|
-| `status = "new"` | always | hard-coded |
-| `manual_score is null` | always | hard-coded — analyst hasn't intervened |
-| `aggregated_score <= TriageScoreThreshold` | **100** | `SOCOptimizationConfig_V3` |
-| `creation_time` older than `TriageWindowHours` | **6 hours** | `SOCOptimizationConfig_V3` |
-| `starred = false` | always (currently) | hard-coded — but see below |
+| Status is `New` | always | not configurable |
+| Not starred | always | not configurable |
+| No manual score | always | not configurable |
+| Case domain | Security | the script's `domains` argument |
+| Score at or below the threshold | `TriageScoreThreshold: 100` | `!SOCFWConfig command=triage score_threshold=<n>`; `off` ignores the score |
+| Older than the window | `TriageWindowHours: 6` | `!SOCFWConfig command=triage window_hours=<n>` |
+| Not flagged by an AI case verdict in the last 30 days | always | not configurable |
 
-The first four are about ensuring nothing valuable closes by accident.
-A case has to be aged out, unscored by humans, in `New` status, and
-ranked below the threshold by XSIAM's own ML scoring before the JOB
-will touch it.
+A case with no score at all is skipped unless the threshold is `off`.
 
-## Risk score is the primary gate
+## Why the guards are in code
 
-Auto Triage now operates on **case risk score**. The default threshold
-is **100**, which lets every scored case through, and is set per tenant
-with `!SOCFWConfig command=triage`. Lower it and anything XSIAM scored
-above the threshold is excluded from auto-close regardless of how old it
-is.
+Each fixed gate is a sign that a person or the AI has decided the case needs a person:
 
-This is the framework leaning into XSIAM-native intelligence. The
-platform's ML-computed `aggregated_score` is a richer signal than any
-binary heuristic the framework could implement on its own — and it
-gets better over time as the platform learns the tenant's environment.
-Auto Triage respects it.
+- **Starred, manual score, or moved out of `New`:** someone claimed it. The close path checks the star itself rather than trusting the search filter, so a starred case cannot reach the close call. Unstarring is the one deliberate act that hands a case back.
+- **Flagged by an AI case verdict:** case analysis called it malicious or suspicious, or asked for a response or a star. A threshold set high to drain noisy sources cannot tell such a case apart by score, and the star that would protect it may still be in Shadow Mode, so the guard reads the verdict rows instead. A live run that cannot read the verdicts closes nothing.
 
-## Starring is now optional
+No tenant setting can remove these guards, so no setting can make Auto Triage close a case someone claimed.
 
-Originally, starring was the framework's primary case-importance signal:
-the lifecycle automation trigger fired on `starred = true`, the Auto
-Triage JOB closed everything `starred = false`. That worked, but it
-made starring a hard prerequisite for the framework to function.
+## Why the score threshold ships at 100
 
-The framework no longer requires it. Customers can:
+At 100 the score does not hold a case back: every unstarred, unworked `New` case past the window closes, whatever XSIAM scored it. That suits a SOC that stars what it wants to keep. To protect higher-scored cases, lower the threshold for the tenant after reading a week of the score distribution. [Where every case is handled](../deploy/operate/where-every-case-is-handled.md) shows what each choice leaves for a person.
 
-- **Skip starring entirely** — the lifecycle automation trigger fires
-  on `Severity ≥ Medium` (or any other rule the customer prefers),
-  Auto Triage closes everything at or below the score threshold. No
-  starring rule needed.
-- **Keep using starring** as an additional safeguard — the JOB still
-  excludes starred cases from auto-close. A starring rule like
-  `Severity ≥ Medium AND has MITRE tactic` routes the important cases
-  to the lifecycle while everything else flows through Auto Triage.
+## How many cases a run reads
 
-Both patterns work. The score-only pattern is simpler and aligns
-better with XSIAM's native scoring model. The hybrid pattern gives
-analysts an explicit "do not auto-close" lever — useful for customers
-who want manual override of the score threshold on specific cases.
-
-## Pagination — the practical detail
-
-`/public_api/v1/incidents/get_incidents` caps at 100 results per call.
-For tenants with thousands of open cases, a single call returns a
-slice sorted by `creation_time` ascending — which means the JOB sees
-the oldest cases first. But if the oldest 100 are all above the
-threshold, none get closed and the queue stalls.
-
-`SOCAutoTriageScoreFilter` handles this by paginating internally:
-
-- Batch size: 100 (API cap)
-- Default max batches per run: 5 (500 cases scanned per JOB run)
-- Cases above the threshold are skipped without being held in memory
-- The script returns only candidates that pass; the JOB's close task
-  iterates over those
-
-If a tenant's open case volume routinely exceeds 500 between JOB runs,
-raise `max_batches` in the script's input arguments or run the JOB
-more frequently. Both are safe — the script is idempotent.
+`get_incidents` returns at most 100 cases per call, so the script pages through them: up to `max_batches` pages per run (shipped 20, so 2,000 cases), within a time budget kept under the script's timeout. If more open cases arrive between runs than that, raise `max_batches` on the JOB's task or run the JOB more often. Both are safe, since a case that already closed is not read again.
 
 ## Turning it on
 
-The pack installs the JOB **off**, and the owner it ships with is not a user on
-your tenant. A JOB only runs with an owner who is: with anyone else, or a blank
-owner, the platform accepts the schedule and every run errors. So set the owner
-first, then turn it on. Each is a dry run
-until `apply=yes`:
+The pack installs the JOB off, with an owner who is not a user on your tenant, and a JOB only runs with an owner who is. Set the owner, then turn it on. Each is a dry run until `apply=yes`:
 
 ```
 !SOCFWConfig command=owner job="Auto Triage V3" owner=<user email> apply=yes
 !SOCFWConfig command=job job="Auto Triage V3" value=on apply=yes
 ```
 
-`value=off` turns it off and needs no owner. `command=job value=on` is refused
-while the owner is not a user. The JOB's schedule is the only on/off;
-`!SOCFWConfig command=status` shows its owner, whether that owner is a real
-user, and the next run. Changes are recorded as `config_change` rows in
-`xsiam_socfw_ir_execution_raw`.
+`value=off` turns it off and needs no owner. `!SOCFWConfig command=status` shows the owner, whether the owner is a user, and the next run. To see what a run would close without closing anything, run the script with `dry_run=true`.
 
-## Configuration
+## What Auto Triage is not
 
-Tunables live in `SOCOptimizationConfig_V3` under the `Triage Incidents JOB`
-section:
+- **Not a filter on arriving issues.** Which issues the lifecycle runs on is the automation rule's decision, at issue creation. Auto Triage runs later, on cases.
+- **Not a fix for a noisy rule.** A correlation rule that fires constantly on benign activity should be tuned. Auto Triage handles the remainder from a good rule.
+- **Not a replacement for the lifecycle's verdicts.** Every issue the automation rule selected has already been assessed by the time Auto Triage looks at its case.
 
-| Key | Default | Effect |
-|---|---|---|
-| `TriageScoreThreshold` | 100 | Cases at or below this score are eligible |
-| `TriageWindowHours` | 6 | Cases must be older than this |
-
-The default of 100 means the score does not hold a case back: every
-unstarred, unworked `New` case past the age window closes, whatever XSIAM
-scored it. A case with no score at all is still skipped. To protect
-higher-scored cases from auto-close, lower it for the tenant with
-`!SOCFWConfig command=triage score_threshold=<n>`.
-
-## Value driver
-
-**VD3 — Operational Efficiency.** Cases auto-resolved per run ×
-average analyst triage time = hours saved per week. The Value Metrics
-dashboard surfaces this as the "Cases Auto-Resolved %" widget,
-filtered by `execution_mode` and date range.
-
-The closure rate depends on how noisy the source detections are, so
-read it from the widget on the tenant rather than from a typical figure.
-Analyst time freed from triage shows up immediately and is easy to
-quantify against the baseline measured before the framework was installed.
-
-## What Auto Triage is NOT
-
-- **Not** a real-time pre-filter at alert ingest. It runs on
-  already-created cases, on a schedule.
-- **Not** a substitute for tuning bad detection rules. If a
-  correlation rule fires constantly on benign behavior, fix the
-  rule. Auto Triage handles the residual noise from a *good* rule.
-- **Not** related to Shadow Mode. Auto Triage decides whether a case
-  closes; Shadow Mode decides whether the lifecycle's *actions* fire
-  on a different case. Orthogonal concerns.
-- **Not** a replacement for Analysis. Cases that pass the threshold
-  flow to the full NIST IR lifecycle and get the rich verdict.
-
-## See also
-
-- **[Alert Flow](alert-flow.md)** — where the lifecycle entry sits
-  vs. where Auto Triage sits
-- **[Value Metrics](value-metrics.md)** — the dashboard that surfaces
-  Auto Triage's VD3 contribution
-- **`SOCOptimizationConfig_V3`** — the editable list where thresholds
-  live
-- **`SOCAutoTriageScoreFilter` script** — the pagination + filter
-  implementation
+Related: [Let Auto Triage close a case](../deploy/operate/let-auto-triage-close.md) · [Change Auto Triage's threshold and window](../deploy/operate/tune-auto-triage.md) · [Keep a case for a person](../deploy/operate/keep-a-case.md)

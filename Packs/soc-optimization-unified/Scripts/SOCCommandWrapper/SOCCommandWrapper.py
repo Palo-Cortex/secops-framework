@@ -842,7 +842,7 @@ def set_if_missing(payload, key, value):
             payload[key] = value
 
 
-def enrich_payload(payload, ctx, issue, wrapper_values, args):
+def enrich_payload(payload: dict, ctx: dict, issue: dict | None, wrapper_values: dict, args: dict) -> dict:
     """
     Context-only schema first.
     Then inject wrapper/runtime and getIssues-derived values behind the scenes.
@@ -874,6 +874,8 @@ def enrich_payload(payload, ctx, issue, wrapper_values, args):
     set_if_missing(payload, "phase", args.get("Phase"))
     set_if_missing(payload, "phase", demisto.get(ctx, "SOCFramework.phase"))
     set_if_missing(payload, "phase", demisto.get(ctx, "SOCFramework.NISTIR.Phase"))
+    # A caller that names no phase (the analyst's button) gets the action's own.
+    set_if_missing(payload, "phase", wrapper_values.get("phase"))
 
     if isinstance(issue, dict) and issue:
         event_time = issue.get("timestamp") or issue.get("created") or issue.get("modified")
@@ -1038,7 +1040,13 @@ def reversed_actions(action, action_map):
             if isinstance(e, dict) and e.get("reversed_by") == action]
 
 
-def _record_duplicate(shared, vendor, command, inline_args, key, prior, terminal):
+def _action_phase(shared: dict) -> str:
+    """The phase the actions list gives this action, empty when it gives none."""
+    return str((shared.get("action_entry") or {}).get("phase") or "")
+
+
+def _record_duplicate(shared: dict, vendor: str, command: str, inline_args: dict, key: str, prior: dict,
+                      terminal: bool) -> dict:
     """The action already ran on this target in this case: record the attempt, run nothing, credit nothing."""
     args, tags, ctx = shared["args"], shared["tags"], shared["ctx"]
     shadow_mode = shared["shadow_mode"]
@@ -1058,7 +1066,7 @@ def _record_duplicate(shared, vendor, command, inline_args, key, prior, terminal
         "shadow_mode_state": "collected" if shadow_mode else "not_applicable",
         "has_error": False, "error_type": "", "error_message": note,
         "action_time_minutes": 0, "action_time_category": shared["action_time_category"],
-        "action_target": key,
+        "action_target": key, "phase": _action_phase(shared),
     }
     base_payload = resolve_schema_payload(shared["schema_entries"], ctx)
     post_dataset_payload(enrich_payload(base_payload, ctx, shared["issue"], wrapper_values, args), tags)
@@ -1193,6 +1201,7 @@ def _row_values(shared: dict, call: _Call, *, status: str, minutes: int,
         "action_actor": normalize_action_actor(actor, shadow_mode),
         "execution_mode": "shadow" if shadow_mode else "production",
         "shadow_mode_state": "collected" if shadow_mode else "not_applicable",
+        "phase": _action_phase(shared),
     }
     if shadow_mode:
         # Carried on the row so a dashboard or an export can say what to
@@ -1792,6 +1801,32 @@ def _action_class(action: str) -> str | None:
         return None
 
 
+# Kinds of action where one product answers for the whole tenant.
+ONE_PRODUCT_KINDS = ("identity", "email")
+# The kind where each data source names its own product, with a "default" for the rest:
+# the integration an alert arrives on is not always the one that responds.
+PER_SOURCE_KIND = "endpoint"
+
+
+def _named_product(tenant_config: dict | None, action_class: str | None, ctx: dict) -> str | None:
+    """The product the tenant names in respond_with for this kind of action, or None.
+
+    None when nothing is set for the kind, and when what is set is not in the
+    expected shape: a setting that cannot be read leaves routing as it was.
+    """
+    named = (tenant_config or {}).get("respond_with")
+    if not isinstance(named, dict):
+        return None
+    if action_class in ONE_PRODUCT_KINDS:
+        choice = named.get(action_class)
+    elif action_class == PER_SOURCE_KIND and isinstance(named.get(PER_SOURCE_KIND), dict):
+        by_source = named[PER_SOURCE_KIND]
+        choice = by_source.get(demisto.get(ctx, "SOCFramework.Product.key")) or by_source.get("default")
+    else:
+        return None
+    return choice.strip() if isinstance(choice, str) and choice.strip() else None
+
+
 def _class_vendor(action: str, action_class: str | None, responses: dict, ctx: dict) -> str | None:
     """The vendor the source's category map names for this action class, if the action has its branch."""
     if not action_class:
@@ -1812,10 +1847,13 @@ def _class_vendor(action: str, action_class: str | None, responses: dict, ctx: d
     return None
 
 
-def _route(action: str, responses: dict, ctx: dict) -> tuple:
+def _route(action: str, responses: dict, ctx: dict, tenant_config: dict | None = None) -> tuple:
     """(vendor, vendor_data, action_class) for a routed action; vendor_data is None when nothing matches.
 
     In order:
+    0. The product the tenant names for the action's class in respond_with. When
+       it has no implementation of the action the result has no vendor_data:
+       the tenant said which product responds, so no other product is tried.
     1. The action's class from SOCActionClassMap_V3, and the vendor the alert's
        SOCProductCategoryMap entry names for that class (responses.{class}). A
        CrowdStrike alert can use CrowdStrike for endpoint actions and Active
@@ -1830,6 +1868,10 @@ def _route(action: str, responses: dict, ctx: dict) -> tuple:
     vendor's command (core-quarantine-files against a CrowdStrike host).
     """
     action_class = _action_class(action)
+    named = _named_product(tenant_config, action_class, ctx)
+    if named:
+        return named, responses.get(named), action_class
+
     vendor = _class_vendor(action, action_class, responses, ctx)
     if vendor:
         return vendor, responses.get(vendor), action_class
@@ -1904,6 +1946,33 @@ def _skip_no_vendor(call: dict, responses: dict, action_class: str | None) -> No
     )
 
 
+def _skip_named_product(call: dict, named: str, action_class: str | None, responses: dict) -> None:
+    """The product the tenant named cannot do this action: record the skip and say which setting chose it."""
+    action = call["action"]
+    available = sorted(responses.keys())
+    skip_reason = (
+        f"respond_with.{action_class} names {named!r}, which has no implementation of "
+        f"{action}; available: {available}"
+    )
+    demisto.debug(f"SOCCommandWrapper: skipping {action} — {skip_reason}")
+    _record_skip(call, named, skip_reason)
+    warroom_log(
+        f"SOC Framework — {action}: skipped (the product named in respond_with cannot do this)",
+        {
+            "reason": "the product named in respond_with has no implementation of this action",
+            "setting": f"respond_with.{action_class}",
+            "named_product": named,
+            "action": action,
+            "available_vendors": available,
+        },
+        call["tags"],
+    )
+    return_results(
+        f"{action} skipped — {named}, named in respond_with.{action_class}, "
+        f"has no implementation of this action"
+    )
+
+
 def _skip_no_branches(call: dict) -> None:
     """An all_applicable action with no response branch to dispatch."""
     action = call["action"]
@@ -1927,11 +1996,15 @@ def _plan(call: dict, action_entry: dict, dispatch_mode: str) -> list | None:
             _skip_no_branches(call)
             return None
         return plan
-    vendor, vendor_data, action_class = _route(call["action"], responses, call["ctx"])
-    if not vendor_data:
+    tenant_config = call.get("tenant_config")
+    vendor, vendor_data, action_class = _route(call["action"], responses, call["ctx"], tenant_config)
+    if vendor_data:
+        return [(vendor, vendor_data)]
+    if vendor and vendor == _named_product(tenant_config, action_class, call["ctx"]):
+        _skip_named_product(call, vendor, action_class, responses)
+    else:
         _skip_no_vendor(call, responses, action_class)
-        return None
-    return [(vendor, vendor_data)]
+    return None
 
 
 def _summarize(action: str, dispatch_mode: str, outcomes: list, tags: list) -> None:
@@ -2013,7 +2086,7 @@ def main() -> None:
 
     dispatch_mode = _dispatch_mode(action, action_entry)
     call = {"action": action, "ctx": ctx, "output_key": output_key,
-            "shadow_mode": shadow_mode, "tags": tags}
+            "shadow_mode": shadow_mode, "tags": tags, "tenant_config": tenant_config}
     plan = _plan(call, action_entry, dispatch_mode)
     if plan is None:
         return
