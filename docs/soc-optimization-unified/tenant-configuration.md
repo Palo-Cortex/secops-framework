@@ -87,4 +87,4 @@ config timeframe = 7d
 
 ---
 
-Verified against **soc-optimization-unified** source on `main` (newer than 3.33.2) (`SOCFWConfig` arguments and row writer) · Tenant run: **2026-11-03** · Internal mapping: Notion, Capability Reference row *Tenant configuration CLI*
+Verified against **soc-optimization-unified 3.33.3** source (`SOCFWConfig` arguments and row writer) · Tenant run: **2026-11-03** · Internal mapping: Notion, Capability Reference row *Tenant configuration CLI*

@@ -44,6 +44,7 @@ Three details of the case analysis step, because they explain what an analyst se
 | Emergency response | `soc-clear-sessions`, `soc-revoke-tokens`, `soc-isolate-endpoint`, `soc-retract-email`, `soc-block-domain`, `soc-block-network-indicator`, `soc-close-issue-contained`, `soc-star-case`, `soc-raise-case-severity` | each action's `issue_emergency` actor flag |
 | Elevate case | `soc-star-case`, `soc-raise-case-severity` | each action's `automation` actor flag |
 | Close decision | `soc-close-issue` | `soc-close-issue` for actor `ai` |
+| Case analysis, when the verdict or a planned step needs a person | `soc-star-case` | `soc-star-case` for actor `ai` |
 
 The deployment modes set these flags as a bundle: `pov` leaves every emergency action shadowed and lets star and benign close run; `contain_identity_and_hosts` and `contain_all` take emergency actions live in two steps. See [Deployment Modes](../soc-optimization-unified/deployment-modes.md).
 
@@ -82,4 +83,4 @@ config timeframe = 24h
 
 ---
 
-Verified against **soc-framework-nist-ir-ai 1.10.0**, the AI playbooks and **soc-optimization-unified 3.33.2** source · Tenant run: **pending** · Internal mapping: Notion, AI › Issue Assessment and Case Analysis master pages
+Verified against **soc-framework-nist-ir-ai 1.10.0**, the AI playbooks and **soc-optimization-unified 3.33.3** source · Tenant run: **pending** · Internal mapping: Notion, AI › Issue Assessment and Case Analysis master pages

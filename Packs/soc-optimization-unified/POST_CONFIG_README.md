@@ -59,13 +59,13 @@ From the Playground, with the email of the person who will own the framework job
 !SOCFWConfig command=mode mode=pov owner=<email> apply=yes
 ```
 
-One command sets the switches an evaluation needs: the Auto Triage and Analyst Assignment jobs on, star-on-assessment and case assignment live for automation, and every emergency-response action in Shadow Mode. Run it without `apply=yes` first to see the plan.
+One command sets the switches an evaluation needs: the Auto Triage and Analyst Assignment jobs on, starring live for automation and AI, case assignment live for automation, and every emergency-response action in Shadow Mode. Run it without `apply=yes` first to see the plan.
 
 | Setting | Before | After `mode=pov` |
 |---|---|---|
 | Job `Auto Triage V3` | off | on, owner set |
 | Job `SOCFW Analyst Assignment` | off | on, owner set |
-| `soc-star-case` for automation | shadow | live |
+| `soc-star-case` for automation and ai | shadow | live |
 | `soc-assign-case` for automation | shadow | live |
 | `soc-close-issue` for ai | shadow | live in the shipped list; under review, see [AI Close Decision](https://palo-cortex.github.io/secops-framework/soc-framework-nist-ir-ai/close-decision/) |
 | Every `issue_emergency` action | shadow | shadow |

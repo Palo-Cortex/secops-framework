@@ -8,7 +8,7 @@ One action, one or more actors, one command. In shadow the action prints what it
 
 ## Before you start
 
-- Know which actor you are changing. `analyst` is a person clicking a button; `automation` is the lifecycle acting on its own; `ai` is the close decision; `issue_emergency` is emergency response.
+- Know which actor you are changing. `analyst` is a person clicking a button; `automation` is the lifecycle acting on its own; `ai` is the close decision and the star case analysis asks for; `issue_emergency` is emergency response.
 - Run the command without `apply=yes` first and read the plan.
 
 ## Steps
