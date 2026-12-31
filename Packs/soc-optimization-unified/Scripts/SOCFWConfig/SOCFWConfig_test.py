@@ -1211,6 +1211,13 @@ def test_mode_argument_declared_with_every_mode():
     assert declared["owner"]["description"].startswith("[owner, mode]")
 
 
+def test_a_case_is_starred_whoever_asks_in_every_queue_mode() -> None:
+    """Case Analysis asks for a star as the AI. A small case no issue rule starred is starred by it alone."""
+    for name, m in MODES["modes"].items():
+        if name not in ANALYST_MODES:
+            assert m["shadow"]["soc-star-case"] == {"automation": False, "ai": False}, name
+
+
 def test_pov_turns_on_live_assignment_and_star_and_triage_does_not():
     pov, sat = MODES["modes"]["pov"], MODES["modes"]["star_and_triage"]
     assert pov["shadow"]["soc-assign-case"] == {"automation": False}
