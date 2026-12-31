@@ -8,7 +8,7 @@ A mode is a named bundle of switches: which automated actions run for real, whic
 
 ## 1. What it does
 
-Six modes ship in the list `SOCFWConfigModes`: four that step a tenant from evaluation to full automated containment, and two that set only the analyst's buttons. Each of the four sets the shadow flag for the same eleven automated actions and the state of the same two jobs. These four never change analyst actions, the Auto Triage threshold or window, or the emergency-response protect and role settings; those are set separately.
+Six modes ship in the list `SOCFWConfigModes`: four that step a tenant from evaluation to full automated containment, and two that set only the analyst's buttons. Each of the four sets the shadow flag for the same eleven automated actions and the state of the same two jobs. In all four a case is starred for real whoever asks: the playbook on an issue (`automation`) or Case Analysis on the whole case (`ai`). These four never change analyst actions, the Auto Triage threshold or window, or the emergency-response protect and role settings; those are set separately.
 
 | Mode | What runs for real | What stays in shadow |
 |---|---|---|
