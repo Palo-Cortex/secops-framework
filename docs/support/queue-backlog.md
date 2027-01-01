@@ -19,7 +19,7 @@ dataset = issues
 | sort asc _insert_time
 ```
 
-Times in XQL results are UTC. Hours above the tenant's throughput add to the queue; hours below drain it.
+The hours show in the time zone set for the tenant or your user; say which when you share them. Hours above the tenant's throughput add to the queue; hours below drain it.
 
 **2. Which issues are driving it.**
 

@@ -123,17 +123,33 @@ def test_story_and_blockers_are_flattened_to_one_string_each():
 
 # ── what main writes ──────────────────────────────────────────────────────────
 
-def run(raw, args=None):
+def run(raw: object, args: dict | None = None) -> tuple:
+    """Run main on a reply; return the context writes, the rows posted and the results."""
     ctx = {"Assessment": {"AI": raw}, "SOCFramework": {"Product": {"category": "email"}}}
     set_calls, rows, results = [], [], []
     demisto.args = lambda: dict(args or {})
     demisto.context = lambda: ctx
     demisto.incident = lambda: {"id": "1101", "name": "phish"}
     demisto.setContext = lambda k, v: set_calls.append((k, v))
-    demisto.executeCommand = lambda cmd, a: rows.append(json.loads(a["JSON"])) or [{"Type": 1}]
+
+    def post(cmd: str, a: dict) -> list:
+        """The dataset writer: keep each row, as posted and parsed."""
+        POSTED.append(a["JSON"])
+        rows.append(json.loads(a["JSON"]))
+        return [{"Type": 1}]
+
+    demisto.executeCommand = post
     pa.return_results = results.append
     pa.main()
     return set_calls, rows, results
+
+
+POSTED = []
+
+
+def demisto_rows_last():
+    """The JSON of the last row posted, for a run that stopped before returning."""
+    return POSTED[-1]
 
 
 def test_a_reply_is_parsed_in_place_and_its_fields_promoted_without_empties():
@@ -167,3 +183,39 @@ def test_a_truncated_reply_says_so_on_the_issue():
     _, rows, results = run('{"verdict": "suspicious", "confidence": "medium", "story": ["cut')
     assert rows[0]["truncated"] is True
     assert "truncated" in results[0]["readable_output"]
+
+
+# ── what the reply cost ───────────────────────────────────────────────────────
+# The aiTask hands back no token count, so the row records the reply's size, in
+# the same fields and with the same /4 estimate as the case_analysis row.
+
+def test_the_row_records_the_size_of_the_reply_it_read():
+    """A reply read as text is sized as it came back."""
+    reply = json.dumps(GOOD)
+    _, rows, _ = run(reply)
+    assert rows[0]["prompt_output_bytes"] == len(reply)
+    assert rows[0]["prompt_output_tokens_est"] == len(reply) // 4
+
+
+def test_a_reply_already_parsed_is_sized_as_compact_json():
+    """A reply already parsed to an object is sized as compact JSON, as case_analysis does."""
+    _, rows, _ = run(GOOD)
+    size = len(json.dumps(GOOD, separators=(",", ":")))
+    assert rows[0]["prompt_output_bytes"] == size
+    assert rows[0]["prompt_output_tokens_est"] == size // 4
+
+
+def test_an_unreadable_reply_still_records_its_size():
+    """An unreadable reply still cost its tokens, so the parse_error row records its size."""
+    reply = "I could not assess this issue."
+    with pytest.raises(Stop):
+        run(reply)
+    row = json.loads(demisto_rows_last())
+    assert row["reasoning_status"] == "parse_error"
+    assert row["prompt_output_bytes"] == len(reply)
+
+
+def test_no_reply_records_no_size():
+    """No reply, no size: the fields are left off rather than written as zero."""
+    _, rows, _ = run(None)
+    assert "prompt_output_bytes" not in rows[0] and "prompt_output_tokens_est" not in rows[0]

@@ -1,97 +1,51 @@
 # Alert Flow
 
-How an alert enters the framework, what runs on it, and where it exits.
+How an issue gets from a vendor's data to a lifecycle verdict, stage by stage, and what stays the same whichever vendor produced it. The second half of the page is the field-mapping reference for correlation rule authors.
 
 ## The path, end to end
 
 ```
-   Vendor data       Modeling rule        Correlation rule       Foundation              NIST IR phase playbooks
-   (raw events)  →   (XDM mapping)    →   (alert generation) →   (normalize, route)  →   (Analysis → Containment → Eradication → Recovery)
-                                                                                              ↓
-                                                                                          Comms + dataset write + close
+Vendor data  →  Correlation rule  →  Issue  →  Entry point  →  Foundation chain  →  Lifecycle
+(raw events)    (fires, maps          (case      (automation     (classify, normalize,   (assess, decide;
+                 fields)               grouping)  rule starts it) enrich, ledger)        case analysis
+                                                                                         and response)
 ```
 
-Every alert in the framework follows the same five stages, regardless of
-which vendor produced it. The framework's job is to make stages 1–3
-plug-replaceable (any vendor) while keeping stages 4–5 invariant (one
-lifecycle, contractually defined).
+Stages 1 and 2 change with each vendor. Stages 3 to 5 are the same for every vendor, because each reads only what the stage before it wrote in a fixed shape.
 
-## Stage 1 — Vendor data lands
+## Stage 1: vendor data lands
 
-Raw events arrive from a data source (an EDR, an email security gateway,
-an identity provider, etc.) into a vendor-specific dataset like
-`crowdstrike_falcon_event_raw` or `proofpoint_tap_v2_generic_alert_raw`.
-Each pack owns its dataset.
+Events arrive from a data source (an EDR, an email gateway, an identity provider) into that vendor's dataset, such as `crowdstrike_falcon_event_raw` or `proofpoint_tap_v2_generic_alert_raw`. Each vendor pack documents its dataset and, where it ships one, the modeling rule that maps the data to XDM for the platform's own analytics and queries.
 
-## Stage 2 — Modeling rule maps to XDM
+## Stage 2: a correlation rule raises the issue
 
-The pack's modeling rule (`.xif` file) reshapes the raw event into XDM
-fields — `xdm.email.sender`, `xdm.endpoint.host.hostname`, etc. This is
-where vendor-specific shapes get normalized so downstream content can
-work uniformly. Each pack's modeling rule is documented on its schema
-page.
+The vendor pack's correlation rule reads the vendor's dataset and raises an issue when its condition matches. It maps its output columns to issue fields with `alert_fields`, native fields first, and stamps the MITRE and grouping fields the platform uses to build cases. How to choose the field for each column is below, under [Correlation rule field mapping](#correlation-rule-field-mapping).
 
-## Stage 3 — Correlation rule fires the alert
+## Stage 3: the platform groups the issue into a case
 
-A correlation rule watches the modeled data and fires an alert when its
-condition matches. The rule maps XQL output columns to the alert schema
-via `alert_fields`, which is what Foundation later reads.
+XSIAM groups related issues into cases, scores them, and applies the tenant's starring configuration. The framework adds nothing here; what it relies on is that the rule filled the fields grouping reads.
 
-The framework's contract for that mapping: **native `issue.*` fields
-first, `socfw*` only as a fallback for genuinely vendor-specific data.**
-Native fields light up XSIAM's preconfigured incident enrichment,
-grouping, asset extraction, MITRE coverage dashboards, and the analyst
-Alert View — all without configuration. `socfw*` fields are dark to
-the platform and should only carry data XSIAM doesn't model. The
-decision tree, worked example, and the Endpoint normalizer pattern
-are at the bottom of this page under
-[Correlation rule field mapping](#correlation-rule-field-mapping).
+## Stage 4: the entry point runs the Foundation chain
 
-The rule must also stamp MITRE fields (`mitretacticid`,
-`mitretacticname`, `mitretechniqueid`, `mitretechniquename`) and
-grouping fields regardless of vendor — these are how XSIAM's case
-grouping correlates related alerts and how the native MITRE coverage
-dashboard works.
+An automation rule on the tenant starts the lifecycle's entry playbook (`EP_IR_NIST - AI`) on the issues it selects. The entry point stamps the lifecycle and runs `Foundation - Upon Trigger V3`, which classifies the issue's product from `SOCProductCategoryMap_V3`, maps its fields into `SOCFramework.Artifacts.*` through the lifecycle's normalize map, enriches it, and writes the case ledger row. After this stage nothing reads raw `issue.*` fields. See [Upon Trigger](upon-trigger.md).
 
-## Stage 4 — Foundation normalizes and routes
+## Stage 5: the lifecycle decides and acts
 
-The Foundation layer (in `soc-optimization-unified`) is the alert's
-first stop inside the framework. Three things happen:
+For NIST IR AI, at the issue:
 
-- **Categorization** — Foundation looks at `vendor + product` and resolves
-  a category (endpoint, email, identity, network, saas, workload, pam,
-  data) via `SOCProductCategoryMap_V3`.
-- **Normalization** — pack-specific Normalize playbooks read the alert's
-  raw fields and write them into the framework namespace
-  (`SOCFramework.Artifacts.*`). What gets written for each category is
-  defined by the lifecycle's normalize map, `SOCFrameworkNormalizeMap_<LIFECYCLE>` (for NIST IR, [`SOCFrameworkNormalizeMap_NIST_IR`](../soc-framework-nist-ir-ai/SOCFrameworkNormalizeMap_NIST_IR.md)).
-- **Routing** — Foundation hands off to the entry-point playbook
-  (`EP_IR_NIST (800-61)_V3`) which kicks off the lifecycle.
+1. Collect the intel the enrichment produced.
+2. Assess the issue with the AI prompt.
+3. Run the decisions in order: emergency response, elevate case, close decision.
 
-## Stage 5 — NIST IR lifecycle
+And on a schedule, for each settled case of two or more issues: case analysis produces one verdict for the case, and case response runs the plan that verdict produced. Every action in either scope goes through the universal command, shadowed or live per action and actor, and every decision writes a row to `xsiam_socfw_ir_execution_raw`. See [NIST IR AI](../soc-framework-nist-ir-ai/nist-ir-ai.md) and its [phase contract](../soc-framework-nist-ir-ai/SOCFrameworkPhaseContract_V3.md).
 
-The entry-point playbook walks the alert through four phases:
+## What changes per vendor, and what does not
 
-1. **Analysis** — hydrate artifacts, score MITRE, derive verdict
-2. **Containment** — block, quarantine, restrict (Shadow Mode by default)
-3. **Eradication** — reset, revoke, remediate
-4. **Recovery** — re-enable, restore service
-
-Each phase's contract — what it reads, what it writes — is defined by
-[`SOCFrameworkPhaseContract_V3`](../soc-framework-nist-ir-ai/SOCFrameworkPhaseContract_V3.md).
-Comms, dataset writes for metrics, and case closure happen as the lifecycle
-progresses.
-
-## What stays the same across all vendors
-
-The lifecycle. Phase contracts. The category-routing pattern. The Shadow
-Mode default. The dataset write path. The metrics schema.
-
-## What changes per vendor
-
-Stages 1–3 (the data, the modeling rule, the correlation rule). Plus the
-pack's category-specific normalize playbook. Everything else is inherited
-from the Foundation and NIST IR packs.
+| Changes with the vendor | Stays the same |
+|---|---|
+| The dataset, the modeling rule, the correlation rule | The Foundation chain and the lifecycle |
+| The vendor's row in `SOCProductCategoryMap_V3` | The `SOCFramework.Artifacts.*` contract |
+| The vendor's responses in `SOCFrameworkActions_V3` | The actions, Shadow Mode and the dataset rows |
 
 ---
 
@@ -130,9 +84,8 @@ else.
 
 This is the lean build principle applied to alert normalization. Every
 avoidable `socfw*` field is custom content the framework ships and
-maintains forever, displacing what XSIAM already does natively. It is
-also a direct **VD2 (Simplify Operations)** story: every native
-mapping is one less thing the customer has to know about, configure,
+maintains forever, displacing what XSIAM already does natively. Every native
+mapping is also one less thing the customer has to know about, configure,
 or maintain.
 
 ### When `socfw*` is justified
@@ -165,7 +118,7 @@ doing work XSIAM already does — map to the native equivalent.
 | `threatId` | `socfwemailthreatid` (custom) | Vendor catalog, no native home |
 | `threatStatus` | `socfwemailthreatstatus` (custom) | Vendor lifecycle state |
 | `phishScore`, `spamScore`, `malwareScore` | `socfwemail*score` (custom) | Vendor scoring, no native |
-| `campaignId` | `socfwemailcampaignid` (custom) | Vendor-specific grouping |
+| `threatsInfoMap[].campaignID` | `socfwemailcampaignid` (custom) | Vendor-specific grouping. Read from the threat map, where the vendor sends it; the top-level `campaignId` column is empty, so the rule does not read it. A click carries no threat map, so it has no campaign |
 | `classification` | `socfwemailclassification` (custom) | Vendor taxonomy |
 
 The split is roughly half-and-half. The native half lights up XSIAM's
@@ -178,8 +131,8 @@ differs.
 
 The endpoint section of
 [`SOCFrameworkNormalizeMap_NIST_IR`](../soc-framework-nist-ir-ai/SOCFrameworkNormalizeMap_NIST_IR.md)
-is the canonical pattern. `Foundation_-_Normalize_Artifacts_V3` hands the
-alert's category and lifecycle to `SOCNormalizeFromList`, which applies that
+is the canonical pattern. The Foundation chain hands the
+issue's category and lifecycle to `SOCNormalizeFromList`, which applies that
 section; there is no per-category playbook. It reads native `issue.*`
 fields directly:
 
@@ -190,6 +143,16 @@ issue.agentid              → SOCFramework.Artifacts.Endpoint.AgentID
 issue.hostname             → SOCFramework.Artifacts.Endpoint.Hostname
 issue.mitretacticname      → SOCFramework.Artifacts.MITRE.Tactic
 ```
+
+A mapping row may carry `rejects:`, a list of patterns; a value that matches
+one in full, in any letter case, is not written, and
+`SOCFramework.NormalizeFromList.skipped_rejected_count` counts the row. The
+endpoint section uses it to keep an IP address out of
+`Artifacts.Process.Name`, and a placeholder such as `n/a` or an
+`NT AUTHORITY` account out of `Artifacts.Identity.User.UPN` and
+`Artifacts.Identity.User.Name`; every section's `UPN` rows reject a value
+with no `@`, since a user name that is not a login is not a user principal
+name.
 
 There is no `socfwendpointhostname`. There is no
 `socfwendpointagentid`. XDR Agent populates these natively, and

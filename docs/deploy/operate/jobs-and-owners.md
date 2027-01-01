@@ -4,7 +4,7 @@ title: "Turn a job on or off, and set its owner"
 
 # Turn a job on or off, and set its owner
 
-The framework's jobs are **Auto Triage V3**, **SOC Case Analysis** and **SOCFW Analyst Assignment**. A job cannot run without an owner who is a user on this tenant.
+The framework's jobs are **Auto Triage V3**, **SOC Case Analysis**, **SOC Case Response** and **SOCFW Analyst Assignment**. A job cannot run without an owner who is a user on this tenant.
 
 ## Steps
 
@@ -26,4 +26,4 @@ The framework's jobs are **Auto Triage V3**, **SOC Case Analysis** and **SOCFW A
 
 Ownership is a platform rule: a job with no owner silently does nothing. Setting it through the command records the change as a `config_change` row, so a job that stopped can be traced to who turned it off and when.
 
-Related: [Run the health check](health-check.md) · [Deployment Modes](../../soc-optimization-unified/deployment-modes.md) (sets all three at once)
+Related: [Run the health check](health-check.md) · [Deployment Modes](../../soc-optimization-unified/deployment-modes.md) (sets the Auto Triage and Analyst Assignment jobs at once; the two case jobs are set here)

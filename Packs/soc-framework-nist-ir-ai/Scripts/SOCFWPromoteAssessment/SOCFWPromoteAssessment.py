@@ -178,7 +178,20 @@ def _load(raw):
     return None
 
 
-def _emit_reasoning_row(status, obj, source_key, phase, error=None, raw_prefix=None):
+def _reply_size(raw: object) -> dict:
+    """The reply's size, in the fields and with the /4 token estimate the case_analysis row uses.
+
+    The aiTask hands back no token count, so the size of what came back is the
+    only measure of an assessment's output the framework can record.
+    """
+    if raw in (None, "", [], {}):
+        return {}
+    text = raw if isinstance(raw, str) else json.dumps(raw, separators=(",", ":"), default=str)
+    return {"prompt_output_bytes": len(text), "prompt_output_tokens_est": len(text) // 4}
+
+
+def _emit_reasoning_row(status: str, obj: dict | None, source_key: str, phase: str, *,
+                        error: str | None = None, raw: object = None) -> None:
     """Write one ai_reasoning row. Telemetry must never fail the phase."""
     payload = {
         "event_type": "ai_reasoning",
@@ -198,12 +211,12 @@ def _emit_reasoning_row(status, obj, source_key, phase, error=None, raw_prefix=N
             payload[f] = obj[f]
     payload.update(reasoning(obj))
     payload["verdict_field_count"] = sum(1 for f in VERDICT_FIELDS if f in payload)
+    payload.update(_reply_size(raw))
     # A failed parse carries no fields, so the reason is the only thing that makes
     # the row useful; the prefix distinguishes a fence from a preamble.
     if error:
         payload["reasoning_error"] = error
-    if raw_prefix:
-        payload["reasoning_raw_prefix"] = raw_prefix
+        payload["reasoning_raw_prefix"] = str(raw)[:200]
     try:
         demisto.executeCommand(
             "socfw-post-to-dataset",
@@ -213,7 +226,8 @@ def _emit_reasoning_row(status, obj, source_key, phase, error=None, raw_prefix=N
         demisto.debug(f"SOCFWPromoteAssessment: ai_reasoning row not written: {e}")
 
 
-def main():
+def main() -> None:
+    """Parse the assessment reply, promote its fields into context and write the ai_reasoning row."""
     args = demisto.args() or {}
     source_key = args.get("source_key") or "Assessment.AI"
     target = args.get("target_namespace") or "Assessment"
@@ -230,14 +244,13 @@ def main():
         obj = _load(raw)
     except (ValueError, TypeError) as e:
         _emit_reasoning_row("parse_error", None, source_key, phase,
-                            error=str(e), raw_prefix=str(raw)[:200])
+                            error=str(e), raw=raw)
         return_error(f"SOCFWPromoteAssessment: {source_key} is not valid JSON: {e}")
         return
 
     if not isinstance(obj, dict):
         _emit_reasoning_row("parse_error", None, source_key, phase,
-                            error=f"expected an object, got {type(raw).__name__}",
-                            raw_prefix=str(raw)[:200])
+                            error=f"expected an object, got {type(raw).__name__}", raw=raw)
         return_error(f"SOCFWPromoteAssessment: expected an object at {source_key}")
         return
 
@@ -249,7 +262,7 @@ def main():
             if v not in (None, "", [], {}):
                 demisto.setContext(f"{target}.{k}", v)
 
-    _emit_reasoning_row("promoted", obj, source_key, phase)
+    _emit_reasoning_row("promoted", obj, source_key, phase, raw=raw)
     fields = sum(1 for f in VERDICT_FIELDS if obj.get(f) not in (None, "", [], {}))
     note = "  Reply was truncated; this is the part that survived." if obj.get("truncated") else ""
     if _ESCAPES_REPAIRED:

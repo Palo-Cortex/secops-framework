@@ -14,7 +14,7 @@ Ten tasks in a fixed order. The first three belong to the framework; the rest ar
 |---|---|
 | Set Lifecycle, Set Lifecycle Version | Stamps `SOCFramework.lifecycle = NIST_IR` and `lifecycle_version = 3` so every row this issue writes carries the lifecycle |
 | `Foundation - Upon Trigger V3` | Classifies the source, normalizes the issue into `SOCFramework.Artifacts.*`, enriches, writes the case ledger row |
-| Collect Intel for Assessment | Gathers the reputation roots Foundation produced (`DBotScore`, `File`, `IP`, `Domain`, `URL`, `WildFire`, `AttackPattern`, `Tactic`) into `Assessment.Intel`, since a prompt variable binds one path |
+| Collect Intel for Assessment | Gathers the reputation roots Foundation produced (`DBotScore`, `File`, `IP`, `Domain`, `URL`, `WildFire`, `AttackPattern`, `Tactic`, plus every root the enrichment lanes' answers wrote, from `SOCFramework.EnrichFromList.intel_roots`) into `Assessment.Intel`, since a prompt variable binds one path |
 | `SOCFWIssueAssessment` (aiTask) | Runs the prompt quietly (`quietmode: 1`, so the rendered prompt is not echoed to the War Room) and writes `Assessment.AI` |
 | Promote Assessment Output | Parses the JSON, promotes the fields to `Assessment.*`, writes the `ai_reasoning` row |
 | Render Assessment | Posts the scannable verdict entry to the War Room |
@@ -60,10 +60,10 @@ config timeframe = 1h
 | Surface | What you see |
 |---|---|
 | Issue War Room | The verdict entry on line one, then the story and closure blockers |
-| Issue layout | Served only to issues whose `playbookId` is `EP_IR_NIST - AI`, so the layout follows the rule |
+| Issue layout | `NIST IR Default Issue Layout`, served to every Security issue by the pack's two layout rules; the `NIST IR AI` rule matches issues whose `playbookId` is `EP_IR_NIST - AI`, and only those fill the Assessment tab |
 | Dataset `xsiam_socfw_ir_execution_raw` | `ai_reasoning`, then one decision row each from emergency, elevate and close |
 | Dashboards `NIST IR - …` | Time to detect and investigate per issue; what the decisions would have done against what they did |
 
 ---
 
-Verified against the `EP_IR_NIST - AI` playbook and **soc-framework-nist-ir-ai 1.6.0** source · Tenant run: **pending** · Internal mapping: Notion, AI › Issue Assessment master page
+Verified against the `EP_IR_NIST - AI` playbook and **soc-framework-nist-ir-ai 1.10.0** source · Tenant run: **pending** · Internal mapping: Notion, AI › Issue Assessment master page

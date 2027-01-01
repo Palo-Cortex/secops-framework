@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """
-ep_nist_dependency_map.py
+Map what one playbook in a pack needs, and what in the pack nothing needs.
 
-Goal:
-  Starting from a single "entry" playbook (e.g. EP IR NIST (800-61)),
-  build a dependency graph and answer 3 questions for a given root pack:
+Starting from one root playbook (an entry point or a JOB), build a dependency
+graph and answer three questions for the root pack:
 
   1) What *local* content in the root pack is required?
      - playbooks
@@ -29,7 +28,7 @@ Usage (from repo root):
 
   python3 tools/ep_nist_dependency_map.py \
     --root-pack Packs/soc-framework-nist-ir-ai \
-    --root-playbook-name "EP_IR_NIST (800-61)_V3" \
+    --root-playbook-name "JOB - SOC Case Response" \
     --other-pack Packs/soc-optimization-unified
 """
 
