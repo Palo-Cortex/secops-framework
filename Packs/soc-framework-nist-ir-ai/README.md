@@ -62,7 +62,7 @@ Requires `soc-optimization-unified`, which carries the universal command and the
 | `SOCFWFeedbackCorrect`, `SOCFWFeedbackWrong`, `SOCFWFeedbackMissingContext` | Layout button handlers |
 | `SOCFWPhaseActions`, `SOCFWContainmentHint` | The Contain and Undo Containment buttons: offers, at click time, only the actions the universal command will route for this issue, with standing guidance beneath the buttons; on an issue the lifecycle has not run on it says so and offers nothing |
 | `SOCFWPrintWarRoom` | Layout button handler. Exports the issue War Room verbatim to a printable HTML file attached to the issue |
-| `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics`, `NIST IR - Value Metrics Shadow Mode` | Dashboards. **Not in this pack**: added and updated through the dashboards API with povkit (below) |
+| `NIST IR - Value Driver Metrics`, `NIST IR - Value Metrics`, `NIST IR - Value Metrics Shadow Mode`, `NIST IR - Mitigation Check` | Dashboards. **Not in this pack**: added and updated through the dashboards API with povkit (below) |
 | `NIST IR AI Case` case layout rule | Serves `SOCFramework NIST IR AI Case Layout` to every Security case (`INCIDENT_DOMAIN` = `DOMAIN_SECURITY`) |
 | `NIST IR AI` layout rule | Serves `NIST IR Default Issue Layout` to Security issues that ran `EP_IR_NIST - AI` |
 | `NIST IR Default` layout rule | Serves the default issue layout to every other Security issue |

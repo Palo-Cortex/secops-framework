@@ -69,4 +69,4 @@ config timeframe = 1h
 
 ---
 
-Verified against **soc-optimization-unified 3.33.2** source (`SOCFWConfigModes`, `SOCFWConfig`) · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Deployment modes*
+Verified against **soc-optimization-unified 3.33.3** source (`SOCFWConfigModes`, `SOCFWConfig`) · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Deployment modes*
