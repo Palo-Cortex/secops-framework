@@ -85,4 +85,4 @@ config timeframe = 1h
 
 ---
 
-Verified against **soc-optimization-unified** source on `main` (newer than 3.33.2) · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Universal Command*
+Verified against **soc-optimization-unified 3.33.3** source · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Universal Command*

@@ -63,4 +63,4 @@ One flag per action was the original design. In practice an analyst needs to act
 
 ---
 
-Verified against **soc-optimization-unified** source on `main` (newer than 3.33.2) · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Shadow Mode*
+Verified against **soc-optimization-unified 3.33.3** source · Tenant run: **pending** · Internal mapping: Notion, Capability Reference row *Shadow Mode*
