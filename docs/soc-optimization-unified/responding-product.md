@@ -70,4 +70,4 @@ config timeframe = 1h
 
 ---
 
-Verified against **soc-optimization-unified** source on `main` (newer than 3.33.2; `SOCFWConfig`, `SOCCommandWrapper`) · Tenant run: **pending** · Internal mapping: Notion, acting product design
+Verified against **soc-optimization-unified 3.33.3** source (`SOCFWConfig`, `SOCCommandWrapper`) · Tenant run: **pending** · Internal mapping: Notion, acting product design
