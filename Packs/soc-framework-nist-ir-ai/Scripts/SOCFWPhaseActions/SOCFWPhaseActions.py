@@ -26,6 +26,11 @@ from CommonServerPython import *  # noqa: F401,F403
 
 ACTIONS_LIST = "SOCFrameworkActions_V3"
 CLASS_LIST = "SOCActionClassMap_V3"
+TENANT_CONFIG_LIST = "SOCFWTenantConfig"
+# respond_with, as SOCCommandWrapper reads it: one product for the tenant for these
+# kinds of action, and for endpoint a product per data source with a default.
+ONE_PRODUCT_KINDS = ("identity", "email")
+PER_SOURCE_KIND = "endpoint"
 
 TEMPLATE = re.compile(r"\$\{([^}]+)\}")
 
@@ -93,10 +98,38 @@ def on_tenant(vendor: str, binding: dict, served: tuple | None) -> str:
     return "off" if command in switched_off else "absent"
 
 
-def routed_vendors(entry, action_class, ctx):
+def tenant_config() -> dict:
+    """The tenant's own settings, or {} when the list is missing or cannot be read."""
+    config = get_list(TENANT_CONFIG_LIST)
+    return config if isinstance(config, dict) else {}
+
+
+def named_product(config: dict | None, action_class: str | None, ctx: dict) -> str | None:
+    """The product the tenant names in respond_with for this kind of action, or None.
+
+    The same rule as SOCCommandWrapper._named_product; a test compares the two over
+    every shipped action and data source.
+    """
+    named = (config or {}).get("respond_with")
+    if not isinstance(named, dict):
+        return None
+    if action_class in ONE_PRODUCT_KINDS:
+        choice = named.get(action_class)
+    elif action_class == PER_SOURCE_KIND and isinstance(named.get(PER_SOURCE_KIND), dict):
+        by_source = named[PER_SOURCE_KIND]
+        choice = by_source.get(resolve(ctx, "SOCFramework.Product.key")) or by_source.get("default")
+    else:
+        return None
+    return choice.strip() if isinstance(choice, str) and choice.strip() else None
+
+
+def routed_vendors(entry: dict, action_class: str | None, ctx: dict, config: dict | None = None) -> list:
     """The vendors SOCCommandWrapper would dispatch this action to on this issue.
 
-    The same ladder as the wrapper: the data source's response integration for
+    The product the tenant names in respond_with comes first, and is returned even
+    when it has no branch for the action: the wrapper skips that click, so no other
+    product is offered in its place. Otherwise the
+    same ladder as the wrapper: the data source's response integration for
     the action's class (SOCProductCategoryMap_V3, via SOCFramework.Product.responses),
     then a Builtin-only action, then the legacy SOCFramework.Product.response. No
     fallback to another vendor's branch - the wrapper skips rather than run a
@@ -106,6 +139,9 @@ def routed_vendors(entry, action_class, ctx):
     responses = entry.get("responses") or {}
     if str(entry.get("dispatch") or "routed").strip().lower() == "all_applicable":
         return list(responses)
+    named = named_product(config, action_class, ctx)
+    if named:
+        return [named]
     by_class = resolve(ctx, "SOCFramework.Product.responses") or {}
     if isinstance(by_class, str):
         try:
@@ -123,7 +159,8 @@ def routed_vendors(entry, action_class, ctx):
     return []
 
 
-def availability(entry: dict, action_class: str | None, ctx: dict, served: tuple | None) -> tuple:
+def availability(entry: dict, action_class: str | None, ctx: dict, served: tuple | None,
+                 config: dict | None = None) -> tuple:
     """(product, why not) for the action on this issue.
 
     (product, "")      a product on the tenant has every artifact: a link.
@@ -132,7 +169,9 @@ def availability(entry: dict, action_class: str | None, ctx: dict, served: tuple
                        has no instance of the one that does: not listed.
     """
     held_back = None
-    for vendor in routed_vendors(entry, action_class, ctx):
+    for vendor in routed_vendors(entry, action_class, ctx, config):
+        if vendor not in entry["responses"]:
+            return vendor, "{}, named in `respond_with.{}`, cannot do this".format(vendor, action_class)
         binding = entry["responses"][vendor] or {}
         presence = on_tenant(vendor, binding, served)
         if presence == "absent":
@@ -216,12 +255,13 @@ def main() -> None:
     actions = get_list(ACTIONS_LIST) or {}
     classes = get_list(CLASS_LIST) or {}
     served = tenant_commands()
+    config = tenant_config()
 
     offered, unlinked = [], []
     for name, entry in actions.items():
         if not isinstance(entry, dict) or entry.get("phase") != phase:
             continue
-        vendor, why_not = availability(entry, classes.get(name), ctx, served)
+        vendor, why_not = availability(entry, classes.get(name), ctx, served, config)
         if not vendor:
             continue
         label = entry.get("capability") or name
