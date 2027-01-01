@@ -1496,6 +1496,11 @@ def _dispatch_vendor(shared: dict, vendor: str, vendor_data: dict, target_arg: s
             return _skip_no_targets(shared, branch, target_arg)
 
     target_ref, followers = _target_followers(template, target_arg)
+    # A process is stopped on a host: the host is part of what was done, or the
+    # same process on the case's next host reads as a repeat. An address or a
+    # domain is blocked everywhere, so there the target alone is the key.
+    on_something_else = _is_ctx_template(target_ref) and any(
+        _is_ctx_template(raw) and k != target_arg and k not in followers for k, raw in template.items())
     results = []
     for t in targets:
         call_args = dict(inline_args)
@@ -1504,7 +1509,7 @@ def _dispatch_vendor(shared: dict, vendor: str, vendor_data: dict, target_arg: s
             for k, raw in followers.items():
                 call_args[k] = _resolve_templates({k: raw.replace(target_ref, str(t))}, shared["ctx"]).get(k)
         terminal = single_vendor and len(targets) == 1
-        key = target_key(t, call_args, template)
+        key = target_key(None if on_something_else else t, call_args, template)
         shared["target_key"] = key
         results.append(_dispatch_once(shared, _Call(vendor, vendor_data, command, call_args, t), terminal, key))
     return results
@@ -1644,7 +1649,10 @@ def _target_values(shared: dict, template: dict, inline_args: dict, target_arg: 
     if _is_ctx_template(raw_tmpl):
         s = str(raw_tmpl).strip()
         m = CTX_REF_RE.match(s)
-        return _resolve_ctx_path_list(shared["ctx"], m.group(1) if m else s)
+        resolved = _resolve_ctx_path_list(shared["ctx"], m.group(1) if m else s)
+        # Nothing on the issue for the target is no target at all, not a call
+        # with the target left blank: the host alone does not say what to stop.
+        return [] if resolved in (None, "") else resolved
     value = inline_args.get(target_arg)
     return value if isinstance(value, list) else None
 
