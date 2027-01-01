@@ -234,9 +234,22 @@ def test_naming_a_product_puts_its_live_actions_into_shadow_mode_and_says_how_to
     r = run(t, command="respond_with", identity=ENTRA, apply="yes")
     assert t.config()["shadow"] == {"soc-disable-user": {"analyst": True}, "soc-clear-sessions": {"analyst": False}}
     assert r.outputs["shadow_changes"] == [{"action": "soc-disable-user", "actor": "analyst",
-                                            "from": "live", "to": "shadow"}]
+                                            "from": "live", "to": "shadow", "product": ENTRA}]
     assert "Nothing runs for real through Microsoft Graph User until Shadow Mode is turned off" in r.readable_output
     assert "!SOCFWConfig command=shadow action=soc-disable-user actor=analyst value=off apply=yes" in r.readable_output
+
+
+def test_each_product_lists_only_the_switches_it_moved() -> None:
+    """Given the analyst can disable users and isolate hosts for real, when Active Directory is
+    named for identity and Cortex for endpoint together, then each product's turn-off list holds
+    only its own actions: isolate is not listed under Active Directory."""
+    t = tenant({"shadow": {"soc-disable-user": {"analyst": False}, "soc-isolate-endpoint": {"analyst": False}}})
+    r = run(t, command="respond_with", identity=ACTIVE_DIRECTORY, source="default", endpoint=CORTEX)
+    text = r.readable_output
+    ad = text.split(f"through {ACTIVE_DIRECTORY}")[1].split("Nothing runs for real")[0]
+    cortex = text.split(f"through {CORTEX}")[1]
+    assert "action=soc-disable-user" in ad and "soc-isolate-endpoint" not in ad
+    assert "action=soc-isolate-endpoint" in cortex and "soc-disable-user" not in cortex.split("To write it")[0]
 
 
 def test_the_dry_run_lists_the_shadow_mode_switches_before_anything_is_written() -> None:
